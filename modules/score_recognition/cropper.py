@@ -36,6 +36,8 @@ PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE = max(
     0.0,
     min(1.0, float(os.getenv("JIETNG_PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE", "0.55"))),
 )
+PHOTO_CROP_STRONG_KEYPOINT_CONFIDENCE = 0.85
+PHOTO_CROP_TOP_EDGE_MARGIN_RATIO = 0.02
 
 
 def _warm_cropper_predictor(loader) -> None:
@@ -540,11 +542,32 @@ def _cropper_pose_table(image: Image.Image) -> tuple[Box | None, Image.Image | N
                 confidence_tensor[index].cpu(),
                 dtype=np.float32,
             ).reshape(-1)
-            if (
-                len(point_confidences) != 4
-                or not np.isfinite(point_confidences).all()
+            confidences_are_valid = (
+                len(point_confidences) == 4
+                and np.isfinite(point_confidences).all()
+            )
+            has_low_confidence_point = (
+                not confidences_are_valid
                 or float(point_confidences.min()) < PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE
-            ):
+            )
+            clipped_top_edge = False
+            if confidences_are_valid and has_low_confidence_point:
+                low_indices = np.flatnonzero(
+                    point_confidences < PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE
+                )
+                top_edge_limit = height * PHOTO_CROP_TOP_EDGE_MARGIN_RATIO
+                clipped_top_edge = (
+                    len(low_indices) > 0
+                    and set(low_indices.tolist()).issubset({0, 1})
+                    and bool(np.all(points[low_indices, 1] <= top_edge_limit))
+                    and bool(
+                        np.all(
+                            point_confidences[2:]
+                            >= PHOTO_CROP_STRONG_KEYPOINT_CONFIDENCE
+                        )
+                    )
+                )
+            if has_low_confidence_point and not clipped_top_edge:
                 saw_low_confidence_candidate = True
                 continue
             confidence = float(point_confidences.mean())

@@ -163,6 +163,41 @@ class CropFallbackTests(unittest.TestCase):
             with self.assertRaises(cropper.LowConfidencePhotoCropError):
                 cropper.detect_main_screen_with_cropper_model(image)
 
+    def test_low_confidence_top_corners_pass_when_table_is_clipped_by_image_edge(self):
+        image = Image.new("RGB", (500, 1000), "black")
+        points = Mock()
+        points.cpu.return_value = [[50, 0], [450, 5], [450, 155], [50, 150]]
+        confidence = Mock()
+        confidence.cpu.return_value = [0.45, 0.48, 0.99, 0.99]
+        prediction = Mock()
+        prediction.keypoints.xy = [points]
+        prediction.keypoints.conf = [confidence]
+        model = Mock()
+        model.predict.return_value = [prediction]
+
+        with patch.object(cropper, "_load_cropper_model", return_value=model):
+            table, _, detector, warped = cropper.detect_sub_judgement_table_with_cropper_model(image)
+
+        self.assertEqual(table, cropper.Box(50, 0, 450, 155))
+        self.assertEqual(detector, "cropper_pt_pose_warp")
+        self.assertIsNotNone(warped)
+
+    def test_low_confidence_top_corners_away_from_edge_are_rejected(self):
+        image = Image.new("RGB", (500, 1000), "black")
+        points = Mock()
+        points.cpu.return_value = [[50, 50], [450, 55], [450, 205], [50, 200]]
+        confidence = Mock()
+        confidence.cpu.return_value = [0.45, 0.48, 0.99, 0.99]
+        prediction = Mock()
+        prediction.keypoints.xy = [points]
+        prediction.keypoints.conf = [confidence]
+        model = Mock()
+        model.predict.return_value = [prediction]
+
+        with patch.object(cropper, "_load_cropper_model", return_value=model):
+            with self.assertRaises(cropper.LowConfidencePhotoCropError):
+                cropper.detect_sub_judgement_table_with_cropper_model(image)
+
     def test_low_confidence_photo_crop_switches_directly_to_dxnet(self):
         image = Image.new("RGB", (500, 1000), "white")
         expected = {"layout": "dxnet", "screen": {}, "fields": {}}
