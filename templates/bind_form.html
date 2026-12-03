@@ -429,6 +429,46 @@
     }
   </style>
   <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+  <style>
+    .aime-modal-loading.active { display: flex; }
+    .aime-choice-list .aime-choice { min-width: 0; gap: 8px; padding: 8px 0; }
+    .aime-choice input { flex: none; margin: 0; accent-color: var(--jietng-accent); }
+    .aime-choice .aime-choice-icon {
+      width: 44px;
+      height: 44px;
+      flex: none;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--portal-field);
+    }
+    .aime-choice-main { flex: 1; min-width: 0; }
+    .aime-choice-row { display: grid; gap: 4px; }
+    .aime-choice-name-row,
+    .aime-choice-rating-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+    .aime-choice-name { min-width: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+    .aime-choice-trophy,
+    .aime-choice-rating { position: relative; max-width: 100%; }
+    .aime-choice-trophy { width: 226px; margin-bottom: 4px; font-size: 10px; }
+    .aime-choice-rating { width: 112px; font-size: 12px; font-weight: 750; }
+    .aime-choice-trophy img,
+    .aime-choice-rating img { display: block; width: 100%; }
+    .aime-choice-trophy img { height: 16px; }
+    .aime-choice-rating img { height: 22px; }
+    .aime-choice-trophy img + span,
+    .aime-choice-rating img + span {
+      position: absolute;
+      inset: 0 6px;
+      color: #fff;
+      text-shadow: 0 1px 2px #000, 0 -1px 2px #000;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .aime-choice-trophy img + span { line-height: 16px; text-align: center; }
+    .aime-choice-rating img + span { line-height: 22px; text-align: right; }
+    .aime-choice .aime-choice-class { width: 38px; height: 21px; object-fit: contain; }
+    .aime-choice .aime-choice-course { width: 52px; height: 22px; object-fit: contain; }
+  </style>
 </head>
 <body class="user-portal portal-form-page">
   <div id="loading-overlay"><div class="spinner"></div></div>
@@ -640,7 +680,17 @@
       const list = document.getElementById('aime-choice-list');
       list.innerHTML = '';
 
+      const previewValue = value => {
+        const text = String(value ?? '').trim();
+        return /^(?:N\/A|(?:NAME_|TROPHY_)?ERROR)$/i.test(text) ? '' : text;
+      };
+
       candidates.forEach((candidate, index) => {
+        const candidateName = previewValue(candidate.name);
+        const trophyLabel = previewValue(candidate.trophy);
+        const ratingValue = previewValue(candidate.rating);
+        const hasRating = ratingValue !== '' &&
+          (ratingValue !== '0' || candidate.name !== 'NAME_ERROR');
         const value = String(candidate.idx ?? index);
         const label = document.createElement('label');
         label.className = 'aime-choice';
@@ -653,7 +703,7 @@
         if (index === 0) input.checked = true;
 
         let iconElement;
-        if (candidate.icon_url) {
+        if (previewValue(candidate.icon_url)) {
           iconElement = document.createElement('img');
           iconElement.alt = '';
           iconElement.loading = 'lazy';
@@ -666,10 +716,10 @@
         const main = document.createElement('div');
         main.className = 'aime-choice-main';
 
-        if (candidate.trophy_url || candidate.trophy) {
+        if (trophyLabel) {
           const trophy = document.createElement('div');
           trophy.className = 'aime-choice-trophy';
-          if (candidate.trophy_url) {
+          if (previewValue(candidate.trophy_url)) {
             const trophyImage = document.createElement('img');
             trophyImage.alt = '';
             trophyImage.loading = 'lazy';
@@ -677,7 +727,7 @@
             trophy.appendChild(trophyImage);
           }
           const trophyText = document.createElement('span');
-          trophyText.textContent = candidate.trophy || '';
+          trophyText.textContent = trophyLabel;
           trophy.appendChild(trophyText);
           main.appendChild(trophy);
         }
@@ -690,11 +740,11 @@
 
         const name = document.createElement('div');
         name.className = 'aime-choice-name';
-        name.textContent = candidate.name || `${t.aimeFallbackName} ${index + 1}`;
+        name.textContent = candidateName || `${t.aimeFallbackName} ${index + 1}`;
 
         nameRow.appendChild(name);
 
-        if (candidate.class_rank_url) {
+        if (previewValue(candidate.class_rank_url)) {
           const classRank = document.createElement('img');
           classRank.className = 'aime-choice-class';
           classRank.alt = '';
@@ -705,13 +755,13 @@
 
         row.appendChild(nameRow);
 
-        if (candidate.rating_block_url || candidate.rating) {
-          const ratingRow = document.createElement('div');
-          ratingRow.className = 'aime-choice-rating-row';
+        const ratingRow = document.createElement('div');
+        ratingRow.className = 'aime-choice-rating-row';
 
+        if (hasRating) {
           const rating = document.createElement('div');
           rating.className = 'aime-choice-rating';
-          if (candidate.rating_block_url) {
+          if (previewValue(candidate.rating_block_url)) {
             const ratingImage = document.createElement('img');
             ratingImage.alt = '';
             ratingImage.loading = 'lazy';
@@ -719,35 +769,27 @@
             rating.appendChild(ratingImage);
           }
           const ratingText = document.createElement('span');
-          ratingText.textContent = candidate.rating || '0';
+          ratingText.textContent = ratingValue;
           rating.appendChild(ratingText);
           ratingRow.appendChild(rating);
+        }
 
-          if (candidate.course_rank_url) {
+        if (previewValue(candidate.course_rank_url)) {
             const courseRank = document.createElement('img');
             courseRank.className = 'aime-choice-course';
             courseRank.alt = '';
             courseRank.loading = 'lazy';
             courseRank.src = candidate.course_rank_url;
             ratingRow.appendChild(courseRank);
-          }
-
-          const version = document.createElement('div');
-          version.className = 'aime-choice-version';
-          version.textContent = candidate.version_label || (candidate.ver === 'intl' ? '🇺🇳' : '🇯🇵');
-          ratingRow.appendChild(version);
-
-          row.appendChild(ratingRow);
         }
 
-        const metaParts = [];
-
-        const meta = document.createElement('div');
-        meta.className = 'aime-choice-meta';
-        meta.textContent = metaParts.join(' / ');
+        const version = document.createElement('div');
+        version.className = 'aime-choice-version';
+        version.textContent = candidate.version_label || (candidate.ver === 'intl' ? '🇺🇳' : '🇯🇵');
+        ratingRow.appendChild(version);
+        row.appendChild(ratingRow);
 
         main.appendChild(row);
-        if (metaParts.length) main.appendChild(meta);
         label.appendChild(input);
         label.appendChild(iconElement);
         label.appendChild(main);
@@ -759,7 +801,7 @@
 
     function setAimeModalLoading(loading) {
       document.getElementById('aime-modal-loading').classList.toggle('active', loading);
-      document.getElementById('aime-choice-list').style.display = loading ? 'none' : 'flex';
+      document.getElementById('aime-choice-list').style.display = loading ? 'none' : '';
       document.getElementById('aime-confirm-btn').style.display = loading ? 'none' : 'block';
       document.getElementById('aime-modal-close').disabled = loading && document.getElementById('aime_confirmed').value === '1';
     }

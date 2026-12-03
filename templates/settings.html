@@ -831,8 +831,7 @@
       const image = Array.from(document.querySelectorAll('.bg-option img')).find(el => el.alt === file);
       const blur = Number(document.getElementById('bg_blur')?.value || 20);
       const overlay = (Number(document.getElementById('bg_overlay')?.value || 40) / 255).toFixed(3);
-      preview.classList.toggle('disabled', !enabled || !file);
-      preview.style.setProperty('--preview-bg', file ? 'url(' + JSON.stringify(image?.src || '/static/pics/bg/' + encodeURIComponent(file)) + ')' : 'none');
+      preview.style.setProperty('--preview-bg', enabled && file ? 'url(' + JSON.stringify(image?.src || '/static/pics/bg/' + encodeURIComponent(file)) + ')' : 'none');
       preview.style.setProperty('--preview-blur', (blur * preview.clientWidth / 1780).toFixed(2) + 'px');
       preview.style.setProperty('--preview-overlay', overlay);
     }
