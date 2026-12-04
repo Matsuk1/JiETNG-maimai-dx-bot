@@ -187,13 +187,6 @@
       line-height: 1.5;
     }
 
-    .aime-choice-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
     .aime-modal-loading {
       display: none;
       align-items: center;
@@ -214,7 +207,54 @@
       animation: spin 0.9s linear infinite;
     }
 
-    .aime-choice {
+    #aime-confirm-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 13px;
+      background: var(--info-color);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-base);
+    }
+
+    #aime-confirm-btn:hover {
+      background: var(--accent-hover);
+      box-shadow: var(--shadow-md);
+    }
+
+    /* 移动端优化 */
+    @media (max-width: 600px) {
+      body {
+        padding: 16px;
+        padding-top: calc(16px + env(safe-area-inset-top));
+      }
+
+      .container {
+        padding: 34px 22px 24px;
+      }
+
+      h2 {
+        font-size: 24px;
+        margin-bottom: 24px;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+  <style>
+    .aime-modal-loading.active { display: flex; }
+
+    .aime-choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 0;
+    }
+
+    .aime-choice-list .aime-choice {
       display: flex;
       align-items: flex-start;
       gap: 12px;
@@ -264,10 +304,11 @@
     .aime-choice-main {
       min-width: 0;
       flex: 1;
-      height: 64px;
+      min-height: 64px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 2px;
     }
 
     .aime-choice-trophy {
@@ -284,7 +325,7 @@
       display: block;
     }
 
-    .aime-choice-trophy span {
+    .aime-choice-trophy img + span {
       position: absolute;
       inset: 0 8px;
       display: block;
@@ -364,7 +405,7 @@
       display: block;
     }
 
-    .aime-choice-rating span {
+    .aime-choice-rating img + span {
       position: absolute;
       inset: 1px 10px 0 0;
       display: flex;
@@ -379,100 +420,9 @@
       text-shadow: 0 1px 2px #000000, 0 -1px 2px #000000;
     }
 
-    .aime-choice-meta {
-      margin-top: 3px;
-      color: var(--text-tertiary);
-      font-size: 12px;
-      line-height: 1.35;
-      overflow-wrap: anywhere;
-    }
-
-    #aime-confirm-btn {
-      width: 100%;
-      min-height: 46px;
-      padding: 13px;
-      background: var(--info-color);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition-base);
-    }
-
-    #aime-confirm-btn:hover {
-      background: var(--accent-hover);
-      box-shadow: var(--shadow-md);
-    }
-
-    /* 移动端优化 */
-    @media (max-width: 600px) {
-      body {
-        padding: 16px;
-        padding-top: calc(16px + env(safe-area-inset-top));
-      }
-
-      .container {
-        padding: 34px 22px 24px;
-      }
-
-      h2 {
-        font-size: 24px;
-        margin-bottom: 24px;
-      }
-
-      .aime-choice-row {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
-  <style>
-    .aime-modal-loading.active { display: flex; }
-    .aime-choice-list .aime-choice { min-width: 0; gap: 8px; padding: 8px 0; }
-    .aime-choice input { flex: none; margin: 0; accent-color: var(--jietng-accent); }
-    .aime-choice .aime-choice-icon {
-      width: 44px;
-      height: 44px;
-      flex: none;
-      border-radius: 8px;
-      object-fit: cover;
-      background: var(--portal-field);
-    }
-    .aime-choice-main { flex: 1; min-width: 0; }
-    .aime-choice-row { display: grid; gap: 4px; }
-    .aime-choice-name-row,
-    .aime-choice-rating-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-    .aime-choice-name { min-width: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
-    .aime-choice-trophy,
-    .aime-choice-rating { position: relative; max-width: 100%; }
-    .aime-choice-trophy { width: 226px; margin-bottom: 4px; font-size: 10px; }
-    .aime-choice-rating { width: 112px; font-size: 12px; font-weight: 750; }
-    .aime-choice-trophy img,
-    .aime-choice-rating img { display: block; width: 100%; }
-    .aime-choice-trophy img { height: 16px; }
-    .aime-choice-rating img { height: 22px; }
-    .aime-choice-trophy img + span,
-    .aime-choice-rating img + span {
-      position: absolute;
-      inset: 0 6px;
-      color: #fff;
-      text-shadow: 0 1px 2px #000, 0 -1px 2px #000;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .aime-choice-trophy img + span { line-height: 16px; text-align: center; }
-    .aime-choice-rating img + span {
-      right: calc(6px + 1.5ch);
-      line-height: 22px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    .aime-choice .aime-choice-class { width: 38px; height: 21px; object-fit: contain; }
-    .aime-choice .aime-choice-course { width: 52px; height: 22px; object-fit: contain; }
+    .aime-choice:has(input:focus-visible) { outline: 2px solid var(--info-color); }
+    .aime-choice-rating-row { flex-wrap: wrap; }
+    .aime-choice-trophy:not(:has(img)) { height: auto; flex-basis: auto; overflow-wrap: anywhere; }
   </style>
 </head>
 <body class="user-portal portal-form-page">
