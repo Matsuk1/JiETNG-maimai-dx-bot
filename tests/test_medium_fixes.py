@@ -1,20 +1,18 @@
-import json
-import logging
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from flask import Flask, session
 from PIL import Image
 
-from modules.session_key import load_session_key
-from modules.score_recognition import cropper
 from modules import user_db
+from modules.score_recognition import cropper, dxnet_fields
+from modules.session_key import load_session_key
 
 
 class SessionTests(unittest.TestCase):
@@ -24,8 +22,12 @@ class SessionTests(unittest.TestCase):
             env = {**os.environ, "JIETNG_SESSION_KEY_FILE": str(path)}
             env.pop("JIETNG_SESSION_SECRET", None)
             code = "from modules.session_key import load_session_key; print(load_session_key())"
-            processes = [subprocess.Popen([sys.executable, "-c", code], env=env,
-                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(4)]
+            processes = [
+                subprocess.Popen(
+                    [sys.executable, "-c", code], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+                )
+                for _ in range(4)
+            ]
             outputs = [p.communicate(timeout=10) for p in processes]
             self.assertTrue(all(p.returncode == 0 for p in processes))
             self.assertEqual(len({out for out, _ in outputs}), 1)
@@ -38,13 +40,19 @@ class SessionTests(unittest.TestCase):
                     cookie = first.session_interface.get_signing_serializer(first).dumps(dict(session))
                 second = Flask("second")
                 second.secret_key = load_session_key()
-                self.assertTrue(second.session_interface.get_signing_serializer(second).loads(cookie)["admin_authenticated"])
+                self.assertTrue(
+                    second.session_interface.get_signing_serializer(second).loads(cookie)[
+                        "admin_authenticated"
+                    ]
+                )
 
     def test_environment_override_does_not_write_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "unused"
-            with patch.dict(os.environ, {"JIETNG_SESSION_SECRET": "test-explicit-secret",
-                                         "JIETNG_SESSION_KEY_FILE": str(path)}):
+            with patch.dict(
+                os.environ,
+                {"JIETNG_SESSION_SECRET": "test-explicit-secret", "JIETNG_SESSION_KEY_FILE": str(path)},
+            ):
                 self.assertEqual(load_session_key(), "test-explicit-secret")
             self.assertFalse(path.exists())
 
@@ -71,7 +79,8 @@ class UserUpdateTests(unittest.TestCase):
 
     def test_editor_submits_only_changed_fields(self):
         editor = (Path(__file__).resolve().parents[1] / "assets/admin-user-editor.js").read_text()
-        script = '''
+        script = (
+            '''
 const assert = require('node:assert/strict');
 const elements = {
   'data-user': {querySelector: () => ({textContent: '{"nickname":"old","version":"jp","settings":{"a":1}}'})},
@@ -87,7 +96,9 @@ global.fetch = (url, options) => {
   sent.push(JSON.parse(options.body));
   return Promise.resolve({json: () => Promise.resolve({success: true})});
 };
-''' + editor + '''
+'''
+            + editor
+            + '''
 editUser('user');
 elements['edit-user-data'].value = '{"nickname":"new","version":"jp","settings":{"a":1}}';
 saveUserData({preventDefault() {}});
@@ -96,6 +107,7 @@ editUser('user');
 saveUserData({preventDefault() {}});
 assert.equal(sent.length, 1);
 '''
+        )
         subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True, timeout=10)
 
     def updater(self, cursor):
@@ -107,6 +119,7 @@ assert.equal(sent.length, 1);
         def update(user_id, fields):
             with patch.object(user_db, "database_cursor", database_cursor):
                 return user_db.update_user_fields(user_id, fields)
+
         return update
 
     def test_only_submitted_fields_are_sent_to_database(self):
@@ -140,11 +153,11 @@ class CropFallbackTests(unittest.TestCase):
     def test_dxnet_detection_uses_lower_judgement_table_despite_white_bars(self):
         image = Image.new("RGB", (500, 1000), "white")
         lower_table = cropper.Box(20, 600, 480, 760)
-        with patch.object(cropper, "detect_dxnet_judgement_table", return_value=lower_table):
+        with patch.object(dxnet_fields, "detect_dxnet_judgement_table", return_value=lower_table):
             self.assertTrue(cropper.is_dxnet_result_screenshot(image))
 
         upper_table = cropper.Box(20, 100, 480, 260)
-        with patch.object(cropper, "detect_dxnet_judgement_table", return_value=upper_table):
+        with patch.object(dxnet_fields, "detect_dxnet_judgement_table", return_value=upper_table):
             self.assertFalse(cropper.is_dxnet_result_screenshot(image))
 
     def test_low_confidence_main_screen_points_are_rejected(self):
@@ -201,14 +214,16 @@ class CropFallbackTests(unittest.TestCase):
     def test_low_confidence_photo_crop_switches_directly_to_dxnet(self):
         image = Image.new("RGB", (500, 1000), "white")
         expected = {"layout": "dxnet", "screen": {}, "fields": {}}
-        with patch.object(cropper, "is_dxnet_result_screenshot", return_value=False), \
-             patch.object(cropper, "detect_result_screen"), \
-             patch.object(
-                 cropper,
-                 "detect_main_screen_with_cropper_model",
-                 side_effect=cropper.LowConfidencePhotoCropError("low confidence"),
-             ), \
-             patch.object(cropper, "_dxnet_fields_in_memory", return_value=expected) as dxnet:
+        with (
+            patch.object(cropper, "is_dxnet_result_screenshot", return_value=False),
+            patch.object(cropper, "detect_result_screen"),
+            patch.object(
+                cropper,
+                "detect_main_screen_with_cropper_model",
+                side_effect=cropper.LowConfidencePhotoCropError("low confidence"),
+            ),
+            patch.object(cropper, "_dxnet_fields_in_memory", return_value=expected) as dxnet,
+        ):
             result = cropper.crop_result_fields_in_memory(image)
 
         self.assertIs(result, expected)
@@ -224,9 +239,14 @@ class CropFallbackTests(unittest.TestCase):
             "detect_main_screen_with_cropper_model": Mock(return_value=(None, None)),
             "detect_main_title": Mock(return_value=cropper.Box(100, 450, 350, 480)),
             "detect_main_achievement": Mock(return_value=cropper.Box(100, 500, 350, 540)),
-            "detect_sub_judgement_table_with_cropper_model": Mock(return_value=(
-                table if model else None, table if model else None,
-                "cropper_pt_pose_warp", Image.new("RGB", (400, 150)) if model else None)),
+            "detect_sub_judgement_table_with_cropper_model": Mock(
+                return_value=(
+                    table if model else None,
+                    table if model else None,
+                    "cropper_pt_pose_warp",
+                    Image.new("RGB", (400, 150)) if model else None,
+                )
+            ),
             "detect_sub_screen": Mock(return_value=cropper.Box(0, 0, 500, 250)),
             "detect_sub_judgement_table": Mock(return_value=fallback),
         }

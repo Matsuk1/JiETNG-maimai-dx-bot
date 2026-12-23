@@ -1,4 +1,5 @@
 """Request admission and cleanup share the same state and lock."""
+
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 

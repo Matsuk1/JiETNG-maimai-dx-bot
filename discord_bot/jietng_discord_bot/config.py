@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-
 DEFAULT_BASE_URL = "https://jietng-endpoint.matsuk1.com/api/v2"
 
 

@@ -9,8 +9,6 @@ import os
 import re
 import unicodedata
 
-from modules.config_loader import RATING_DIR
-
 logger = logging.getLogger(__name__)
 
 RATING_TIERS = [
@@ -29,15 +27,17 @@ RATING_TIERS = [
     (13000, "silver.png"),
     (12000, "bronze.png"),
     (10000, "purple.png"),
-    (7000,  "red.png"),
-    (4000,  "yellow.png"),
-    (2000,  "green.png"),
-    (1000,  "blue.png"),
-    (0,     "white.png"),
+    (7000, "red.png"),
+    (4000, "yellow.png"),
+    (2000, "green.png"),
+    (1000, "blue.png"),
+    (0, "white.png"),
 ]
 
 
 def get_rating_image_path(rating: int) -> str:
+    from modules.config_loader import RATING_DIR
+
     for threshold, filename in RATING_TIERS:
         if rating >= threshold:
             return os.path.join(RATING_DIR, filename)

@@ -5,13 +5,16 @@ import pytest
 from modules.simai_audit import audit_note_counts, count_notes
 
 
-@pytest.mark.parametrize(('chart', 'expected'), [
-    ('(120){4}12,3b,4x,5h[4:1],Chf[4:1],B1f,E', (3, 2, 0, 1, 1, 7)),
-    ('1b-4[4:1]b*-6[4:1],2?-5[4:1],3!-6[4:1],E', (0, 0, 3, 0, 2, 5)),
-    ('1-3-5[4:1],2-4[4:1]-6[4:1],3V57[4:1],E', (3, 0, 3, 0, 0, 6)),
-    ('1$b,2@-5[4:1],3hbx[4:1],C,B1h[4:1],E', (1, 1, 1, 1, 2, 6)),
-    ('1`2,0,>> comment\n3, E', (3, 0, 0, 0, 0, 3)),
-])
+@pytest.mark.parametrize(
+    ('chart', 'expected'),
+    [
+        ('(120){4}12,3b,4x,5h[4:1],Chf[4:1],B1f,E', (3, 2, 0, 1, 1, 7)),
+        ('1b-4[4:1]b*-6[4:1],2?-5[4:1],3!-6[4:1],E', (0, 0, 3, 0, 2, 5)),
+        ('1-3-5[4:1],2-4[4:1]-6[4:1],3V57[4:1],E', (3, 0, 3, 0, 0, 6)),
+        ('1$b,2@-5[4:1],3hbx[4:1],C,B1h[4:1],E', (1, 1, 1, 1, 2, 6)),
+        ('1`2,0,>> comment\n3, E', (3, 0, 0, 0, 0, 3)),
+    ],
+)
 def test_judged_note_counts(chart, expected):
     assert tuple(count_notes(chart).values()) == expected
 
@@ -29,8 +32,17 @@ def write_chart(root, name='music000008', chart='1,E', title='Song'):
 
 
 def song():
-    return {'id': 'a', 'title': 'Song', 'type': 'std', 'sheets': [
-        {'difficulty': 'master', 'noteCounts': {'tap': 1, 'hold': 0, 'slide': 0, 'touch': None, 'break': 0, 'total': 1}}]}
+    return {
+        'id': 'a',
+        'title': 'Song',
+        'type': 'std',
+        'sheets': [
+            {
+                'difficulty': 'master',
+                'noteCounts': {'tap': 1, 'hold': 0, 'slide': 0, 'touch': None, 'break': 0, 'total': 1},
+            }
+        ],
+    }
 
 
 def test_matching_null_std_touch_and_difference(tmp_path):
@@ -64,7 +76,8 @@ def test_types_missing_source_and_parse_error(tmp_path):
 
 
 def test_note_job_persistence_staleness_and_lock(monkeypatch, tmp_path):
-    from modules import dxdata_manager as manager
+    from modules.catalog import checks as manager
+
     monkeypatch.setattr(manager, '_AUDIT_REPORT_PATH', tmp_path / 'audit.json')
     monkeypatch.setattr(manager, '_AUDIT_LOCK_PATH', tmp_path / 'audit.lock')
     monkeypatch.setenv('SIMAI_CHART_DIR', str(tmp_path / 'charts'))
@@ -72,12 +85,15 @@ def test_note_job_persistence_staleness_and_lock(monkeypatch, tmp_path):
     root = tmp_path / 'charts'
     root.mkdir()
     write_chart(root)
+
     # Dispatch synchronously while preserving the production lock ownership.
     class ImmediateThread:
         def __init__(self, target, args, **kwargs):
             self.target, self.args = target, args
+
         def start(self):
             self.target(*self.args)
+
     monkeypatch.setattr(manager.threading, 'Thread', ImmediateThread)
     with manager._audit_lock():
         with pytest.raises(ValueError, match='already running'):
@@ -92,12 +108,15 @@ def test_note_job_persistence_staleness_and_lock(monkeypatch, tmp_path):
 
 
 def test_full_check_keeps_notes_when_login_fails(monkeypatch, tmp_path):
-    from modules import dxdata_manager as manager
+    from modules.catalog import checks as manager
+
     monkeypatch.setattr(manager, '_AUDIT_REPORT_PATH', tmp_path / 'audit.json')
     monkeypatch.setattr(manager, '_AUDIT_LOCK_PATH', tmp_path / 'audit.lock')
     monkeypatch.setattr(manager, '_check_notes', lambda: {'status': 'complete', 'summary': {'equal': 1}})
+
     async def login(*args, **kwargs):
         return None
+
     monkeypatch.setattr(manager, 'login_to_maimai', login)
     guard = manager._audit_lock()
     guard.__enter__()
@@ -110,10 +129,15 @@ def test_full_check_keeps_notes_when_login_fails(monkeypatch, tmp_path):
 
 @pytest.fixture
 def note_correction_files(monkeypatch, tmp_path):
-    from modules import dxdata_manager as manager
-    for key, name in [('DXDATA_FILE', 'dxdata.json'), ('AUTO_OVERRIDE_FILE', 'auto_override.csv'),
-                      ('OVERRIDE_FILE', 'override.csv'), ('JP_OVERRIDE_FILE', 'jp.csv'),
-                      ('INTL_OVERRIDE_FILE', 'intl.csv')]:
+    from modules.catalog import checks as manager
+
+    for key, name in [
+        ('DXDATA_FILE', 'dxdata.json'),
+        ('AUTO_OVERRIDE_FILE', 'auto_override.csv'),
+        ('OVERRIDE_FILE', 'override.csv'),
+        ('JP_OVERRIDE_FILE', 'jp.csv'),
+        ('INTL_OVERRIDE_FILE', 'intl.csv'),
+    ]:
         monkeypatch.setattr(manager.config, key, str(tmp_path / name))
     monkeypatch.setattr(manager, '_AUDIT_REPORT_PATH', tmp_path / 'audit.json')
     monkeypatch.setattr(manager, '_AUDIT_LOCK_PATH', tmp_path / 'audit.lock')
@@ -130,12 +154,20 @@ def note_correction_files(monkeypatch, tmp_path):
 def persist_note_report(manager):
     notes = manager._check_notes()
     notes['fingerprint'] = manager._note_fingerprint()
-    manager._persist_audit({'status': 'complete', 'revision': 'r', 'regions': {},
-                           'analysis_version': manager._AUDIT_ANALYSIS_VERSION, 'notes': notes})
+    manager._persist_audit(
+        {
+            'status': 'complete',
+            'revision': 'r',
+            'regions': {},
+            'analysis_version': manager._AUDIT_ANALYSIS_VERSION,
+            'notes': notes,
+        }
+    )
 
 
 def test_save_note_correction_preserves_rows_applies_both_regions(note_correction_files):
     import csv
+
     m, path = note_correction_files
     auto = path / 'auto_override.csv'
     auto.write_text('Other,dx,sheets,0,noteCounts,tap,42\n')
@@ -185,6 +217,7 @@ def test_note_save_rejects_stale_and_wrong_selection(note_correction_files):
 def test_one_save_does_not_save_other_songs_or_difficulties(note_correction_files):
     import copy
     import csv
+
     m, path = note_correction_files
     data = json.loads((path / 'dxdata.json').read_text())
     first = data['songs'][0]
@@ -204,8 +237,11 @@ def test_one_save_does_not_save_other_songs_or_difficulties(note_correction_file
     assert len(rows) == 2
     assert all(row[:5] == ['Song', 'std', 'sheets', '0', 'noteCounts'] for row in rows)
     assert result['notes']['summary']['mismatches'] == 2
-    remaining = {(i['chart']['song_id'], i['chart']['difficulty'])
-                 for i in result['notes']['issues'] if i['kind'] == 'note_mismatch'}
+    remaining = {
+        (i['chart']['song_id'], i['chart']['difficulty'])
+        for i in result['notes']['issues']
+        if i['kind'] == 'note_mismatch'
+    }
     assert remaining == {('a', 'expert'), ('b', 'master')}
     songs, _ = m.config.read_dxdata()
     assert songs[0]['sheets'][0]['noteCounts']['tap'] == 2
@@ -217,8 +253,10 @@ def test_saving_does_not_rerun_note_check(note_correction_files, monkeypatch):
     m, path = note_correction_files
     persist_note_report(m)
     checked_at = m._load_audit_report()['notes']['checked_at']
+
     def unexpected_check():
         pytest.fail('Saving must not run a full note check')
+
     monkeypatch.setattr(m, '_check_notes', unexpected_check)
     result = m.save_note_count_correction('r', 0, 'a', 'master')
     assert result['notes']['issues'] == []
@@ -237,7 +275,9 @@ def test_metadata_keeps_ampersands_and_multiline_charts(tmp_path, title):
     directory.mkdir()
     (directory / 'maidata.txt').write_text(
         f'&artist=Artist A & Artist B\n&title={title}\n&first=0\n'
-        '&inote_5=(120){4}\n1,\nE\n&des_5=Designer A & B\n', encoding='utf-8')
+        '&inote_5=(120){4}\n1,\nE\n&des_5=Designer A & B\n',
+        encoding='utf-8',
+    )
     result = audit_note_counts([data], tmp_path)
     assert result['summary']['equal'] == 1
     assert result['summary']['parse_errors'] == 0
@@ -246,6 +286,7 @@ def test_metadata_keeps_ampersands_and_multiline_charts(tmp_path, title):
 
 def test_other_same_name_songs_are_not_disambiguated_by_counts(tmp_path):
     import copy
+
     a = song()
     b = copy.deepcopy(a)
     b['id'] = 'b'
@@ -257,9 +298,9 @@ def test_other_same_name_songs_are_not_disambiguated_by_counts(tmp_path):
     assert result['summary']['matched'] == 0
 
 
-
 def test_link_partial_categories_match_but_keep_differences(tmp_path):
     import copy
+
     a = song()
     a['title'] = 'Link'
     a['sheets'][0]['noteCounts'].update(tap=2, hold=1, slide=0, touch=None, **{'break': 1, 'total': 4})
@@ -277,6 +318,7 @@ def test_link_partial_categories_match_but_keep_differences(tmp_path):
 
 def test_link_tied_partial_counts_remain_unmatched(tmp_path):
     import copy
+
     a = song()
     a['title'] = 'Link'
     b = copy.deepcopy(a)
@@ -298,6 +340,7 @@ def test_link_sources_cannot_claim_same_chart(tmp_path):
 
 def test_utage_ignored_in_sources_and_dxdata_coverage(tmp_path):
     import copy
+
     write_chart(tmp_path)
     for name in ('music110001', 'music110002_L', 'music110002_R'):
         write_chart(tmp_path, name)

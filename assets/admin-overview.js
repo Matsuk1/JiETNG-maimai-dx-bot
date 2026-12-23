@@ -1,3 +1,4 @@
+/* global escapeHtml, showToast */
 /* Overview tab: status, KPIs, 30-day trend and the per-day activity report. */
 (function () {
   const POLL_MS = 30000;

@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from modules import maimai_manager as maimai
+from modules.maimai import friends
 
 
 class Response:
@@ -70,6 +71,7 @@ def install_sessions(monkeypatch, responses):
         return session
 
     monkeypatch.setattr(maimai, '_create_session', create)
+    monkeypatch.setattr(friends, '_create_session', create)
     monkeypatch.setattr(maimai.asyncio, 'sleep', AsyncMock())
     return sessions
 
@@ -141,8 +143,8 @@ def test_friend_records_reject_partial_results(monkeypatch, ver, failed_page):
     sessions = install_sessions(monkeypatch, [Response()])
     page = maimai.etree.HTML('<html></html>')
     fetch = AsyncMock(side_effect=[page, page, failed_page, page, page])
-    monkeypatch.setattr(maimai, 'fetch_dom', fetch)
-    result = asyncio.run(maimai.get_friend_records({}, 'test-friend', ver))
+    monkeypatch.setattr(friends, 'fetch_dom', fetch)
+    result = asyncio.run(friends.get_friend_records({}, 'test-friend', ver))
     assert result == failed_page
     assert fetch.await_count == 5
     assert sessions[0].closed
@@ -151,14 +153,14 @@ def test_friend_records_reject_partial_results(monkeypatch, ver, failed_page):
 def test_friend_info_request_timeout_closes_session(monkeypatch):
     sessions = install_sessions(monkeypatch, [Response()])
     monkeypatch.setattr(Session, 'get', lambda *args, **kwargs: Response(error=TimeoutError()))
-    assert asyncio.run(maimai.get_friend_info({}, 'test-friend')) == {}
+    assert asyncio.run(friends.get_friend_info({}, 'test-friend')) == {}
     assert sessions[0].closed
 
 
 def test_friend_records_request_timeouts_do_not_return_empty_success(monkeypatch):
     sessions = install_sessions(monkeypatch, [Response()])
     monkeypatch.setattr(Session, 'get', lambda *args, **kwargs: Response(error=TimeoutError()))
-    assert asyncio.run(maimai.get_friend_records({}, 'test-friend')) is None
+    assert asyncio.run(friends.get_friend_records({}, 'test-friend')) is None
     assert sessions[0].closed
 
 
@@ -172,13 +174,7 @@ def test_missing_token_returns_without_retry(monkeypatch, entrypoint):
 
 
 def test_rate_limit_reaches_binding_and_sync_user_message(monkeypatch):
-    # Load only these handlers; importing main starts production services.
-    import ast
-    from pathlib import Path
-    from types import SimpleNamespace
-    import time
-    from modules.i18n import language_catalog
-    from modules import image_orchestrator
+    from modules import image_orchestrator, maimai_sync
 
     monkeypatch.setattr(
         image_orchestrator,
@@ -186,37 +182,66 @@ def test_rate_limit_reaches_binding_and_sync_user_message(monkeypatch):
         lambda texts, uid: texts['zh'],
     )
 
-    source = Path(__file__).resolve().parents[1] / 'main.py'
-    names = {'process_sega_credentials', '_sync_maimai_user_data', 'maimai_update'}
-    nodes = [node for node in ast.parse(source.read_text()).body
-             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names]
-    login = AsyncMock(return_value='RATE_LIMITED')
-    namespace = dict(
-        DEFAULT_WEB_LANGUAGE='zh', login_to_maimai=login, time=time,
-        limit_maimai_operation_duration=lambda *_: lambda func: func,
-        get_user=lambda uid: {'sega_id': 'test', 'sega_pwd': 'test'},
-        login_rate_limit_message=image_orchestrator.login_rate_limit_message,
-        language_catalog=language_catalog,
-        get_multilingual_text=lambda texts, uid: texts['zh'], TextMessage=SimpleNamespace,
-    )
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), namespace)
-    assert asyncio.run(namespace['process_sega_credentials']('user', 'id', 'pwd')) == 'RATE_LIMITED'
-    result = asyncio.run(namespace['_sync_maimai_user_data']('user'))
-    assert result['success'] is False and result['status_code'] == 429
-    message = asyncio.run(namespace['maimai_update']('user'))
+    monkeypatch.setattr(maimai_sync, "login_to_maimai", AsyncMock(return_value="RATE_LIMITED"))
+    monkeypatch.setattr(maimai_sync, "get_user", lambda uid: {"sega_id": "test", "sega_pwd": "test"})
+    assert asyncio.run(maimai_sync.process_sega_credentials("user", "id", "pwd")) == "RATE_LIMITED"
+    result = asyncio.run(maimai_sync.sync_maimai_user_data("user"))
+    assert result["success"] is False and result["status_code"] == 429
+    message = asyncio.run(maimai_sync.maimai_update("user"))
     assert '触发了日服登录速率限制' in message.text
 
 
-def test_score_sync_has_shared_login_and_fetch_timeout():
-    import ast
-    from pathlib import Path
+@pytest.mark.parametrize("phase", ["login", "fetch"])
+def test_score_sync_has_shared_login_and_fetch_timeout(monkeypatch, phase):
+    from modules import maimai_sync
 
-    source = Path(__file__).resolve().parents[1] / 'main.py'
-    sync_function = next(
-        node for node in ast.parse(source.read_text()).body
-        if isinstance(node, ast.AsyncFunctionDef) and node.name == '_sync_maimai_user_data'
+    async def blocked(*args, **kwargs):
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(maimai, "MAIMAI_LOGIN_TIMEOUT_SECONDS", 0.02)
+    monkeypatch.setattr(maimai_sync, "get_user", lambda uid: {"sega_id": "test", "sega_pwd": "test"})
+    monkeypatch.setattr(
+        maimai_sync,
+        "login_to_maimai",
+        blocked if phase == "login" else AsyncMock(return_value={"cookie": "value"}),
     )
-    decorator = sync_function.decorator_list[0]
-    assert isinstance(decorator, ast.Call)
-    assert decorator.func.id == 'limit_maimai_operation_duration'
-    assert decorator.args[0].value == 'login and score fetch operation'
+    for name in ("get_maimai_info", "get_maimai_records", "get_recent_records"):
+        monkeypatch.setattr(maimai_sync, name, blocked)
+    with pytest.raises(maimai.MaimaiServiceTimeout, match="login and score fetch operation"):
+        asyncio.run(maimai_sync.sync_maimai_user_data("user"))
+
+
+@pytest.mark.parametrize('friend', [True, False])
+def test_score_pages_keep_icon_order_and_dx_score(monkeypatch, friend):
+    from lxml import etree
+
+    from modules.maimai import records
+
+    source = friends if friend else records
+    monkeypatch.setattr(source, '_create_session', lambda *args, **kwargs: Session(None))
+    icons = '<img class="h_30" src="/music_icon_fs.png"><img class="h_30" src="/music_icon_fc.png">'
+    detail = (
+        f'<table><tr><td class="basic_score_label">99%</td><td class="basic_score_label">98%</td>'
+        f'<td class="t_r f_0">{icons}</td></tr></table>'
+        if friend
+        else f'<div class="music_score_block w_112">98%</div><div class="music_score_block w_190"><img>1,234</div>{icons}'
+    )
+    first = etree.HTML(
+        '<div class="w_450 music_basic_score_back"><div class="music_name_block">Song</div>'
+        f'<img class="music_kind_icon" src="/dx.png?v=1">{detail}</div>'
+    )
+    pages = [first] + [etree.HTML('<html></html>') for _ in range(4)]
+    monkeypatch.setattr(source, 'fetch_dom', AsyncMock(side_effect=pages))
+    result = asyncio.run(friends.get_friend_records({}, 'test') if friend else records.get_maimai_records({}))
+    assert result == [
+        dict(
+            name='Song',
+            difficulty='basic',
+            type='dx',
+            score='98%',
+            dx_score='' if friend else '1234',
+            score_icon='',
+            combo_icon='fc',
+            sync_icon='fs',
+        )
+    ]

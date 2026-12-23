@@ -1,7 +1,8 @@
-import urllib.parse
 import re
-from linebot.v3.messaging import FlexMessage, FlexContainer
-from modules.messages.service import store_error
+import urllib.parse
+
+from linebot.v3.messaging import FlexContainer, FlexMessage
+
 from modules.messages.layout import (
     COLOR_BORDER,
     COLOR_BRAND_SOFT,
@@ -11,8 +12,10 @@ from modules.messages.layout import (
     COLOR_TEXT_PRIMARY,
     standard_product_header,
 )
+from modules.messages.text import store_error
 
-def generate_google_map_url(name: str, address: str = "", lat: float = None, lng: float = None):
+
+def generate_google_map_url(name: str, address: str = "", lat: float | None = None, lng: float | None = None):
     """生成不会触发“是否在App中打开”的 Google 地图网页链接"""
     if lat is not None and lng is not None:
         query = f"{name} {lat},{lng}"
@@ -66,7 +69,7 @@ def generate_store_buttons(user_id, alt_text, store_list):
     bubbles = []
 
     for page_idx in range(0, len(filtered_stores), group_size):
-        group = filtered_stores[page_idx:page_idx + group_size]
+        group = filtered_stores[page_idx : page_idx + group_size]
         page_num = page_idx // group_size + 1
 
         store_rows = []
@@ -81,19 +84,38 @@ def generate_store_buttons(user_id, alt_text, store_list):
 
             # 左侧文字信息
             left_box_contents = [
-                {"type": "text", "text": name, "size": "sm", "weight": "bold",
-                 "color": COLOR_TEXT_PRIMARY, "wrap": True, "maxLines": 2}
+                {
+                    "type": "text",
+                    "text": name,
+                    "size": "sm",
+                    "weight": "bold",
+                    "color": COLOR_TEXT_PRIMARY,
+                    "wrap": True,
+                    "maxLines": 2,
+                }
             ]
             if address:
-                left_box_contents.append({
-                    "type": "text", "text": address, "size": "xs",
-                    "color": COLOR_TEXT_MUTED, "margin": "xs", "wrap": True, "maxLines": 2
-                })
+                left_box_contents.append(
+                    {
+                        "type": "text",
+                        "text": address,
+                        "size": "xs",
+                        "color": COLOR_TEXT_MUTED,
+                        "margin": "xs",
+                        "wrap": True,
+                        "maxLines": 2,
+                    }
+                )
             if distance:
-                left_box_contents.append({
-                    "type": "text", "text": distance, "size": "xs",
-                    "color": COLOR_TEXT_MUTED, "margin": "xs"
-                })
+                left_box_contents.append(
+                    {
+                        "type": "text",
+                        "text": distance,
+                        "size": "xs",
+                        "color": COLOR_TEXT_MUTED,
+                        "margin": "xs",
+                    }
+                )
 
             # 按钮
             map_button = {
@@ -117,13 +139,9 @@ def generate_store_buttons(user_id, alt_text, store_list):
                         "align": "center",
                         "gravity": "center",
                         "size": "md",
-                        "action": {
-                            "type": "uri",
-                            "label": "MAP",
-                            "uri": map_url
-                        }
+                        "action": {"type": "uri", "label": "MAP", "uri": map_url},
                     }
-                ]
+                ],
             }
 
             row = {
@@ -132,10 +150,9 @@ def generate_store_buttons(user_id, alt_text, store_list):
                 "spacing": "md",
                 "margin": "md" if idx > 0 else "none",
                 "contents": [
-                    {"type": "box", "layout": "vertical",
-                     "flex": 3, "contents": left_box_contents},
-                    map_button
-                ]
+                    {"type": "box", "layout": "vertical", "flex": 3, "contents": left_box_contents},
+                    map_button,
+                ],
             }
 
             store_rows.append(row)
@@ -156,9 +173,9 @@ def generate_store_buttons(user_id, alt_text, store_list):
                 "layout": "vertical",
                 "contents": [header_box, *store_rows],
                 "paddingAll": "20px",
-                "backgroundColor": COLOR_SURFACE
+                "backgroundColor": COLOR_SURFACE,
             },
-            "styles": {"body": {"backgroundColor": COLOR_SURFACE}}
+            "styles": {"body": {"backgroundColor": COLOR_SURFACE}},
         }
         bubbles.append(bubble)
 

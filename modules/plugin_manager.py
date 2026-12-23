@@ -155,12 +155,10 @@ def _wrap_handler(handler: PluginHandler, api: PluginAPI) -> Callable[[Any], Any
     positional = [
         parameter
         for parameter in signature.parameters.values()
-        if parameter.kind
-        in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
+        if parameter.kind in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
     ]
     accepts_api = len(positional) >= 2 or any(
-        parameter.kind == parameter.VAR_POSITIONAL
-        for parameter in signature.parameters.values()
+        parameter.kind == parameter.VAR_POSITIONAL for parameter in signature.parameters.values()
     )
 
     def run(ctx):
@@ -181,12 +179,10 @@ def _wrap_session_handler(
     positional = [
         parameter
         for parameter in signature.parameters.values()
-        if parameter.kind
-        in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
+        if parameter.kind in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
     ]
     has_varargs = any(
-        parameter.kind == parameter.VAR_POSITIONAL
-        for parameter in signature.parameters.values()
+        parameter.kind == parameter.VAR_POSITIONAL for parameter in signature.parameters.values()
     )
 
     def run(ctx, session):
@@ -222,10 +218,7 @@ def _session_key(ctx: CommandContext, scope: SessionScope) -> tuple[str, str]:
 def _purge_expired_sessions(now: float | None = None) -> None:
     now = time.monotonic() if now is None else now
     with _sessions_lock:
-        expired = [
-            key for key, session in _sessions.items()
-            if session.ended or session.expires_at <= now
-        ]
+        expired = [key for key, session in _sessions.items() if session.ended or session.expires_at <= now]
         for key in expired:
             _sessions.pop(key, None)
 
@@ -279,16 +272,12 @@ def _plugin_files(directory: Path) -> list[Path]:
     files = [
         path
         for path in directory.iterdir()
-        if path.is_file()
-        and path.suffix == ".py"
-        and not path.name.startswith("_")
+        if path.is_file() and path.suffix == ".py" and not path.name.startswith("_")
     ]
     packages = [
         path / "__init__.py"
         for path in directory.iterdir()
-        if path.is_dir()
-        and not path.name.startswith("_")
-        and (path / "__init__.py").is_file()
+        if path.is_dir() and not path.name.startswith("_") and (path / "__init__.py").is_file()
     ]
     return sorted([*files, *packages])
 

@@ -1,50 +1,32 @@
 """加载应用配置和缓存后的歌曲数据。"""
 
 import copy
+import csv
 import json
 import os
 import secrets
-import csv
 import threading
 
 CONFIG_PATH = "./config.json"
 
 DEFAULT_CONFIG = {
     "admin_password": "",
-    "maimai_version": {
-        "jp": [],
-        "intl": []
-    },
-    "temp_version": {
-        "abbr": "",
-        "title": ""
-    },
+    "maimai_version": {"jp": [], "intl": []},
+    "temp_version": {"abbr": "", "title": ""},
     "domain": "",
     "host": "0.0.0.0",
     "port": 5000,
-    "record_database": {
-        "host": "localhost",
-        "user": "root",
-        "password": "",
-        "database": "maimai_records"
-    },
+    "record_database": {"host": "localhost", "user": "root", "password": "", "database": "maimai_records"},
     "urls": {
         "line_adding": "",
         "support_page": "https://github.com/Matsuk1/JiETNG/blob/main/COMMANDS.md",
         "dxdata": [
             "https://dp4p6x0xfi5o9.cloudfront.net/maimai/data.json",
-            "https://raw.githubusercontent.com/gekichumai/dxrating/refs/heads/main/packages/dxdata/dxdata.json"
-        ]
+            "https://raw.githubusercontent.com/gekichumai/dxrating/refs/heads/main/packages/dxdata/dxdata.json",
+        ],
     },
-    "line_channel": {
-        "account_id": "",
-        "access_token": "",
-        "secret": ""
-    },
-    "liff": {
-        "enabled": False,
-        "id": ""
-    },
+    "line_channel": {"account_id": "", "access_token": "", "secret": ""},
+    "liff": {"enabled": False, "id": ""},
     "rich_menu": {
         "enabled": False,
         "unbound_id": "",
@@ -52,50 +34,45 @@ DEFAULT_CONFIG = {
         "support_url": "",
         "default_language": "zh",
         "menus": {},
-        "aliases": {}
+        "aliases": {},
     },
-    "keys": {
-        "bind_token": ""
-    },
+    "keys": {"bind_token": ""},
     "cloudflare_r2": {
         "enabled": False,
         "account_id": "",
         "access_key_id": "",
         "secret_access_key": "",
         "bucket_name": "",
-        "public_url": ""
+        "public_url": "",
     },
-    "web_push": {
-        "vapid_private_key": "",
-        "vapid_public_key": "",
-        "contact": "mailto:admin@example.com"
-    },
-    "plugins": {
-        "enabled": True,
-        "directories": ["./plugins"]
-    },
+    "web_push": {"vapid_private_key": "", "vapid_public_key": "", "contact": "mailto:admin@example.com"},
+    "plugins": {"enabled": True, "directories": ["./plugins"]},
     "ai_monitor": {
         "enabled": True,
         "codex_command": "codex",
         "model": "",
         "timeout_seconds": 90,
-        "session_ttl_seconds": 3600
-    }
+        "session_ttl_seconds": 3600,
+    },
 }
+
 
 def _generate_vapid_keys():
     """生成 VAPID 密钥对（EC P-256），返回 (private_b64, public_b64)"""
-    from cryptography.hazmat.primitives.asymmetric import ec
-    from cryptography.hazmat.backends import default_backend
     import base64
+
+    from cryptography.hazmat.backends import default_backend
+    from cryptography.hazmat.primitives.asymmetric import ec
+
     key = ec.generate_private_key(ec.SECP256R1(), default_backend())
     priv_bytes = key.private_numbers().private_value.to_bytes(32, 'big')
     pub = key.public_key().public_numbers()
     pub_bytes = b'\x04' + pub.x.to_bytes(32, 'big') + pub.y.to_bytes(32, 'big')
     return (
         base64.urlsafe_b64encode(priv_bytes).rstrip(b'=').decode(),
-        base64.urlsafe_b64encode(pub_bytes).rstrip(b'=').decode()
+        base64.urlsafe_b64encode(pub_bytes).rstrip(b'=').decode(),
     )
+
 
 def _ensure_bind_token(value: str) -> str:
     if not isinstance(value, str) or not value:
@@ -253,10 +230,12 @@ try:
         30,
         min(
             300,
-            int(os.getenv(
-                "JIETNG_CODEX_TIMEOUT",
-                AI_MONITOR_CONFIG.get("timeout_seconds", 90),
-            )),
+            int(
+                os.getenv(
+                    "JIETNG_CODEX_TIMEOUT",
+                    AI_MONITOR_CONFIG.get("timeout_seconds", 90),
+                )
+            ),
         ),
     )
 except (TypeError, ValueError):
@@ -266,10 +245,12 @@ try:
         300,
         min(
             86400,
-            int(os.getenv(
-                "JIETNG_CODEX_SESSION_TTL",
-                AI_MONITOR_CONFIG.get("session_ttl_seconds", 3600),
-            )),
+            int(
+                os.getenv(
+                    "JIETNG_CODEX_SESSION_TTL",
+                    AI_MONITOR_CONFIG.get("session_ttl_seconds", 3600),
+                )
+            ),
         ),
     )
 except (TypeError, ValueError):
@@ -358,7 +339,10 @@ def read_dxdata(ver="jp", *, include_generated=True, include_manual=True):
             mtimes.append(0.0)
     mtimes = tuple(mtimes)
 
-    cache_key = (ver, include_generated, include_manual)
+    # Key by the files actually loaded, so unknown region names cannot retain
+    # duplicate copies of the entire Japanese catalog.
+    region = ("intl" if ver == "intl" else "jp") if include_generated else None
+    cache_key = (region, bool(include_generated), bool(include_manual))
     with _dxdata_cache_lock:
         cached = _dxdata_cache.get(cache_key)
         if cached and cached[0] == mtimes:
@@ -384,8 +368,10 @@ def read_dxdata(ver="jp", *, include_generated=True, include_manual=True):
         _dxdata_cache[cache_key] = (mtimes, songs, versions)
     return songs, versions
 
+
 def load_user():
     """初始化用户表"""
     from modules.user_db import init_users_table, migrate_legacy_image_skins
+
     init_users_table()
     migrate_legacy_image_skins()

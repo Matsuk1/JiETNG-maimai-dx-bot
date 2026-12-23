@@ -9,11 +9,18 @@ from modules.score_recognition import recognizer
 @pytest.fixture
 def chart():
     notes = dict(tap=100, hold=20, slide=10, touch=5, **{'break': 2})
-    song = dict(id='test', title='Test Song', type='dx', sheets=[
-        dict(difficulty='master', noteCounts=notes),
-    ])
-    rows = {name: dict(critical_perfect=value, perfect=0, great=0, good=0, miss=0)
-            for name, value in notes.items()}
+    song = dict(
+        id='test',
+        title='Test Song',
+        type='dx',
+        sheets=[
+            dict(difficulty='master', noteCounts=notes),
+        ],
+    )
+    rows = {
+        name: dict(critical_perfect=value, perfect=0, great=0, good=0, miss=0)
+        for name, value in notes.items()
+    }
     return song, rows
 
 
@@ -22,8 +29,10 @@ def chart():
 def test_valid_chart_remains_complete_and_keeps_original_rows(chart, layout, preserve):
     song, rows = chart
     original = copy.deepcopy(rows)
-    result = dict(parsed=dict(title='Test Song', achievement=101.0, sub_judgement=rows),
-                  crop_metadata=dict(layout=layout))
+    result = dict(
+        parsed=dict(title='Test Song', achievement=101.0, sub_judgement=rows),
+        crop_metadata=dict(layout=layout),
+    )
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(result, preserve_input=preserve)
     assert output is result
@@ -41,9 +50,13 @@ def test_same_title_tie_prefers_regular_chart_over_utage(chart):
     regular, rows = chart
     utage = copy.deepcopy(regular)
     utage.update(id='test-utage', type='utage')
-    result = dict(parsed=dict(
-        title='Test Song', achievement=101.0, sub_judgement=rows,
-    ))
+    result = dict(
+        parsed=dict(
+            title='Test Song',
+            achievement=101.0,
+            sub_judgement=rows,
+        )
+    )
 
     with patch.object(recognizer, 'read_dxdata', return_value=([utage, regular], None)):
         output = recognizer.validate_recognized_judgement(result)
@@ -57,12 +70,15 @@ def test_same_title_utage_remains_fallback_when_regular_chart_does_not_fit(chart
     utage = copy.deepcopy(regular)
     utage.update(id='test-utage', type='utage')
     regular['sheets'][0]['noteCounts'] = {
-        name: max(0, count - 1)
-        for name, count in regular['sheets'][0]['noteCounts'].items()
+        name: max(0, count - 1) for name, count in regular['sheets'][0]['noteCounts'].items()
     }
-    result = dict(parsed=dict(
-        title='Test Song', achievement=101.0, sub_judgement=rows,
-    ))
+    result = dict(
+        parsed=dict(
+            title='Test Song',
+            achievement=101.0,
+            sub_judgement=rows,
+        )
+    )
 
     with patch.object(recognizer, 'read_dxdata', return_value=([utage, regular], None)):
         output = recognizer.validate_recognized_judgement(result)
@@ -85,8 +101,10 @@ def test_single_cell_repairs_are_reported_without_mutating_ocr_rows(chart, mode)
     assert rows == original
     assert output['parsed']['sub_judgement']['tap']['critical_perfect'] == 100
     field, expected = ('perfect', 0) if mode == 'missing_cell' else ('critical_perfect', 100)
-    assert any(item['row'] == 'tap' and item['field'] == field
-               and item['validated'] == expected for item in output['validation']['calc_corrections'])
+    assert any(
+        item['row'] == 'tap' and item['field'] == field and item['validated'] == expected
+        for item in output['validation']['calc_corrections']
+    )
 
 
 def test_empty_judgement_does_not_load_song_database():
@@ -98,22 +116,41 @@ def test_empty_judgement_does_not_load_song_database():
 
 def white_snow_result():
     fields = ('critical_perfect', 'perfect', 'great', 'good', 'miss')
-    values = dict(tap=[304, 213, 15, 0, 0], hold=[35, 20, 0, 0, 0],
-                  slide=[114, 0, 0, 0, 0], touch=[0, 0, 0, 0, 0],
-                  **{'break': [149, 4, 0, 0, 0]})
-    return {'parsed': {'title': '白ゆき', 'achievement': 100.6651,
-                       'sub_judgement': {key: dict(zip(fields, counts)) for key, counts in values.items()}}}
+    values = dict(
+        tap=[304, 213, 15, 0, 0],
+        hold=[35, 20, 0, 0, 0],
+        slide=[114, 0, 0, 0, 0],
+        touch=[0, 0, 0, 0, 0],
+        **{'break': [149, 4, 0, 0, 0]},
+    )
+    return {
+        'parsed': {
+            'title': '白ゆき',
+            'achievement': 100.6651,
+            'sub_judgement': {key: dict(zip(fields, counts, strict=False)) for key, counts in values.items()},
+        }
+    }
 
 
 @pytest.mark.parametrize('touch', [None, 0])
 def test_std_zero_touch_does_not_block_overfull_break_recovery(touch):
-    song = dict(id='white-snow', title='白ゆき', type='std', sheets=[dict(
-        difficulty='master', noteCounts=dict(tap=532, hold=55, slide=114, touch=touch, **{'break': 18}))])
+    song = dict(
+        id='white-snow',
+        title='白ゆき',
+        type='std',
+        sheets=[
+            dict(
+                difficulty='master',
+                noteCounts=dict(tap=532, hold=55, slide=114, touch=touch, **{'break': 18}),
+            )
+        ],
+    )
     result = white_snow_result()
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(result)
     assert output['parsed']['sub_judgement']['break'] == dict(
-        critical_perfect=14, perfect=4, great=0, good=0, miss=0)
+        critical_perfect=14, perfect=4, great=0, good=0, miss=0
+    )
     validation = output['validation']
     assert validation['difficulty'] == 'master'
     assert validation['chart_metadata_confirmed'] is True
@@ -124,11 +161,22 @@ def test_std_zero_touch_does_not_block_overfull_break_recovery(touch):
 
 @pytest.mark.parametrize('preserve,touch', [(True, None), (False, 10)])
 def test_break_recovery_respects_manual_input_and_missing_required_touch(preserve, touch):
-    song = dict(id='white-snow', title='白ゆき', type='std', sheets=[dict(
-        difficulty='master', noteCounts=dict(tap=532, hold=55, slide=114, touch=touch, **{'break': 18}))])
+    song = dict(
+        id='white-snow',
+        title='白ゆき',
+        type='std',
+        sheets=[
+            dict(
+                difficulty='master',
+                noteCounts=dict(tap=532, hold=55, slide=114, touch=touch, **{'break': 18}),
+            )
+        ],
+    )
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(white_snow_result(), preserve_input=preserve)
-    assert not any(item.get('inferred_row') for item in output.get('validation', {}).get('calc_corrections', []))
+    assert not any(
+        item.get('inferred_row') for item in output.get('validation', {}).get('calc_corrections', [])
+    )
 
 
 def test_missing_dxdata_note_counts_are_derived_from_complete_ocr_rows():
@@ -140,15 +188,28 @@ def test_missing_dxdata_note_counts_are_derived_from_complete_ocr_rows():
         'touch': [20, 0, 0, 0, 0],
         'break': [63, 5, 0, 0, 0],
     }
-    rows = {name: dict(zip(fields, counts)) for name, counts in values.items()}
+    rows = {name: dict(zip(fields, counts, strict=False)) for name, counts in values.items()}
     original = copy.deepcopy(rows)
-    song = dict(id='happycore', title='The Happycore Idol', type='dx', sheets=[dict(
-        difficulty='master', level='14+', internalLevelValue=14.8,
-        noteCounts={name: None for name in values},
-    )])
-    result = dict(parsed=dict(
-        title='The Happycore Idol', achievement=100.3551, sub_judgement=rows,
-    ))
+    song = dict(
+        id='happycore',
+        title='The Happycore Idol',
+        type='dx',
+        sheets=[
+            dict(
+                difficulty='master',
+                level='14+',
+                internalLevelValue=14.8,
+                noteCounts={name: None for name in values},
+            )
+        ],
+    )
+    result = dict(
+        parsed=dict(
+            title='The Happycore Idol',
+            achievement=100.3551,
+            sub_judgement=rows,
+        )
+    )
 
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(result)
@@ -171,13 +232,19 @@ def test_explicit_zero_note_count_is_not_replaced_by_ocr_total(chart):
     song, rows = chart
     song['sheets'][0]['noteCounts']['touch'] = 0
     rows['touch']['critical_perfect'] = 5
-    result = dict(parsed=dict(
-        title='Test Song', achievement=101.0, sub_judgement=rows,
-    ))
+    result = dict(
+        parsed=dict(
+            title='Test Song',
+            achievement=101.0,
+            sub_judgement=rows,
+        )
+    )
 
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(
-            result, allow_ocr_alignment=False, preserve_input=True,
+            result,
+            allow_ocr_alignment=False,
+            preserve_input=True,
         )
 
     assert 'validation' not in output
@@ -192,16 +259,33 @@ def test_known_note_counts_uniquely_identify_chart_with_one_missing_count():
         'touch': [0, 0, 0, 0, 0],
         'break': [48, 39, 2, 0, 1],
     }
-    rows = {name: dict(zip(fields, counts)) for name, counts in values.items()}
-    song = dict(id='qzkago', title='QZKago Requiem', type='std', sheets=[
-        dict(difficulty='master', level='14', internalLevelValue=14.2,
-             noteCounts=dict(tap=900, hold=20, slide=220, touch=None, **{'break': 90})),
-        dict(difficulty='remaster', level='14+', internalLevelValue=14.8,
-             noteCounts=dict(tap=861, hold=19, slide=211, touch=None, **{'break': 90})),
-    ])
-    result = dict(parsed=dict(
-        title='QZKago Requiem', achievement=100.0897, sub_judgement=rows,
-    ))
+    rows = {name: dict(zip(fields, counts, strict=False)) for name, counts in values.items()}
+    song = dict(
+        id='qzkago',
+        title='QZKago Requiem',
+        type='std',
+        sheets=[
+            dict(
+                difficulty='master',
+                level='14',
+                internalLevelValue=14.2,
+                noteCounts=dict(tap=900, hold=20, slide=220, touch=None, **{'break': 90}),
+            ),
+            dict(
+                difficulty='remaster',
+                level='14+',
+                internalLevelValue=14.8,
+                noteCounts=dict(tap=861, hold=19, slide=211, touch=None, **{'break': 90}),
+            ),
+        ],
+    )
+    result = dict(
+        parsed=dict(
+            title='QZKago Requiem',
+            achievement=100.0897,
+            sub_judgement=rows,
+        )
+    )
 
     with patch.object(recognizer, 'read_dxdata', return_value=([song], None)):
         output = recognizer.validate_recognized_judgement(result)

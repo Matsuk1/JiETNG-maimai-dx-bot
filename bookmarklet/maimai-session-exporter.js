@@ -25,7 +25,6 @@
   const importApiUrl = window.JIETNG_IMPORT_API || "https://jietng-endpoint.matsuk1.com/api/v2/import/records";
   const cacheKey = `jietng:maimai-session:${version}:records:v2`;
   const uiCacheKey = `jietng:maimai-session:${version}:ui:v1`;
-  const previewCacheKey = `jietng:maimai-session:${version}:preview:v1`;
   const importTokenKey = "jietng:import-token:v1";
   let replacingImportToken = false;
 
@@ -33,6 +32,7 @@
     const old = document.getElementById("jietng-bookmarklet-panel");
     if (old) old.remove();
 
+    document.getElementById("jietng-bookmarklet-style")?.remove();
     const style = document.createElement("style");
     style.id = "jietng-bookmarklet-style";
     style.textContent = `
@@ -821,7 +821,11 @@
 
   function showImagePreview(source, payload) {
     const old = document.getElementById("jietng-bookmarklet-preview");
-    if (old) old.remove();
+    if (old) {
+      const previousUrl = old.querySelector("img")?.src;
+      if (previousUrl?.startsWith("blob:")) URL.revokeObjectURL(previousUrl);
+      old.remove();
+    }
 
     const shouldRevoke = source instanceof Blob;
     const url = shouldRevoke ? URL.createObjectURL(source) : source;
@@ -854,38 +858,6 @@
     }));
 
     document.body.appendChild(overlay);
-  }
-
-  function blobToDataUrl(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.addEventListener("load", () => resolve(reader.result));
-      reader.addEventListener("error", () => reject(reader.error));
-      reader.readAsDataURL(blob);
-    });
-  }
-
-  async function saveCachedPreview(blob, payload) {
-    try {
-      sessionStorage.setItem(previewCacheKey, JSON.stringify({
-        captured_at: new Date().toISOString(),
-        payload,
-        image_data_url: await blobToDataUrl(blob),
-      }));
-    } catch (_) {
-      // Ignore storage quota/private mode failures; the current overlay still works.
-    }
-  }
-
-  function restoreCachedPreview() {
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(previewCacheKey) || "null");
-      if (!cached?.image_data_url || !cached?.payload) return;
-      showImagePreview(cached.image_data_url, cached.payload);
-      status("Restored previous image. Generate again to update it.");
-    } catch (_) {
-      sessionStorage.removeItem(previewCacheKey);
-    }
   }
 
   async function generateImage(payload) {
@@ -924,7 +896,6 @@
     }
 
     const blob = await response.blob();
-    await saveCachedPreview(blob, payload);
     showImagePreview(blob, payload);
     status("Image ready.");
   }

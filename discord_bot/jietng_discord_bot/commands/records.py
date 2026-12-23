@@ -88,10 +88,7 @@ def register_record_commands(bot: JiETNGDiscordBot) -> None:
             title=title,
             filter_mode=filter_mode,
         )
-        filename = (
-            f"jietng-{safe_filename_part(user_id)}-"
-            f"plate-{safe_filename_part(title)}.png"
-        )
+        filename = f"jietng-{safe_filename_part(user_id)}-plate-{safe_filename_part(title)}.png"
         await interaction.followup.send(file=attachment(image, filename))
 
     @bot.tree.command(name="export", description=localized_description("cmd.export.desc"))
@@ -130,9 +127,9 @@ def _register_record_image_command(
         await interaction.followup.send(file=attachment(image, filename))
 
     send_record_image.__name__ = command_name
-    described_callback = app_commands.describe(
-        command=localized_description("param.command")
-    )(send_record_image)
+    described_callback = app_commands.describe(command=localized_description("param.command"))(
+        send_record_image
+    )
     bot.tree.command(
         name=command_name,
         description=localized_description(f"cmd.{command_name}.desc"),

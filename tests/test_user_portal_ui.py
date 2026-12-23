@@ -1,7 +1,6 @@
-import re
 import json
+import re
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "templates"
@@ -41,7 +40,7 @@ def test_shared_and_admin_stylesheets_have_current_cache_versions():
     assert "/static/ui-system.css?v=20261105-2" in common
     assert "/static/admin-login.css?v=20261105-2" in admin_login
     assert "/static/admin-control-center.css?v=20261105-6" in admin_panel
-    assert "/static/admin-panel.js?v=20261105-2" in admin_panel
+    assert "/static/admin-panel.js?v=20261223-2" in admin_panel
     assert "/static/admin-overview.js?v=20261105-3" in admin_panel
 
 
@@ -68,13 +67,25 @@ def test_mobile_settings_layout_is_flat_and_uses_single_arrow_selects():
     assert '<input type="submit" id="submit-btn"' not in settings
 
 
-def test_admin_web_app_icon_uses_transparent_logo_and_paper_palette():
-    main_source = (ROOT / "main.py").read_text()
+def test_admin_web_app_icon_uses_transparent_logo_and_paper_palette(monkeypatch):
+    from unittest.mock import Mock
+
+    from flask import Flask
+
+    from modules.api.public_files import admin_pwa_icon
+    from modules.images import composition
+
+    render = Mock(return_value=b"png")
+    monkeypatch.setattr(composition, "admin_icon_png", render)
+    app = Flask(__name__, root_path=str(ROOT))
+    with app.test_request_context("/static/admin-icon.png"):
+        response = admin_pwa_icon()
+        assert response.mimetype == "image/png"
+        response.close()
+    render.assert_called_once_with(str(ROOT / "assets" / "pics" / "logo.png"))
     icon_template = (TEMPLATES / "images" / "admin_icon.html").read_text()
     manifest = json.loads((ROOT / "assets" / "manifest.json").read_text())
 
-    assert '"pics", "logo.png"' in main_source
-    assert '"pics", "logo-padded.png"' not in main_source
     assert "background: rgb(247,243,237)" in icon_template
     assert "padding: 88px" in icon_template
     assert "object-fit: contain" in icon_template
@@ -85,7 +96,7 @@ def test_admin_web_app_icon_uses_transparent_logo_and_paper_palette():
 def test_admin_panel_uses_flat_monitor_layout_and_icon_actions():
     panel = (TEMPLATES / "admin_panel.html").read_text()
     styles = (ROOT / "assets" / "admin-control-center.css").read_text()
-    script = (ROOT / "assets" / "admin-panel.js").read_text()
+    script = (ROOT / "assets" / "admin-monitor.js").read_text()
 
     assert ".tab-content { display: none; width: min(100%,1280px); margin-inline: auto; }" in styles
     assert ".chart-panel { min-height: 0; }" in styles
@@ -111,7 +122,7 @@ def test_admin_panel_uses_flat_monitor_layout_and_icon_actions():
 def test_admin_mobile_safe_area_and_user_list_hierarchy():
     panel = (TEMPLATES / "admin_panel.html").read_text()
     styles = (ROOT / "assets" / "admin-control-center.css").read_text()
-    script = (ROOT / "assets" / "admin-panel.js").read_text()
+    script = (ROOT / "assets" / "admin-users.js").read_text()
 
     assert "navigator.standalone" not in panel
     assert "document.body.style.paddingTop" not in panel
@@ -130,8 +141,14 @@ def test_admin_overview_elements_match_its_script():
     script = (ROOT / "assets" / "admin-overview.js").read_text()
     panel_script = (ROOT / "assets" / "admin-panel.js").read_text()
 
-    dynamic = {"overview-image-queue", "overview-image-query-queue", "overview-web-queue",
-               "overview-image-queue-fill", "overview-image-query-queue-fill", "overview-web-queue-fill"}
+    dynamic = {
+        "overview-image-queue",
+        "overview-image-query-queue",
+        "overview-web-queue",
+        "overview-image-queue-fill",
+        "overview-image-query-queue-fill",
+        "overview-web-queue-fill",
+    }
     referenced = set(re.findall(r"(?:\$|setText)\('([a-zA-Z0-9-]+)'", script))
     missing = {name for name in (referenced | dynamic) - {"dau-cursor"} if f'id="{name}"' not in panel}
     assert not missing

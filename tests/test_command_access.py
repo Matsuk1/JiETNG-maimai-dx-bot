@@ -1,25 +1,32 @@
-import ast
-import asyncio
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from modules.commands import command_config as access
-from modules.commands.command_help import command_help_message, detect_command_help_key
-from modules.commands.command_help import detect_missing_param_help_key
+from modules.commands import dispatch, recognition, web_tasks
+from modules.commands.command_help import (
+    command_help_message,
+    detect_command_help_key,
+    detect_missing_param_help_key,
+)
 from modules.commands.command_parsers import parse_fix_record_command
 from modules.commands.command_router import Command, Exact
+from modules.commands.registry import CORE_COMMANDS
 from modules.score_recognition.presentation import build_fix_command
 from modules.score_rules import JUDGEMENT_ROWS
 
 
-@pytest.mark.parametrize('user,allowed,expected', [
-    ('user', None, True), ('', None, False), ('user', '', False),
-    ('user', 'other', False), ('user', ' other, user ', True),
-])
+@pytest.mark.parametrize(
+    'user,allowed,expected',
+    [
+        ('user', None, True),
+        ('', None, False),
+        ('user', '', False),
+        ('user', 'other', False),
+        ('user', ' other, user ', True),
+    ],
+)
 def test_special_command_policy(monkeypatch, user, allowed, expected):
     if allowed is None:
         monkeypatch.delenv('JIETNG_AI_REC_ALLOWED_USERS', raising=False)
@@ -42,60 +49,77 @@ def test_generic_dispatch_checks_canonical_command_and_sender(monkeypatch, allow
     monkeypatch.setitem(access.COMMAND_ACCESS_POLICIES, 'future_paid_command', 'TEST_COMMAND_USERS')
     monkeypatch.setenv('TEST_COMMAND_USERS', 'sender' if allowed else 'mentioned-user')
     command = Command(Exact('alias'), Mock(), name='future_paid_command')
-    path = Path(__file__).resolve().parents[1] / 'main.py'
-    node = next(n for n in ast.parse(path.read_text()).body
-                if isinstance(n, ast.FunctionDef) and n.name == 'dispatch_command')
-    namespace = dict(COMMANDS=[command], _reply_command_help_if_needed=Mock(return_value=False),
-                     smart_reply=Mock(), access_error=Mock(), configuration={},
-                     QUEUE_SYNC='sync', _run_sync_handler=Mock())
-    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
-    ctx = SimpleNamespace(text='alias', user_id='sender', id_use='mentioned-user',
-                          reply_token='token', source_type='user')
-    assert namespace['dispatch_command'](ctx)
-    assert namespace['_run_sync_handler'].called is allowed
-    assert namespace['smart_reply'].called is (not allowed)
+    monkeypatch.setattr(dispatch, "get_commands", lambda: [command])
+    monkeypatch.setattr(dispatch, "smart_reply", Mock())
+    monkeypatch.setattr(dispatch, "access_error", Mock())
+    monkeypatch.setattr(dispatch, "_run_sync_handler", Mock())
+    ctx = SimpleNamespace(
+        text='alias', user_id='sender', id_use='mentioned-user', reply_token='token', source_type='user'
+    )
+    assert dispatch.dispatch_command(ctx)
+    assert dispatch._run_sync_handler.called is allowed
+    assert dispatch.smart_reply.called is (not allowed)
 
 
-def _recognize_handler():
-    path = Path(__file__).resolve().parents[1] / 'main.py'
-    node = next(node for node in ast.parse(path.read_text()).body
-                if isinstance(node, ast.FunctionDef) and node.name == '_handle_recognize_command')
-    namespace = dict(re=re, smart_reply=Mock(), access_error=Mock(), configuration={},
-                     _enqueue_score_recognition_task=Mock())
-    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
-    return namespace
+@pytest.fixture
+def recognize(monkeypatch):
+    monkeypatch.setattr(recognition, "smart_reply", Mock())
+    monkeypatch.setattr(recognition, "access_error", Mock())
+    monkeypatch.setattr(recognition, "enqueue_line_task", Mock())
+    return recognition
 
 
-@pytest.mark.parametrize('text,command,flex', [
-    ('ai-rec', 'ai-rec', False), ('AI-REC -flex', 'ai-rec', True),
-    ('rec', 'rec', False), ('crop', 'crop', False),
-])
-def test_routes_explicit_recognition_commands(monkeypatch, text, command, flex):
+@pytest.mark.parametrize(
+    'text,command,flex',
+    [
+        ('ai-rec', 'ai-rec', False),
+        ('AI-REC -flex', 'ai-rec', True),
+        ('rec', 'rec', False),
+        ('crop', 'crop', False),
+    ],
+)
+def test_routes_explicit_recognition_commands(monkeypatch, recognize, text, command, flex):
     monkeypatch.delenv('JIETNG_AI_REC_ALLOWED_USERS', raising=False)
-    namespace = _recognize_handler()
-    event = SimpleNamespace(source=SimpleNamespace(user_id='user'),
-                            message=SimpleNamespace(quoted_message_id='image'), reply_token='reply')
-    assert namespace['_handle_recognize_command'](event, text)
-    namespace['_enqueue_score_recognition_task'].assert_called_once_with(
-        event, command, 'image', force_flex=flex)
+    event = SimpleNamespace(
+        source=SimpleNamespace(user_id='user'),
+        message=SimpleNamespace(quoted_message_id='image'),
+        reply_token='reply',
+    )
+    assert recognize.handle_recognize_command(event, text)
+    recognize.enqueue_line_task.assert_called_once_with(
+        recognize.image_queries,
+        event,
+        f"score_{command}",
+        recognize._score_recognition_queue_task,
+        (event, command, 'image', flex),
+    )
 
 
-def test_denied_ai_request_does_not_enter_queue(monkeypatch):
+def test_denied_ai_request_does_not_enter_queue(monkeypatch, recognize):
     monkeypatch.setenv('JIETNG_AI_REC_ALLOWED_USERS', '')
-    namespace = _recognize_handler()
-    event = SimpleNamespace(source=SimpleNamespace(user_id='user'),
-                            message=SimpleNamespace(quoted_message_id='image'), reply_token='reply')
-    assert namespace['_handle_recognize_command'](event, 'ai-rec')
-    namespace['_enqueue_score_recognition_task'].assert_not_called()
-    namespace['smart_reply'].assert_called_once()
+    event = SimpleNamespace(
+        source=SimpleNamespace(user_id='user'),
+        message=SimpleNamespace(quoted_message_id='image'),
+        reply_token='reply',
+    )
+    assert recognize.handle_recognize_command(event, 'ai-rec')
+    recognize.enqueue_line_task.assert_not_called()
+    recognize.smart_reply.assert_called_once()
 
 
-@pytest.mark.parametrize('query,key', [
-    ('HELP', 'help_index'), ('maimai   update', 'maimai_update'),
-    ('song info', 'song_info'), ('song record', 'song_record'),
-    ('13+ records 2', 'level_records'), ('舞神 plate -uc', 'plate'),
-    ('artist', 'search_by_artist'), ('not-a-command', None),
-])
+@pytest.mark.parametrize(
+    'query,key',
+    [
+        ('HELP', 'help_index'),
+        ('maimai   update', 'maimai_update'),
+        ('song info', 'song_info'),
+        ('song record', 'song_record'),
+        ('13+ records 2', 'level_records'),
+        ('舞神 plate -uc', 'plate'),
+        ('artist', 'search_by_artist'),
+        ('not-a-command', None),
+    ],
+)
 def test_help_aliases(query, key):
     assert detect_command_help_key(query) == key
 
@@ -105,27 +129,23 @@ def test_bare_blank_title_commands_are_not_treated_as_missing_parameters():
     assert detect_missing_param_help_key('record') is None
 
 
-def test_song_record_route_and_handler_accept_bare_command():
-    path = Path(__file__).resolve().parents[1] / 'main.py'
-    tree = ast.parse(path.read_text())
-    route = next(node for node in ast.walk(tree)
-                 if isinstance(node, ast.Call)
-                 and isinstance(node.func, ast.Name) and node.func.id == 'Command'
-                 and any(k.arg == 'name' and isinstance(k.value, ast.Constant)
-                         and k.value.value == 'song_record' for k in node.keywords))
-    pattern = route.args[0].args[0].value
-    assert re.fullmatch(pattern, 'record', re.IGNORECASE)
-    assert re.fullmatch(pattern, '白ゆき record', re.IGNORECASE)
-
-    node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
-                and node.name == 'async_get_song_record_task')
-    get_song_record = AsyncMock(return_value='song-record')
-    namespace = dict(re=re, asyncio=asyncio, track_event=Mock(),
-                     get_song_record=get_song_record, smart_reply=Mock(), configuration={})
-    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
-    ctx = SimpleNamespace(text='record', user_id='user', id_use='user', mai_ver_use='jp',
-                          reply_token='reply', source_type='user')
-    namespace['async_get_song_record_task'](ctx)
+def test_song_record_route_and_handler_accept_bare_command(monkeypatch):
+    route = next(cmd for cmd in CORE_COMMANDS if cmd.name == "song_record")
+    assert route.try_match("record")
+    assert route.try_match("白ゆき record")
+    get_song_record = AsyncMock(return_value="song-record")
+    monkeypatch.setattr(web_tasks, "get_song_record", get_song_record)
+    monkeypatch.setattr(web_tasks, "track_event", Mock())
+    monkeypatch.setattr(web_tasks, "smart_reply", Mock())
+    ctx = SimpleNamespace(
+        text='record',
+        user_id='user',
+        id_use='user',
+        mai_ver_use='jp',
+        reply_token='reply',
+        source_type='user',
+    )
+    route.handler(ctx)
     get_song_record.assert_awaited_once_with('user', 'user', '', 'jp')
 
 
@@ -138,8 +158,9 @@ def test_help_messages_and_unknown_key():
 
 
 def test_generated_fix_command_round_trip():
-    judgement = {name: dict(critical_perfect=100, perfect=5, great=2, good=1, miss=0)
-                 for name in JUDGEMENT_ROWS}
+    judgement = {
+        name: dict(critical_perfect=100, perfect=5, great=2, good=1, miss=0) for name in JUDGEMENT_ROWS
+    }
     for title in ('Alpha Beta', ''):
         command = build_fix_command(judgement, title, 99.1234)
         assert parse_fix_record_command(command) == (title, 99.1234, judgement)

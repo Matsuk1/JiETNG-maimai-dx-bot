@@ -1,18 +1,21 @@
 """
 从水鱼获取 b50 数据并生成 JiETNG 同款 UI 的图表格
-必须与 main.py 在同一目录下运行
+从项目根目录运行
 """
-from flask import Flask, request, jsonify, send_file, render_template_string
-import requests
-import random
+
 import gc
+import random
 from io import BytesIO
 
-from modules.record_manager import get_detailed_info
-from modules.maimai_manager import get_rating_image_path
-from main import select_records, generate_profile
-from modules.images.records import generate_records_picture
+import requests
+from flask import Flask, jsonify, render_template_string, request, send_file
+
+from modules.image_orchestrator import generate_profile
 from modules.images.composition import compose_images
+from modules.images.records import generate_records_picture
+from modules.maimai_utils import get_rating_image_path
+from modules.record_manager import get_detailed_info
+from modules.record_selector import select_records
 
 app = Flask(__name__)
 
@@ -193,25 +196,18 @@ QUERY_FORM_HTML = """
 </html>
 """
 
+
 def get_divingfish_data(username=None, qq=None):
     url = "https://www.diving-fish.com/api/maimaidxprober/query/player"
 
     if username:
-        data = {
-            "username": username,
-            "b50": "1"
-        }
+        data = {"username": username, "b50": "1"}
     elif qq:
-        data = {
-            "qq": qq,
-            "b50": "1"
-        }
+        data = {"qq": qq, "b50": "1"}
     else:
         return None, None
 
-    headers = {
-        "Content-Type": "application/json"
-    }
+    headers = {"Content-Type": "application/json"}
 
     with requests.post(url, json=data, headers=headers) as response:
         if response.status_code != 200:
@@ -256,14 +252,14 @@ def get_divingfish_data(username=None, qq=None):
         "https://maimaidx.jp/maimai-mobile/img/Icon/b6625e6726e92a13.png",
         "https://maimaidx.jp/maimai-mobile/img/Icon/1a3e72174eb86393.png",
         "https://maimaidx.jp/maimai-mobile/img/Icon/8ed59c0111ca92d6.png",
-        "https://maimaidx.jp/maimai-mobile/img/Icon/921b3c1233700b70.png"
+        "https://maimaidx.jp/maimai-mobile/img/Icon/921b3c1233700b70.png",
     ]
     nameplate_urls = [
         "https://maimaidx.jp/maimai-mobile/img/NamePlate/d1dd6f722d5c1121.png",
         "https://maimaidx.jp/maimai-mobile/img/NamePlate/427ce8b2e50e01c9.png",
         "https://maimaidx.jp/maimai-mobile/img/NamePlate/dd41aec14261fbac.png",
         "https://maimaidx.jp/maimai-mobile/img/NamePlate/a71e2f556c325853.png",
-        "https://maimaidx.jp/maimai-mobile/img/NamePlate/85b6d4655374b56c.png"
+        "https://maimaidx.jp/maimai-mobile/img/NamePlate/85b6d4655374b56c.png",
     ]
 
     rating = raw_data.get('rating', 0)
@@ -275,7 +271,7 @@ def get_divingfish_data(username=None, qq=None):
         "trophy_url": "https://maimaidx.jp/maimai-mobile/img/trophy_rainbow.png",
         "nameplate_url": random.choice(nameplate_urls),
         "icon_url": random.choice(icon_urls),
-        "rating_block_path": get_rating_image_path(rating)
+        "rating_block_path": get_rating_image_path(rating),
     }
     return user_data, charts
 
@@ -313,6 +309,7 @@ def query_player():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5001)

@@ -43,6 +43,18 @@ EMPTY_NOTICE_INTERACTION = {
 }
 
 
+def has_full_account(user_data):
+    return all(k in user_data for k in ['sega_id', 'sega_pwd', 'version'])
+
+
+def can_open_settings(user_data):
+    return has_full_account(user_data) or bool(
+        user_data.get("import_only")
+        or user_data.get("auth_type") == "import_token"
+        or user_data.get("import_tokens")
+    )
+
+
 def _now_string() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -50,6 +62,11 @@ def _now_string() -> str:
 def add_user(user_id: str) -> None:
     """Create a minimal user document without replacing an existing user."""
     create_user_if_missing(user_id, {"created_at": _now_string()})
+
+
+def custom_background_names(user_id: str) -> list[str]:
+    """The same two file slots are used for upload, selection and account deletion."""
+    return [f"jietnguser_{user_id}.webp", f"jietnguser_{user_id}_2.webp"]
 
 
 def delete_user(user_id: str) -> None:
@@ -60,15 +77,13 @@ def delete_user(user_id: str) -> None:
     with nickname_cache_lock:
         nickname_cache.pop(user_id, None)
 
-    for filename in (f"jietnguser_{user_id}.webp", f"jietnguser_{user_id}_2.webp"):
+    for filename in custom_background_names(user_id):
         try:
             os.remove(os.path.join(BG_DIR, filename))
         except FileNotFoundError:
             pass
         except OSError:
-            logger.exception(
-                "[UserManager] Failed to delete custom bg: user_id=%s", user_id
-            )
+            logger.exception("[UserManager] Failed to delete custom bg: user_id=%s", user_id)
 
 
 def edit_user_value(
@@ -130,9 +145,7 @@ def get_user_nickname(user_id: str, line_bot_api, use_cache: bool = True) -> str
             logger.warning("[User] User not found or blocked bot: user_id=%s", user_id)
             nickname = "Unknown (Blocked/Deleted)"
         else:
-            logger.error(
-                "[User] Failed to get nickname: user_id=%s error=%s", user_id, exc
-            )
+            logger.error("[User] Failed to get nickname: user_id=%s error=%s", user_id, exc)
             nickname = "Unknown (API Error)"
 
     _cache_nickname(user_id, nickname)

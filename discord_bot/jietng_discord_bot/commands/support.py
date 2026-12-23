@@ -31,7 +31,18 @@ ExportFormat = Literal["json", "xml"]
 FilterMode = Literal["uncleared", "unplayed", "cleared"]
 AchievementLevel = Literal["11", "11+", "12", "12+", "13", "13+", "14", "14+", "15"]
 AchievementRank = Literal[
-    "s", "s+", "ss", "ss+", "sss", "sss+", "fc", "fc+", "ap", "ap+", "fdx", "fdx+",
+    "s",
+    "s+",
+    "ss",
+    "ss+",
+    "sss",
+    "sss+",
+    "fc",
+    "fc+",
+    "ap",
+    "ap+",
+    "fdx",
+    "fdx+",
 ]
 
 
@@ -85,13 +96,15 @@ def profile_summary(payload: dict, lang: str) -> str:
         rating = "?"
     version = data.get("version") or "?"
     updated_at = data.get("updated_at") or data.get("last_sync") or data.get("last_update") or "?"
-    return "\n".join([
-        f"{tr(lang, 'profile_user_id')}：`{payload.get('user_id', '?')}`",
-        f"{tr(lang, 'profile_name')}：`{name}`",
-        f"{tr(lang, 'profile_rating')}：`{rating}`",
-        f"{tr(lang, 'profile_version')}：`{version}`",
-        f"{tr(lang, 'profile_updated')}：`{updated_at}`",
-    ])
+    return "\n".join(
+        [
+            f"{tr(lang, 'profile_user_id')}：`{payload.get('user_id', '?')}`",
+            f"{tr(lang, 'profile_name')}：`{name}`",
+            f"{tr(lang, 'profile_rating')}：`{rating}`",
+            f"{tr(lang, 'profile_version')}：`{version}`",
+            f"{tr(lang, 'profile_updated')}：`{updated_at}`",
+        ]
+    )
 
 
 def song_search_summary(payload: dict, lang: str) -> str:
@@ -127,9 +140,7 @@ def ensure_link_available(
         return
     lang = interaction_lang(interaction)
     if record.mode == "bind":
-        raise app_commands.AppCommandError(
-            tr(lang, "already_has_discord_bind", linked=record.jietng_user_id)
-        )
+        raise app_commands.AppCommandError(tr(lang, "already_has_discord_bind", linked=record.jietng_user_id))
     if record.jietng_user_id != user_id:
         raise app_commands.AppCommandError(
             tr(lang, "already_has_external_link", linked=record.jietng_user_id)
@@ -251,7 +262,7 @@ def score_recognition_embed(payload: dict, lang: str) -> discord.Embed:
     chart = payload.get("chart") or {}
     score = payload.get("score") or {}
     title = song.get("title")
-    display_title = '\"\"' if title == "" else str(title or "-")
+    display_title = '""' if title == "" else str(title or "-")
     difficulty = str(chart.get("difficulty") or "-").upper()
     level = chart.get("internal_level")
     level = level if level is not None else chart.get("level")

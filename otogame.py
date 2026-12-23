@@ -1,18 +1,19 @@
 import io
-import sys
 import os
+import sys
 
-from flask import Flask, request, send_file, jsonify
+from flask import Flask, jsonify, request, send_file
 from playwright.sync_api import sync_playwright
 
 # 确保项目根目录在 path 中，以便 import modules
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from modules.record_manager import get_detailed_info
-from modules.images.records import generate_records_picture
-from modules.images.composition import compose_images
-from modules.maimai_manager import get_rating_image_path
 from modules.config_loader import DOMAIN
+from modules.image_orchestrator import generate_profile
+from modules.images.composition import compose_images
+from modules.images.records import generate_records_picture
+from modules.maimai_utils import get_rating_image_path
+from modules.record_manager import get_detailed_info
 
 app = Flask(__name__)
 
@@ -55,7 +56,8 @@ class OtogameClient:
         if params:
             qs = "?" + "&".join(f"{k}={v}" for k, v in params.items())
 
-        return self._page.evaluate("""
+        return self._page.evaluate(
+            """
             async ([path, qs]) => {
                 const tokenData = JSON.parse(localStorage.getItem('TOKEN') || '{}');
                 const idTokenData = JSON.parse(localStorage.getItem('ID_TOKEN') || '{}');
@@ -68,7 +70,9 @@ class OtogameClient:
                 });
                 return resp.json();
             }
-        """, [path, qs])
+        """,
+            [path, qs],
+        )
 
     def get_rating(self):
         return self.request("/api/game/maimai/rating")
@@ -128,7 +132,7 @@ def convert_record(entry):
         "dx_score": "",
         "score_icon": score_icon,
         "combo_icon": combo_icon,
-        "sync_icon": "back"
+        "sync_icon": "back",
     }
 
 
@@ -209,21 +213,19 @@ def api_best50():
         up_songs = sorted(
             [r for r in all_records if not r.get("new_song", True)],
             key=lambda x: (x["ra"], float(x["score"][:-1])),
-            reverse=True
+            reverse=True,
         )[:35]
 
         down_songs = sorted(
             [r for r in all_records if r.get("new_song", True)],
             key=lambda x: (x["ra"], float(x["score"][:-1])),
-            reverse=True
+            reverse=True,
         )[:15]
 
         # 生成图片
         record_img = generate_records_picture(up_songs, down_songs, "BEST50", ver)
 
         # 生成用户信息图片
-        # 延迟 import 避免循环依赖
-        from main import generate_profile
         profile_img = generate_profile(user_info)
 
         final_img = compose_images([profile_img, record_img])

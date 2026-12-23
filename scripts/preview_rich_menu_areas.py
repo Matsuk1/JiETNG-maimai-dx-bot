@@ -83,7 +83,12 @@ def draw_preview(setup, lang: str, page: str, liff_id: str) -> Path:
         tag_w = min(text_box[2] - text_box[0] + 20, bounds["width"])
         tag_h = text_box[3] - text_box[1] + 18
         draw.rectangle((x0, y0, x0 + tag_w, y0 + tag_h), fill=outline)
-        draw.text((x0 + 10, y0 + 8), tag, fill=(255, 255, 255, 255), font=font if tag_w == text_box[2] - text_box[0] + 20 else small_font)
+        draw.text(
+            (x0 + 10, y0 + 8),
+            tag,
+            fill=(255, 255, 255, 255),
+            font=font if tag_w == text_box[2] - text_box[0] + 20 else small_font,
+        )
 
     result = Image.alpha_composite(image, overlay).convert("RGB")
     OUT_DIR.mkdir(parents=True, exist_ok=True)

@@ -56,3 +56,19 @@ def configure_logging(log_file, logger_name=None):
         handlers=[file_handler, console_handler],
     )
     return logging.getLogger(logger_name)
+
+
+def read_log_tail(path, lines=100, *, max_bytes=512 * 1024):
+    """Read only a bounded suffix, including when a single log line is enormous."""
+    if lines <= 0 or max_bytes <= 0:
+        return ""
+    with open(path, "rb") as log:
+        size = log.seek(0, 2)
+        log.seek(max(0, size - max_bytes))
+        data = log.read(max_bytes)
+    # Split from the right so a file of short lines cannot create millions of objects.
+    parts = data.removesuffix(b"\n").rsplit(b"\n", lines)
+    tail = b"\n".join(parts[-lines:])
+    if data.endswith(b"\n"):
+        tail += b"\n"
+    return tail.decode("utf-8", errors="replace").replace("\r\n", "\n")

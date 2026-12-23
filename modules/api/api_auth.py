@@ -4,11 +4,11 @@ import logging
 from functools import wraps
 
 from flask import jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from modules.devtoken_manager import load_dev_tokens, verify_dev_token
 from modules.import_token_manager import verify_import_token
 from modules.user_db import get_user, get_user_field
-
 
 MAIMAI_SESSION_CORS_ORIGINS = {
     "https://maimaidx.jp",
@@ -29,9 +29,12 @@ def api_error_boundary(view=None, *, cors=False):
     def decorated(*args, **kwargs):
         try:
             return view(*args, **kwargs)
+        except RequestEntityTooLarge:
+            return _error("Payload too large", "Request body is too large", 413, cors=cors)
         except Exception as exc:
             logger.exception("[API] %s failed: path=%s", view.__name__, request.path)
             return _error("Internal server error", str(exc), 500, cors=cors)
+
     return decorated
 
 

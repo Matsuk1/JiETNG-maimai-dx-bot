@@ -1,18 +1,25 @@
 """Button entry points show loading before rendering, without live LINE calls."""
-import ast
-import asyncio
-from pathlib import Path
-import re
+
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from modules.messages import postback
 
-@pytest.mark.parametrize('command,kind', [('search-song abc123','info'), ('search-record abc123&id_use=target','record')])
-@pytest.mark.parametrize('source_type', ['user','group'])
-def test_song_buttons_show_loading_before_render(command, kind, source_type):
-    events=[]
+
+@pytest.fixture(autouse=True)
+def offline_postback(monkeypatch):
+    monkeypatch.setattr(postback, "get_user_field", lambda *_: "jp")
+    monkeypatch.setattr(postback, "smart_reply", Mock())
+
+
+@pytest.mark.parametrize(
+    'command,kind', [('search-song abc123', 'info'), ('search-record abc123&id_use=target', 'record')]
+)
+@pytest.mark.parametrize('source_type', ['user', 'group'])
+def test_song_buttons_show_loading_before_render(command, kind, source_type, monkeypatch):
+    events = []
 
     async def info(*args):
         events.append('info')
@@ -20,56 +27,39 @@ def test_song_buttons_show_loading_before_render(command, kind, source_type):
 
     async def record(*args):
         events.append('record')
-        assert args[:2] == ('sender','target')
+        assert args[:2] == ('sender', 'target')
         return 'image'
 
-    namespace=dict(re=re,asyncio=asyncio,
-                   show_loading=lambda user_id: events.append(('loading',user_id)),
-                   get_user_field=lambda *args:'jp',search_song_by_id=info,
-                   get_song_record_by_id=record,configuration=object(),smart_reply=Mock())
-    path=Path(__file__).resolve().parents[1]/'main.py'
-    node=next(node for node in ast.parse(path.read_text()).body
-              if isinstance(node,ast.FunctionDef) and node.name=='handle_postback_command')
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path),'exec'),namespace)
-    event=SimpleNamespace(source=SimpleNamespace(user_id='sender',type=source_type),reply_token='reply')
-    assert namespace['handle_postback_command'](event,command) is True
-    assert events == ([('loading','sender'),kind] if source_type=='user' else [kind])
-    namespace['smart_reply'].assert_called_once()
+    monkeypatch.setattr(postback, "show_loading", lambda uid: events.append(("loading", uid)))
+    monkeypatch.setattr(postback, "search_song_by_id", info)
+    monkeypatch.setattr(postback, "get_song_record_by_id", record)
+    event = SimpleNamespace(source=SimpleNamespace(user_id='sender', type=source_type), reply_token='reply')
+    assert postback.handle_postback_command(event, command) is True
+    assert events == ([('loading', 'sender'), kind] if source_type == 'user' else [kind])
+    postback.smart_reply.assert_called_once()
 
 
-def test_repeated_button_starts_loading_and_renders_again():
-    events=[]
+def test_repeated_button_starts_loading_and_renders_again(monkeypatch):
+    events = []
 
     async def info(*args):
         events.append('render')
         return 'image'
 
-    namespace=dict(re=re,asyncio=asyncio,
-                   show_loading=lambda uid:events.append('loading'),
-                   get_user_field=lambda *args:'jp',search_song_by_id=info,
-                   configuration=object(),smart_reply=Mock())
-    path=Path(__file__).resolve().parents[1]/'main.py'
-    node=next(node for node in ast.parse(path.read_text()).body
-              if isinstance(node,ast.FunctionDef) and node.name=='handle_postback_command')
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path),'exec'),namespace)
-    event=SimpleNamespace(source=SimpleNamespace(user_id='sender',type='user'),reply_token='reply')
+    monkeypatch.setattr(postback, "show_loading", lambda uid: events.append("loading"))
+    monkeypatch.setattr(postback, "search_song_by_id", info)
+    event = SimpleNamespace(source=SimpleNamespace(user_id='sender', type='user'), reply_token='reply')
     for _ in range(2):
-        assert namespace['handle_postback_command'](event,'search-song abc123')
-    assert events==['loading','render','loading','render']
-    assert namespace['smart_reply'].call_count == 2
+        assert postback.handle_postback_command(event, 'search-song abc123')
+    assert events == ['loading', 'render', 'loading', 'render']
+    assert postback.smart_reply.call_count == 2
 
 
-def test_note_button_calculates_on_every_click():
-    namespace=dict(re=re,asyncio=asyncio,
-                   get_user_field=lambda *args:'jp',calc_by_id=Mock(return_value='notes'),
-                   configuration=object(),smart_reply=Mock())
-    path=Path(__file__).resolve().parents[1]/'main.py'
-    node=next(node for node in ast.parse(path.read_text()).body
-              if isinstance(node,ast.FunctionDef) and node.name=='handle_postback_command')
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path),'exec'),namespace)
-    event=SimpleNamespace(source=SimpleNamespace(user_id='sender',type='user'),reply_token='reply')
+def test_note_button_calculates_on_every_click(monkeypatch):
+    monkeypatch.setattr(postback, "calc_by_id", Mock(return_value="notes"))
+    event = SimpleNamespace(source=SimpleNamespace(user_id='sender', type='user'), reply_token='reply')
     for _ in range(2):
-        assert namespace['handle_postback_command'](event,'calc-song abc123')
-    assert namespace['calc_by_id'].call_count == 2
-    namespace['calc_by_id'].assert_called_with('sender','abc123','jp')
-    assert namespace['smart_reply'].call_count == 2
+        assert postback.handle_postback_command(event, 'calc-song abc123')
+    assert postback.calc_by_id.call_count == 2
+    postback.calc_by_id.assert_called_with('sender', 'abc123', 'jp')
+    assert postback.smart_reply.call_count == 2

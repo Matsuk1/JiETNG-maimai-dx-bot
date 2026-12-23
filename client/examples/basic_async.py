@@ -1,4 +1,5 @@
 """最小用例：异步客户端 / Minimal async usage."""
+
 import asyncio
 import os
 

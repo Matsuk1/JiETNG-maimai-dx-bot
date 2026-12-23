@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Compare CPU OCR configurations in isolated processes, without Codex calls."""
+
 import argparse
 import json
 import logging
 import os
-from pathlib import Path
-import subprocess
 import statistics
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,10 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 def run_worker(args):
     sys.path.insert(0, str(ROOT))
     import psutil
-    from modules.score_recognition.recognizer import (
-        recognize_score_image_bytes, validate_recognized_judgement,
-    )
+
     from modules.score_recognition.ocr import OCR_FIELDS
+    from modules.score_recognition.recognizer import (
+        recognize_score_image_bytes,
+        validate_recognized_judgement,
+    )
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     results = []
@@ -34,9 +37,12 @@ def run_worker(args):
                 validation_started = time.perf_counter()
                 # No image bytes: validation cannot invoke Codex either.
                 result = validate_recognized_judgement(result, ver=args.version)
-                row.update(timing=result.get("timing"), parsed=result.get("parsed"),
-                           validation=result.get("validation"),
-                           validation_seconds=time.perf_counter() - validation_started)
+                row.update(
+                    timing=result.get("timing"),
+                    parsed=result.get("parsed"),
+                    validation=result.get("validation"),
+                    validation_seconds=time.perf_counter() - validation_started,
+                )
             except Exception as exc:
                 logging.exception("Benchmark image failed")
                 row["error"] = str(exc)
@@ -77,25 +83,37 @@ def main():
         for threads in (4, 8):
             name = f"onednn-{enabled}-threads-{threads}"
             env = os.environ.copy()
-            for key in ("JIETNG_OCR_CPU_THREADS", "PADDLE_PDX_CPU_NUM_THREADS",
-                        "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+            for key in (
+                "JIETNG_OCR_CPU_THREADS",
+                "PADDLE_PDX_CPU_NUM_THREADS",
+                "OMP_NUM_THREADS",
+                "MKL_NUM_THREADS",
+            ):
                 env[key] = str(threads)
             env["JIETNG_OCR_ENABLE_MKLDNN"] = str(enabled)
-            command = [sys.executable, str(Path(__file__).resolve()), "--worker",
-                       "--runs", str(args.runs), "--version", args.version,
-                       "--output", str((args.output / f"{name}.json").resolve()),
-                       *map(str, args.images)]
+            command = [
+                sys.executable,
+                str(Path(__file__).resolve()),
+                "--worker",
+                "--runs",
+                str(args.runs),
+                "--version",
+                args.version,
+                "--output",
+                str((args.output / f"{name}.json").resolve()),
+                *map(str, args.images),
+            ]
             # Remove old results so a startup failure cannot reuse stale measurements.
             (args.output / f"{name}.json").unlink(missing_ok=True)
             print(f"Running {name}", flush=True)
             # Separate process groups make timed-out benchmark workers easy to stop.
             with (args.output / f"{name}.log").open("w") as log:
-                process = subprocess.Popen(command, env=env, stdout=log, stderr=log,
-                                           start_new_session=True)
+                process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
                 try:
                     code = process.wait(timeout=args.timeout)
                 except subprocess.TimeoutExpired:
                     import signal
+
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
                     code = "timeout"
@@ -105,8 +123,11 @@ def main():
                 rows = json.loads(result_path.read_text())
                 completed = [row for row in rows if "error" not in row]
                 warm = [row["seconds"] for row in completed if row["iteration"] > 1]
-                entry.update(completed=len(completed), errors=len(rows) - len(completed),
-                             warm_median_seconds=statistics.median(warm) if warm else None)
+                entry.update(
+                    completed=len(completed),
+                    errors=len(rows) - len(completed),
+                    warm_median_seconds=statistics.median(warm) if warm else None,
+                )
             summary.append(entry)
             print(f"  {entry}", flush=True)
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2))

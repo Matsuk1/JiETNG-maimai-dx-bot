@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import quote
 
-
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "maimai-session-exporter.js"
 DIST = ROOT / "dist"

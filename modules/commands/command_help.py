@@ -3,10 +3,10 @@
 import re
 
 from modules.i18n import (
-    localized_catalog,
     language_catalog,
-    select_text as get_multilingual_text,
+    localized_catalog,
 )
+from modules.i18n import select_text as get_multilingual_text
 from modules.messages.layout import (
     COLOR_BRAND_SOFT,
     COLOR_BRAND_STRONG,
@@ -14,8 +14,8 @@ from modules.messages.layout import (
     COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY,
     body_row,
-    help_filter_row,
     flex_text,
+    help_filter_row,
     help_ui,
     standard_help_bubble,
 )
@@ -63,10 +63,7 @@ SUFFIX_HELP_ALIASES = {
     "prog": "level_rank_progress",
 }
 
-REQUIRED_PARAM_HELP_WORDS = (
-    set(FIRST_WORD_HELP_ALIASES)
-    | (set(SUFFIX_HELP_ALIASES) - {"info", "record"})
-)
+REQUIRED_PARAM_HELP_WORDS = set(FIRST_WORD_HELP_ALIASES) | (set(SUFFIX_HELP_ALIASES) - {"info", "record"})
 HIDDEN_HELP_COMMAND_WORDS = {"unknown"}
 HELP_INDEX_WORDS = {"help", "commands", "command", "帮助", "幫助", "ヘルプ", "コマンド"}
 
@@ -119,7 +116,7 @@ def detect_command_help_key(text, *, b_command_words=(), progress_rank_pattern="
     if re.match(r"^.+\s+plate(\s*-(uc|up|c))?$", lowered):
         return "plate"
     if progress_rank_pattern and re.match(
-        fr"^.+\s*{progress_rank_pattern}\s*prog\s*(?:-(uc|up|c))?$",
+        rf"^.+\s*{progress_rank_pattern}\s*prog\s*(?:-(uc|up|c))?$",
         lowered,
     ):
         return "level_rank_progress"
@@ -134,10 +131,18 @@ def detect_missing_param_help_key(text):
 
 
 HELP_NOTE_DETAIL_LABELS = {
-    "限制", "Restriction", "制限",
-    "要求", "Requirement", "条件",
-    "输出", "Output", "出力",
-    "可设置", "Available settings", "設定項目",
+    "限制",
+    "Restriction",
+    "制限",
+    "要求",
+    "Requirement",
+    "条件",
+    "输出",
+    "Output",
+    "出力",
+    "可设置",
+    "Available settings",
+    "設定項目",
 }
 
 
@@ -247,7 +252,7 @@ def _parse_plain_help(text):
         for key in fields:
             prefix = f"{key}:"
             if line.startswith(prefix):
-                fields[key] = line[len(prefix):].strip() or fields[key]
+                fields[key] = line[len(prefix) :].strip() or fields[key]
                 current_key = key
                 matched = True
                 break
@@ -306,9 +311,7 @@ def generate_standard_help_flex(help_data, user_id=None):
     note_lines = [*_split_help_lines(notes), *param_note_lines]
     none_text = help_ui("none", user_id)
     sections = [
-        (help_ui("function", user_id), [
-            body_row(purpose or help_ui("default_purpose", user_id))
-        ]),
+        (help_ui("function", user_id), [body_row(purpose or help_ui("default_purpose", user_id))]),
         (help_ui("params", user_id), _help_detail_rows(params, help_ui("params", user_id), none_text)),
         (help_ui("examples", user_id), _help_detail_rows(examples, None, none_text)),
     ]
@@ -330,51 +333,105 @@ def generate_b_records_help_flex(user_id=None):
         ("Special", _help_i18n(user_id, 'ap50_fdx50_r50_rct50_idlb50_s50_sun50'), COLOR_BRAND_STRONG),
     ]
     filters = [
-        ("-lv / -level", _help_i18n(user_id, 'level_or_constant_one_value_is_exact_two_values_are_a_range'), "-lv 13.6   /   -lv 14 14.9"),
-        ("-diff / -difficulty", _help_i18n(user_id, 'difficulty_supports_bas_adv_exp_mas_rem_or_full_names_multiple_v'), "-diff mas rem"),
-        ("-ra / -rating", _help_i18n(user_id, 'chart_rating_one_value_is_exact_two_values_are_a_range'), "-ra 320 360"),
-        ("-scr / -score", _help_i18n(user_id, 'achievement_one_value_is_a_lower_bound_two_values_are_a_range'), "-scr 100.5   /   -scr 100 100.5"),
-        ("-dx / -dxscore", _help_i18n(user_id, 'without_values_sort_by_dx_score_with_values_filter_dx_score_perc'), "-dx   /   -dx 95 100"),
-        ("-star / -dxstar", _help_i18n(user_id, 'dx_stars_one_value_is_exact_two_values_are_a_range'), "-star 5"),
-        ("-ver / -version", _help_i18n(user_id, 'version_names_multiple_values_are_allowed_is_treated_as_plus_and'), "-ver buddies prism+"),
-        ("-type / -tp", _help_i18n(user_id, 'chart_type_supports_dx_and_std_multiple_values_are_allowed'), "-type dx"),
+        (
+            "-lv / -level",
+            _help_i18n(user_id, 'level_or_constant_one_value_is_exact_two_values_are_a_range'),
+            "-lv 13.6   /   -lv 14 14.9",
+        ),
+        (
+            "-diff / -difficulty",
+            _help_i18n(user_id, 'difficulty_supports_bas_adv_exp_mas_rem_or_full_names_multiple_v'),
+            "-diff mas rem",
+        ),
+        (
+            "-ra / -rating",
+            _help_i18n(user_id, 'chart_rating_one_value_is_exact_two_values_are_a_range'),
+            "-ra 320 360",
+        ),
+        (
+            "-scr / -score",
+            _help_i18n(user_id, 'achievement_one_value_is_a_lower_bound_two_values_are_a_range'),
+            "-scr 100.5   /   -scr 100 100.5",
+        ),
+        (
+            "-dx / -dxscore",
+            _help_i18n(user_id, 'without_values_sort_by_dx_score_with_values_filter_dx_score_perc'),
+            "-dx   /   -dx 95 100",
+        ),
+        (
+            "-star / -dxstar",
+            _help_i18n(user_id, 'dx_stars_one_value_is_exact_two_values_are_a_range'),
+            "-star 5",
+        ),
+        (
+            "-ver / -version",
+            _help_i18n(user_id, 'version_names_multiple_values_are_allowed_is_treated_as_plus_and'),
+            "-ver buddies prism+",
+        ),
+        (
+            "-type / -tp",
+            _help_i18n(user_id, 'chart_type_supports_dx_and_std_multiple_values_are_allowed'),
+            "-type dx",
+        ),
         ("-next / -nxt", _help_i18n(user_id, 'next_version_preview_using_the_next_rating_structure'), "-nxt"),
         ("-page / -pg", _help_i18n(user_id, 'page_number_starting_from_1'), "-page 2"),
         ("-times / -tm", _help_i18n(user_id, 'display_multiplier_capped_at_2_5'), "-times 2"),
     ]
     sections = [
-        (help_ui("usage", user_id), [
-            help_filter_row(help_ui("command", user_id), "b50 / b40 / b35 / b15 / ab50 / ap50 / fdx50 / r50 / idlb50 / s50"),
-        ]),
-        (help_ui("function", user_id), [
-            body_row(_help_i18n(user_id, 'generate_best_all_best_special_score_images_with_optional_filter')),
-        ]),
-        (help_ui("modes", user_id), [
-            _help_mode_card(title, body, color)
-            for title, body, color in modes
-        ]),
-        (help_ui("params", user_id), [
-            help_filter_row(label, desc, example)
-            for label, desc, example in filters
-        ]),
-        (help_ui("examples", user_id), [
-            {
-                "type": "box",
-                "layout": "vertical",
-                "spacing": "xs",
-                "paddingTop": "10px",
-                "paddingBottom": "10px",
-                "contents": [
-                    flex_text("b50 -lv 14 14.9 -diff mas rem -scr 100.5", size="xxs", color=COLOR_TEXT_PRIMARY),
-                    flex_text("ab50 -ver buddies -type dx", size="xxs", color=COLOR_TEXT_PRIMARY),
-                    flex_text("r50 -page 2", size="xxs", color=COLOR_TEXT_PRIMARY),
-                ],
-            },
-        ]),
-        (help_ui("notes", user_id), [
-            _help_note_row(_help_i18n(user_id, 'data_required'), _help_i18n(user_id, 'requires_a_linked_account_with_maimai_update_completed_or_data_i')),
-            _help_note_row(_help_i18n(user_id, 'querying_others'), _help_i18n(user_id, 'line_mentions_can_query_registered_users_self_only_commands_do_n')),
-        ]),
+        (
+            help_ui("usage", user_id),
+            [
+                help_filter_row(
+                    help_ui("command", user_id),
+                    "b50 / b40 / b35 / b15 / ab50 / ap50 / fdx50 / r50 / idlb50 / s50",
+                ),
+            ],
+        ),
+        (
+            help_ui("function", user_id),
+            [
+                body_row(
+                    _help_i18n(user_id, 'generate_best_all_best_special_score_images_with_optional_filter')
+                ),
+            ],
+        ),
+        (help_ui("modes", user_id), [_help_mode_card(title, body, color) for title, body, color in modes]),
+        (
+            help_ui("params", user_id),
+            [help_filter_row(label, desc, example) for label, desc, example in filters],
+        ),
+        (
+            help_ui("examples", user_id),
+            [
+                {
+                    "type": "box",
+                    "layout": "vertical",
+                    "spacing": "xs",
+                    "paddingTop": "10px",
+                    "paddingBottom": "10px",
+                    "contents": [
+                        flex_text(
+                            "b50 -lv 14 14.9 -diff mas rem -scr 100.5", size="xxs", color=COLOR_TEXT_PRIMARY
+                        ),
+                        flex_text("ab50 -ver buddies -type dx", size="xxs", color=COLOR_TEXT_PRIMARY),
+                        flex_text("r50 -page 2", size="xxs", color=COLOR_TEXT_PRIMARY),
+                    ],
+                },
+            ],
+        ),
+        (
+            help_ui("notes", user_id),
+            [
+                _help_note_row(
+                    _help_i18n(user_id, 'data_required'),
+                    _help_i18n(user_id, 'requires_a_linked_account_with_maimai_update_completed_or_data_i'),
+                ),
+                _help_note_row(
+                    _help_i18n(user_id, 'querying_others'),
+                    _help_i18n(user_id, 'line_mentions_can_query_registered_users_self_only_commands_do_n'),
+                ),
+            ],
+        ),
     ]
     return standard_help_bubble(
         title=help_ui("b_title", user_id),
@@ -487,10 +544,7 @@ HELP_DIRECTORY_CATEGORIES = [
 ]
 
 
-HELP_DIRECTORY_BY_KEY = {
-    category["key"]: category
-    for category in HELP_DIRECTORY_CATEGORIES
-}
+HELP_DIRECTORY_BY_KEY = {category["key"]: category for category in HELP_DIRECTORY_CATEGORIES}
 
 
 def _help_category_title(category, user_id):
@@ -513,20 +567,32 @@ def _help_command_summary(help_key, category, user_id):
 
 def generate_help_index_flex(user_id=None):
     sections = [
-        (help_ui("categories", user_id), [
-            _help_directory_card(
-                _help_category_title(category, user_id),
-                _help_category_desc(category, user_id),
-                category["commands"],
-                f"help {category['items'][0][1] if category['key'] == 'scores' or len(category['items']) == 1 else category['key']}",
-                category["color"],
-            )
-            for category in HELP_DIRECTORY_CATEGORIES
-        ]),
-        (help_ui("detail_hint", user_id), [
-            help_filter_row(_help_i18n(user_id, 'single_command'), _help_i18n(user_id, 'send_b50_help_artist_help_bpm_help_and_similar_forms_for_full_us')),
-            help_filter_row(_help_i18n(user_id, 'missing_arguments'), _help_i18n(user_id, 'commands_that_need_arguments_also_show_help_when_sent_without_ar')),
-        ]),
+        (
+            help_ui("categories", user_id),
+            [
+                _help_directory_card(
+                    _help_category_title(category, user_id),
+                    _help_category_desc(category, user_id),
+                    category["commands"],
+                    f"help {category['items'][0][1] if category['key'] == 'scores' or len(category['items']) == 1 else category['key']}",
+                    category["color"],
+                )
+                for category in HELP_DIRECTORY_CATEGORIES
+            ],
+        ),
+        (
+            help_ui("detail_hint", user_id),
+            [
+                help_filter_row(
+                    _help_i18n(user_id, 'single_command'),
+                    _help_i18n(user_id, 'send_b50_help_artist_help_bpm_help_and_similar_forms_for_full_us'),
+                ),
+                help_filter_row(
+                    _help_i18n(user_id, 'missing_arguments'),
+                    _help_i18n(user_id, 'commands_that_need_arguments_also_show_help_when_sent_without_ar'),
+                ),
+            ],
+        ),
     ]
     return standard_help_bubble(
         title=help_ui("catalog_title", user_id),
@@ -553,9 +619,12 @@ def generate_help_category_flex(category_key, user_id=None):
         for label, help_key in category["items"]
     ]
     sections = [
-        (help_ui("function", user_id), [
-            body_row(_help_category_desc(category, user_id)),
-        ]),
+        (
+            help_ui("function", user_id),
+            [
+                body_row(_help_category_desc(category, user_id)),
+            ],
+        ),
         (help_ui("command", user_id), rows),
     ]
     return standard_help_bubble(

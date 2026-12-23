@@ -6,6 +6,7 @@ import aiohttp
 import pytest
 
 from modules import maimai_manager as maimai
+from modules.maimai.transport import fetch_dom
 
 
 class Response:
@@ -119,22 +120,45 @@ def test_fetch_dom_reports_maintenance_html_and_connection_outage(monkeypatch):
             return self.response
 
     maintenance_page = Response("<html><body>現在メンテナンス中です</body></html>")
-    assert asyncio.run(maimai.fetch_dom(DirectSession(maintenance_page), "https://maimaidx.jp/home/")) == "MAINTENANCE"
+    assert (
+        asyncio.run(fetch_dom(DirectSession(maintenance_page), "https://maimaidx.jp/home/")) == "MAINTENANCE"
+    )
 
     connection_error = Response(error=aiohttp.ClientConnectionError("offline"))
-    assert asyncio.run(maimai.fetch_dom(DirectSession(connection_error), "https://maimaidx.jp/home/")) == "MAINTENANCE"
-
-
-def test_binding_propagates_home_page_maintenance():
-    import ast
-    from pathlib import Path
-
-    source = Path(__file__).resolve().parents[1] / "main.py"
-    function = next(
-        node
-        for node in ast.parse(source.read_text()).body
-        if isinstance(node, ast.AsyncFunctionDef) and node.name == "process_sega_credentials"
+    assert (
+        asyncio.run(fetch_dom(DirectSession(connection_error), "https://maimaidx.jp/home/")) == "MAINTENANCE"
     )
+
+
+def test_intl_login_and_profile_reject_success_status_error_page(monkeypatch):
+    from yarl import URL
+
+    error_page = Response("<html><title>maimai DX NET－Error－</title></html>")
+    error_page.url = URL("https://maimaidx-eng.com/maimai-mobile/error/")
+    login_redirect = Response(status=302)
+    login_redirect.headers = {"Location": "https://maimaidx-eng.com/maimai-mobile/"}
+
+    class IntlSession(Session):
+        def get(self, url, **kwargs):
+            return error_page if url.startswith("https://maimaidx-eng.com/") else Response()
+
+        def post(self, url, **kwargs):
+            return login_redirect
+
+        def filter_cookies(self, url):
+            return SimpleCookie("_t=expired; userId=123")
+
+    session = IntlSession(error_page)
+    monkeypatch.setattr(maimai, "_create_session", lambda *args, **kwargs: session)
+    assert asyncio.run(maimai.login_to_maimai("test-id", "test-password", ver="intl")) is None
+    assert (
+        asyncio.run(fetch_dom(session, "https://maimaidx-eng.com/maimai-mobile/playerData/", ver="intl"))
+        is None
+    )
+
+
+def test_binding_propagates_home_page_maintenance(monkeypatch):
+    from modules import maimai_sync
 
     class Connector:
         pass
@@ -151,13 +175,8 @@ def test_binding_propagates_home_page_maintenance():
         ClientTimeout = staticmethod(lambda **kwargs: object())
         ClientSession = staticmethod(lambda **kwargs: ClientSession())
 
-    namespace = {
-        "DEFAULT_WEB_LANGUAGE": "zh",
-        "login_to_maimai": AsyncMock(return_value={"cookie": "value"}),
-        "fetch_dom": AsyncMock(return_value="MAINTENANCE"),
-        "aiohttp": Aiohttp,
-    }
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
-
-    result = asyncio.run(namespace["process_sega_credentials"]("user", "id", "password"))
+    monkeypatch.setattr(maimai_sync, "login_to_maimai", AsyncMock(return_value={"cookie": "value"}))
+    monkeypatch.setattr(maimai_sync, "fetch_dom", AsyncMock(return_value="MAINTENANCE"))
+    monkeypatch.setattr(maimai_sync, "aiohttp", Aiohttp)
+    result = asyncio.run(maimai_sync.process_sega_credentials("user", "id", "password"))
     assert result == "MAINTENANCE"

@@ -20,7 +20,7 @@ def clean_message_text(event):
         start = getattr(item, "index", None)
         length = getattr(item, "length", None)
         if start is not None and length is not None:
-            text = text[:start] + text[start + length:]
+            text = text[:start] + text[start + length :]
 
     text = text.replace("\ufffd", "")
     multiline = re.sub(r"[ \t]+", " ", text)

@@ -1,15 +1,18 @@
 import json
 import logging
 import threading
+from collections import deque
 from datetime import datetime
 
-from modules.config_loader import VAPID_PRIVATE_KEY, VAPID_CONTACT
+from modules.config_loader import VAPID_CONTACT, VAPID_PRIVATE_KEY
 
 logger = logging.getLogger(__name__)
 
 _notifications = []
 _notif_lock = threading.Lock()
 MAX_NOTIFICATIONS = 100
+_push_queue = deque(maxlen=MAX_NOTIFICATIONS)
+_push_worker = None
 PUSH_SUBS_FILE = './data/push_subscriptions.json'
 _subscriptions = {}
 _subs_lock = threading.Lock()
@@ -79,7 +82,8 @@ def _send_push(title: str, body: str):
                 subscription_info=sub,
                 data=payload,
                 vapid_private_key=VAPID_PRIVATE_KEY,
-                vapid_claims={'sub': VAPID_CONTACT}
+                timeout=10,
+                vapid_claims={'sub': VAPID_CONTACT},
             )
         except Exception as exc:
             if '410' in str(exc) or '404' in str(exc):
@@ -94,21 +98,46 @@ def _send_push(title: str, body: str):
             _save_subscriptions()
 
 
-def record_notification(title: str, details: str, user_id: str = None, context: dict = None):
+def _drain_push_queue():
+    global _push_worker
+    while True:
+        with _notif_lock:
+            if not _push_queue:
+                _push_worker = None
+                return
+            title, body = _push_queue.popleft()
+        try:
+            _send_push(title, body)
+        except Exception:
+            logger.exception("[Push] Notification delivery failed")
+
+
+def record_notification(title: str, details: str, user_id: str | None = None, context: dict | None = None):
+    global _push_worker
     display_user = user_id or 'Unknown'
     with _notif_lock:
-        _notifications.insert(0, {
-            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'title': title,
-            'details': details,
-            'user_id': display_user,
-            'context': context or {}
-        })
+        _notifications.insert(
+            0,
+            {
+                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'title': title,
+                'details': details,
+                'user_id': display_user,
+                'context': context or {},
+            },
+        )
         del _notifications[MAX_NOTIFICATIONS:]
 
-    first_line = details.splitlines()[0] if details else ''
-    body = f"{display_user}\n{first_line}" if first_line else display_user
-    threading.Thread(target=_send_push, args=(title, body), daemon=True).start()
+        if not _subscriptions or _push_dependency_missing:
+            return
+        first_line = details[:1024].partition("\n")[0] if details else ""
+        body = f"{display_user}\n{first_line}" if first_line else display_user
+        if len(_push_queue) == _push_queue.maxlen:
+            logger.warning("[Push] Queue full, discarding oldest pending push")
+        _push_queue.append((title, body))
+        if _push_worker is None or not _push_worker.is_alive():
+            _push_worker = threading.Thread(target=_drain_push_queue, name="WebPush", daemon=True)
+            _push_worker.start()
 
 
 def get_notifications():

@@ -2,13 +2,44 @@
 
 优先把代码放进已有的业务目录。只服务于一个模块的转换、格式化和组装函数留在使用处，避免新增 `helper`、`utils` 或转发文件。
 
+## 入口和调用顺序
+
+`python main.py` 和 Gunicorn 的 `main:app` 共用同一个入口。导入 `main` 会启动运行服务。脚本应直接导入业务模块，HTTP 测试用 `modules.application.create_app()` 创建应用，再调用 `app.test_client()`。工厂会注册插件和 HTTP 服务，后台线程、定时任务、模型预热由 `runtime/lifecycle.py` 单独启动。
+
+| 需要修改的功能 | 对应文件 |
+| --- | --- |
+| Flask 初始化、路由、CSRF、安全响应头及服务注入 | `application.py` |
+| LINE Webhook 签名校验及事件注册 | `api/line_webhook.py` |
+| 文本、位置、关注、退订和入群消息 | `messages/events.py` |
+| 按钮操作、权限申请、公告投票 | `messages/postback.py` |
+| 新增命令、别名、优先级、队列和 @ 查询策略 | `commands/registry.py` |
+| 命令上下文、帮助、访问控制、限流和派发 | `commands/dispatch.py` |
+| 同步回复与图片命令 | `commands/handlers.py` |
+| 成绩识别、裁切和手动校正 | `commands/recognition.py` |
+| 好友、单曲成绩、用户及后台同步任务 | `commands/web_tasks.py` |
+| SEGA 账号验证和 LINE、开发者 API 共用的成绩同步 | `maimai_sync.py` |
+| LINE 素材下载、已读、加载动画和昵称 | `line_client.py` |
+| 页面入口、绑定、设置、文件下载 | `api/liff.py`、`api/account.py`、`api/settings.py`、`api/public_files.py` |
+
+文本先处理提及过滤和空白字符，再尝试手动校正、识图和插件会话。其余文本去掉可选的前导斜杠后进入通用派发。按钮先处理投票及专用操作，未命中时进入同一个命令派发器。帮助优先于普通命令，注册顺序为前置插件、内置命令、后置插件。第一条匹配的命令决定是否允许执行，权限拒绝时停止匹配。
+
+## 队列与生命周期
+
+`runtime/workers.py` 管理三条独立队列，每条最多等待 10 项。图片生成使用 5 个工作线程，成绩识别与裁切默认 1 个（由 `IMAGE_QUERY_MAX_CONCURRENT_TASKS` 控制），网络请求使用 2 个。后台同步与 LINE 同步共用网络队列。
+
+`task_runtime.py` 负责限流、跟踪入队、执行超时和完成记录。队列已满时撤销该次跟踪。任务超过 120 秒会记为超时，实际执行线程退出后才释放并发名额。`runtime/status.py` 为状态命令和后台概览读取同一组队列及计数器。队列、插件、API 服务配置和统计按进程共享，多次创建 Flask 应用不会创建新的工作线程。
+
+`tests/test_application.py` 用本地签名请求覆盖 LINE SDK 到队列的调用路径，并验证 CSRF、队列回退、入口和启动顺序。修改入口或分发规则后可先运行 `.venv/bin/python -m pytest -q tests/test_application.py tests/test_command_access.py`。
+
 ## 图片：`images/`
 
 | 文件 | 职责 |
 | --- | --- |
 | `renderer.py` | HTML 模板、素材内嵌、共享 Chromium 渲染线程 |
 | `skins.py` | 皮肤注册、模板选择、用户皮肤上下文 |
-| `records.py` | 成绩卡、封面、进度、牌子和 OCR 结果图片，包含卡片 HTML 组装 |
+| `records.py` | 成绩卡、封面、缩略图和成绩列表 |
+| `progress.py` | 等级进度、牌子和谱面列表 |
+| `recognition.py` | 识图结果和裁切预览 |
 | `songs.py` | 歌曲信息、谱面表和版本歌曲列表 |
 | `composition.py` | 资料卡、图标、背景、页脚和图片拼接 |
 | `cache.py` | 封面及图标下载缓存 |
@@ -18,10 +49,18 @@
 
 ## 成绩识别：`score_recognition/`
 
-- `recognizer.py`：识别入口和 OCR 引擎生命周期。判定验证分为候选谱面枚举、单次行列对齐校验、超额判定修复和结果应用；修复仅修改候选副本。
-- `presentation.py`：API 返回值和 Flex 展示数据转换；不加载配置或启动 OCR。
-- `results.py`：结果变体和图片错误类型；不依赖模型初始化。
-- `ocr.py`、`cropper.py`：OCR、图片裁切和判定表网格定位。判定表先整表识别，再仅对缺失行执行分列/单元格重试，不加载独立表格结构模型。照片布局发生裁切/OCR异常或最终校验失败时，会用同一原图强制走一次 DX NET 网页截图路径；原输入已是 DX NET 时不重试。
+| 阶段 | 负责的模块 |
+| --- | --- |
+| 入口、引擎生命周期、并发锁和回退 | `recognizer.py` |
+| 格式校验、解码和预处理 | `image_input.py` |
+| YOLO 模型和裁切策略 | `cropper.py` |
+| 透视变换、网页截图定位、实拍定位 | `crop_geometry.py`、`dxnet_fields.py`、`photo_fields.py` |
+| 字段识别、PaddleOCR 调用、文本解析 | `ocr.py`、`ocr_engine.py`、`ocr_text.py` |
+| 判定表网格定位与读取 | `judgement_grid.py`、`judgement_reader.py` |
+| 判定候选推算、谱面匹配与校验修复 | `judgement_inference.py`、`judgement_validation.py` |
+| 结果变体、错误类型和对外展示 | `results.py`、`presentation.py` |
+
+判定表先整表识别，再对缺失行执行分列或单元格重试。照片布局出现裁切、OCR 异常或最终校验失败时，用同一原图重试一次 DX NET 截图路径。已识别为 DX NET 的输入直接进入后续处理。修复只修改候选副本。
 
 HTTP 路由仍在 `api/score_api.py`。通用评分规则和计算继续由 `score_rules.py`、`score_calculator.py` 负责。
 
@@ -33,15 +72,31 @@ HTTP 路由仍在 `api/score_api.py`。通用评分规则和计算继续由 `sco
 
 - `layout.py`：公共 Flex 布局、颜色、按钮、表头和统计卡片。只有生成帮助文档链接时才读取服务配置。
 - `scores.py`：成绩识别详情和候选结果轮播。先准备展示数据，再分别构建表头、判定表、扣分、BREAK 和验证提示，最后组装消息；各阶段直接返回自己的内容，不修改输入结果。
-- `service.py`：账户、状态、查询、好友、公告等业务消息，负责需要用户信息的展示。计算结果卡片按 Note 数量、判定扣分、标题和容错行分步构建，单卡与轮播共用同一构建入口。歌曲搜索和分页列表共用歌曲行与列表容器，分页固定每页 15 首。
+- `service.py` 生成账号操作、欢迎、状态和导出卡片。`profiles.py` 生成用户资料、好友、排名、同步结果和运行统计。
+- `notices.py` 生成公告、提示、广告和曲库更新通知。`songs.py` 处理曲目搜索、分页、快捷回复与 Rating 列表。
+- `calculation.py` 组装单卡与轮播共用的判定扣分和容错行。`text.py` 提供消息文案与多语言目录。
 
-成绩消息和命令帮助不导入业务消息模块。调用方直接导入所属模块；原 `message_manager.py` 已删除，不保留转发文件。
+## maimai 数据与曲库
 
-## 其他目录
+`maimai_manager.py` 负责登录、Aime 选卡和操作超时。`maimai_sync.py` 编排账号验证与成绩同步。官网访问代码放在 `maimai/`。
 
-- `api/`：HTTP 路由、认证及接口处理。
-- `commands/`：命令路由、参数解析和命令帮助。帮助页面构建集中在 `command_help.py`；`fix-rcd` 与其他命令统一由 `command_parsers.py` 解析。
-- `monitoring/`：监控、文件访问与诊断工具。
+| 场景 | 修改位置 |
+| --- | --- |
+| HTTP 会话、页面请求和维护状态 | `maimai/transport.py` |
+| 玩家、好友和共用成绩字段 | `maimai/records.py`、`maimai/friends.py`、`maimai/charts.py` |
+| 附近店铺 | `maimai/stores.py` |
+| 官网等级和版本列表 | `maimai/catalog.py` |
+| 曲库下载、合并与每周更新 | `dxdata_manager.py` |
+| 定数与版本比对 | `catalog/audit.py` |
+| 检查任务、报告保存和校正 | `catalog/checks.py` |
+
+## 管理后台与诊断
+
+`api/admin_api.py` 负责路由注册、管理员认证、会话和服务注入。用户编辑放在 `api/admin_users.py`，公告、投票和提示放在 `api/admin_content.py`，备份、背景、通知和令牌放在 `api/admin_operations.py`。诊断任务的所有权、取消和结果查询由 `api/admin_monitor.py` 管理。
+
+`monitoring/codex_agent.py` 管理进程和会话。`codex_response.py` 解析回复，`codex_media.py` 管理图片。`mcp_server.py` 集中注册工具及其读写属性。运行诊断、文件处理和服务操作分别在 `diagnostics.py`、`file_tools.py`、`service_tools.py` 中实现，工具共用 `tool_policy.py` 的输出限制和脱敏逻辑。
+
+`templates/admin_panel.html` 按顺序加载 `assets/admin-*.js`。导航和通用控件在 `admin-panel.js`。各标签页分别使用 `admin-overview.js`、`admin-users.js`、`admin-user-editor.js`、`admin-operations.js`、`admin-monitor.js`、`admin-content.js`、`admin-catalog.js` 和 `admin-assets.js`。模板内的按钮依赖这些脚本提供的全局函数，发布时需要同步模板与脚本。
 
 ## 更新与验证
 

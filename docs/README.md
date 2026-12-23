@@ -88,15 +88,15 @@ This pass checked all three locales against the repository implementation, not a
 
 | Pages (all locales) | Implementation checked | Corrections / verified behavior |
 | --- | --- | --- |
-| Home | `modules/commands/command_config.py`, `main.py` recognition handlers | Added recognition entry; preserved LINE onboarding and shared home components |
-| Getting started / basic commands | `main.py` account routes and `COMMANDS`, `modules/bindtoken_manager.py`, `templates/settings.html`, `modules/images/skins.py` | Web unbind confirmation; token lifetimes; first import token; skins/backgrounds; ranking/mention switches; user revocation including owner association |
-| Command index / records | `main.py:select_records`, `generate_level_rank_progress`, `generate_level_records`, recognition handlers; `modules/commands/*` | All public rank aliases and filters; AP/FDX 35+15 split; Recent limits; category progress; supported levels; quoted-image rec/crop/info; manual correction; friend vs mention behavior |
+| Home | `modules/commands/command_config.py`, `modules/commands/recognition.py` | Added recognition entry; preserved LINE onboarding and shared home components |
+| Getting started / basic commands | `modules/api/account.py`, `modules/api/settings.py`, `modules/commands/registry.py`, `modules/bindtoken_manager.py`, `templates/settings.html`, `modules/images/skins.py` | Web unbind confirmation; token lifetimes; first import token; skins/backgrounds; ranking/mention switches; user revocation including owner association |
+| Command index / records | `modules/record_selector.py`, `modules/image_orchestrator.py`; `modules/commands/*` | All public rank aliases and filters; AP/FDX 35+15 split; Recent limits; category progress; supported levels; quoted-image rec/crop/info; manual correction; friend vs mention behavior |
 | Search | `modules/song_matcher.py`, `modules/commands/command_parsers.py`, `modules/api/song_api.py` | Title/alias matching (not a generic typed ID command), result caps, BPM ambiguity, Import Token data source |
-| Bookmarklet | `bookmarklet/maimai-session-exporter.js`, `main.py` session-image endpoint | Generate versus Upload; localStorage token; persistent tab session cache; JPEG response and legacy filename mismatch |
-| Demo | `main.py:demo_page`, locale demo scripts | Added supported sun50 option; JPEG download name; existing credential-cookie behavior documented |
+| Bookmarklet | `bookmarklet/maimai-session-exporter.js`, `modules/api/web_images.py` | Generate versus Upload; localStorage token; persistent tab session cache; JPEG response and legacy filename mismatch |
+| Demo | `modules/api/web_images.py:demo_page`, locale demo scripts | Added supported sun50 option; JPEG download name; existing credential-cookie behavior documented |
 | Developer API | `modules/api/{api_auth,developer_api,image_api,song_api,score_api,record_transfer_api}.py`, `modules/import_manager.py`, `modules/score_recognition/presentation.py` | Admin-managed developer tokens; button-based consent; owner/granted permissions; required create fields; PUT vs web rebind; stream failure events; PNG/base64 vs JPEG; import partition and profile replacement |
-| FAQ / support | Same feature sources plus `modules/maimai_manager.py` nearby stores | Current onboarding, privacy switches, OCR troubleshooting, stale bookmarklet data, expired links, demo CORS; removed unsupported donate command |
-| Privacy | `main.py` credentials/settings/demo/recognition; `modules/user_{manager,db}.py`, import token storage; demo/bookmarklet browser storage | Removed unsupported password-encryption claim; documented visibility, cookies, uploads, and limits of unbinding cleanup |
+| FAQ / support | Same feature sources plus `modules/maimai/stores.py` nearby stores | Current onboarding, privacy switches, OCR troubleshooting, stale bookmarklet data, expired links, demo CORS; removed unsupported donate command |
+| Privacy | `modules/maimai_sync.py`, `modules/api/{settings,web_images}.py`, `modules/commands/recognition.py`; `modules/user_{manager,db}.py`, import token storage; demo/bookmarklet browser storage | Removed unsupported password-encryption claim; documented visibility, cookies, uploads, and limits of unbinding cleanup |
 | License | Root `LICENSE` | License terms remain unchanged; this pass does not grant new usage rights |
 
 ### Implementation follow-ups (not silently changed by this docs pass)

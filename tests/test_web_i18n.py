@@ -1,7 +1,7 @@
 """Web translation behavior after merging the Flask helpers into i18n."""
+
 import subprocess
 import sys
-
 from pathlib import Path
 
 from flask import Flask, render_template
@@ -9,21 +9,22 @@ from jinja2 import DictLoader
 
 from modules.i18n import error_page, language_codes, localized_payload, register_web_i18n
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_plain_translation_import_does_not_load_flask():
     subprocess.run(
-        [sys.executable, '-c',
-         'import sys; import modules.i18n; assert "flask" not in sys.modules'],
-        check=True, capture_output=True, timeout=10,
+        [sys.executable, '-c', 'import sys; import modules.i18n; assert "flask" not in sys.modules'],
+        check=True,
+        capture_output=True,
+        timeout=10,
     )
 
 
 def test_localized_payload_preserves_partial_updates():
     assert localized_payload({'title': {'en': ' Hello ', 'ja': None}}, 'title') == {
-        'en': 'Hello', 'ja': '',
+        'en': 'Hello',
+        'ja': '',
     }
     assert localized_payload({'title_en': ' Hello '}, 'title', partial=True) == {'en': 'Hello'}
     assert localized_payload({}, 'title', partial=True) == {}

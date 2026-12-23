@@ -9,8 +9,8 @@ import re
 from typing import Any, Optional
 
 from modules.config_loader import MAIMAI_VERSION, read_dxdata
-from modules.user_db import get_user_field
 from modules.dbpool_manager import database_cursor
+from modules.user_db import get_user_field
 
 logger = logging.getLogger(__name__)
 
@@ -81,18 +81,14 @@ PLATE_RULES = {
 }
 
 
-def _rating_coefficient(
-    score: float, coefficients: tuple[tuple[float, float], ...]
-) -> float:
+def _rating_coefficient(score: float, coefficients: tuple[tuple[float, float], ...]) -> float:
     return next(
         (coefficient for threshold, coefficient in coefficients if score >= threshold),
         0.0,
     )
 
 
-def get_single_ra(
-    level: float, score: float, ap_clear: bool = False, recent_type: bool = False
-) -> int:
+def get_single_ra(level: float, score: float, ap_clear: bool = False, recent_type: bool = False) -> int:
     """
     计算单曲Rating值
 
@@ -193,7 +189,7 @@ def read_record(
 
     records = []
     for row in rows:
-        item = dict(zip(columns, row))
+        item = dict(zip(columns, row, strict=False))
         item.pop("id", None)
         item.pop("user_id", None)
         records.append(item)
@@ -263,10 +259,7 @@ def achievement_value(value: Any) -> float:
 
 def index_records_by_chart(records):
     """Index records by the exact chart identity used by the score database."""
-    return {
-        (record['name'], record['difficulty'], record['type']): record
-        for record in records
-    }
+    return {(record['name'], record['difficulty'], record['type']): record for record in records}
 
 
 def find_chart_record(index, title, difficulty, chart_type):

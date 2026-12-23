@@ -17,10 +17,19 @@ python -m playwright install --with-deps chromium
 ## 实现
 
 - `modules/images/renderer.py`：每进程一个专用工作线程，最多接纳 8 个渲染任务；复用 Chromium 页面与字体；进程退出关闭浏览器，fork 后重新初始化。模板转义外部文本，素材嵌入 data URI，截图页不访问网络。
-- `modules/images/records.py`：复用封面和成绩卡片 HTML；成绩列表、版本列表与单曲成绩整页渲染。素材下载继续使用现有缓存。外部传入的进度封面仍保持 Pillow 图片接口。
-- `modules/images/composition.py`：集中提供资料卡、缓存图标、公共背景、模糊、拼接与页脚。保持原素材下载逻辑，LINE 头像选择仍在 `main.py`。`compose_images` 不关闭输入；`compose_generated_images` 在成功或失败后释放输入。
+- `modules/images/records.py` 生成成绩列表并提供封面和卡片 HTML。`modules/images/songs.py` 生成版本列表、曲目信息和单曲成绩。
+- `modules/images/progress.py` 生成牌子和等级进度，继续接受 Pillow 封面。`modules/images/recognition.py` 生成识图结果和裁切预览。
+- `modules/images/composition.py`：集中提供资料卡、缓存图标、公共背景、模糊、拼接与页脚。保持原素材下载逻辑，LINE 头像选择由 `modules/image_orchestrator.py` 处理。`compose_images` 不关闭输入；`compose_generated_images` 在成功或失败后释放输入。
 
 返回值仍为 Pillow 图像，上传、编码、压缩和 OCR 裁切/增强接口保持兼容。OCR 调试图和菜单点击区域诊断工具继续使用图像处理代码。
+
+## 内存与输入限制
+
+- 用户背景图上限为 5 MiB，管理后台背景图上限为 10 MiB，解码前检查总像素数不超过 4,000 万。
+- 远程封面和资料卡素材按块下载，单张最多 8 MiB、800 万像素。渲染器跳过大于 256 KiB 的图片文件缓存。
+- LINE 成绩图最多 20 MiB。识图 API 的默认文件上限为 20 MiB，可用 `SCORE_RECOGNITION_API_MAX_IMAGE_BYTES` 调整。Flask 请求体上限取该值和 15 MiB 中较大者，再加 1 MiB 表单开销。
+- 成绩图最多 4,000 万像素。识别任务取得 OCR 锁后再解码，排队期间保留压缩数据。
+- 单次截图的宽高各不超过 32,767 像素，总像素数不超过 4,000 万。自动计算的页面高度也受此限制。
 
 ## 验证和对比
 
@@ -79,7 +88,7 @@ generate_records_picture(up_songs, down_songs, title="B50", skin="glass")
 Glass 页面自身透明，背景只在最后合成时应用一次；关闭背景时使用默认底色。
 调试台的“应用示例背景图”可预览最终效果。
 
-部署需同步更新 `main.py`、`modules/images/skins.py`、
+部署需同步更新 `modules/api/settings.py`、`modules/images/skins.py`、
 `modules/images/composition.py`、`modules/api/image_api.py`、`templates/settings.html`、
 四种语言文件，以及整个 `templates/images/skins/glass/`。旧 `ios-glass/` 目录
 已更名，本次尚未部署，无需迁移旧用户选择。

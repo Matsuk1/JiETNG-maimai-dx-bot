@@ -1,22 +1,23 @@
 """Regression checks without production services or OCR model initialization."""
+
 import copy
-from io import BytesIO
 import logging
 import threading
 import time
 import unittest
+from io import BytesIO
 from types import SimpleNamespace
 
 from flask import Flask, request
 from PIL import Image
 
+from modules.api.admin_users import create_edit_user_handler
+from modules.api.score_api import ScoreApiServices, create_score_api
+from modules.commands.command_router import CommandContext
 from modules.score_recognition.presentation import (
     ScoreRecognitionResultError,
     build_score_recognition_response,
 )
-from modules.api.admin_users import create_edit_user_handler
-from modules.api.score_api import create_score_api, ScoreApiServices
-from modules.commands.command_router import CommandContext
 from modules.task_runtime import execute_task, task_context
 
 LOGGER = logging.getLogger("priority-tests")
@@ -24,20 +25,34 @@ LOGGER = logging.getLogger("priority-tests")
 
 def valid_result():
     return {
-        "parsed": {"achievement": 101.0, "sub_judgement": {
-            row: {"critical_perfect": 1, "perfect": 0, "great": 0, "good": 0, "miss": 0}
-            for row in ("tap", "hold", "slide", "touch", "break")
-        }},
-        "validation": {"song_id": "test", "achievement_calc": {
-            "consistent": True, "complete": True,
-        }},
+        "parsed": {
+            "achievement": 101.0,
+            "sub_judgement": {
+                row: {"critical_perfect": 1, "perfect": 0, "great": 0, "good": 0, "miss": 0}
+                for row in ("tap", "hold", "slide", "touch", "break")
+            },
+        },
+        "validation": {
+            "song_id": "test",
+            "achievement_calc": {
+                "consistent": True,
+                "complete": True,
+            },
+        },
     }
 
 
 class TaskTests(unittest.TestCase):
     def run_task(self, func, semaphore, **kwargs):
-        return execute_task(func, (), semaphore, tracking={"queued": [], "running": [], "completed": []},
-                            tracking_lock=threading.Lock(), logger=LOGGER, **kwargs)
+        return execute_task(
+            func,
+            (),
+            semaphore,
+            tracking={"queued": [], "running": [], "completed": []},
+            tracking_lock=threading.Lock(),
+            logger=LOGGER,
+            **kwargs,
+        )
 
     def test_timeout_keeps_capacity_until_actual_exit(self):
         release = threading.Event()
@@ -52,9 +67,13 @@ class TaskTests(unittest.TestCase):
 
         try:
             before = time.monotonic()
-            result = self.run_task(blocking, semaphore, timeout=0.05,
-                                   on_complete=lambda *a: completed.append(a),
-                                   on_error=lambda *a: errors.append(a))
+            result = self.run_task(
+                blocking,
+                semaphore,
+                timeout=0.05,
+                on_complete=lambda *a: completed.append(a),
+                on_error=lambda *a: errors.append(a),
+            )
             self.assertTrue(started.is_set())
             self.assertEqual(result.status, "timed_out")
             self.assertLess(time.monotonic() - before, 1)
@@ -102,33 +121,20 @@ class TaskTests(unittest.TestCase):
         self.assertTrue(semaphore.acquire(blocking=False))
 
 
-def test_maimai_service_timeout_uses_query_failure_without_admin_notification():
-    import ast
-    from pathlib import Path
+def test_maimai_service_timeout_uses_query_failure_without_admin_notification(monkeypatch):
+    from modules.maimai.transport import MaimaiServiceTimeout
+    from modules.runtime import workers
 
-    from modules.maimai_manager import MaimaiServiceTimeout
-
-    source = Path(__file__).resolve().parents[1] / "main.py"
-    handler_node = next(
-        node for node in ast.parse(source.read_text()).body
-        if isinstance(node, ast.FunctionDef) and node.name == "_handle_task_error"
-    )
     notifications = []
     replies = []
-    namespace = {
-        "MaimaiServiceTimeout": MaimaiServiceTimeout,
-        "notify_admins_error": lambda **kwargs: notifications.append(kwargs),
-        "generate_status_flex": lambda *args, **kwargs: (args, kwargs),
-        "language_catalog": lambda key: key,
-        "system_error": lambda user_id: ("system_error", user_id),
-        "smart_reply": lambda *args, **kwargs: replies.append((args, kwargs)),
-        "configuration": object(),
-        "logger": SimpleNamespace(warning=lambda *args, **kwargs: None),
-    }
-    exec(compile(ast.Module(body=[handler_node], type_ignores=[]), str(source), "exec"), namespace)
+    monkeypatch.setattr(workers, "notify_admins_error", lambda **kwargs: notifications.append(kwargs))
+    monkeypatch.setattr(workers, "generate_status_flex", lambda *args, **kwargs: (args, kwargs))
+    monkeypatch.setattr(workers, "language_catalog", lambda key: key)
+    monkeypatch.setattr(workers, "system_error", lambda user_id: ("system_error", user_id))
+    monkeypatch.setattr(workers, "smart_reply", lambda *args, **kwargs: replies.append((args, kwargs)))
 
     context = SimpleNamespace(user_id="U-test", reply_token="reply", source_type="user")
-    namespace["_handle_task_error"](
+    workers._handle_task_error(
         lambda: None,
         MaimaiServiceTimeout("Maimai login and score fetch operation exceeded 10s"),
         context,
@@ -146,7 +152,7 @@ def test_maimai_service_timeout_uses_query_failure_without_admin_notification():
     assert replies[0][1]["addition"] is False
 
     replies.clear()
-    namespace["_handle_task_error"](
+    workers._handle_task_error(
         lambda: None,
         RuntimeError("real application failure"),
         context,
@@ -189,11 +195,14 @@ class ResponseTests(unittest.TestCase):
 
         response = build_score_recognition_response(result)
 
-        self.assertEqual(response["chart"], {
-            "difficulty": None,
-            "level": None,
-            "internal_level": None,
-        })
+        self.assertEqual(
+            response["chart"],
+            {
+                "difficulty": None,
+                "level": None,
+                "internal_level": None,
+            },
+        )
         self.assertFalse(response["metadata"]["chart_metadata_confirmed"])
         self.assertFalse(response["validation"]["chart_metadata_confirmed"])
 
@@ -202,7 +211,8 @@ class ResponseTests(unittest.TestCase):
             handler = create_edit_user_handler(
                 check_admin_auth=lambda: True,
                 read_body=lambda: {"user_id": "test", "user_data": {"nickname": "new"}},
-                user_exists=lambda _: True, update_user_fields=lambda *a: saved,
+                user_exists=lambda _: True,
+                update_user_fields=lambda *a, saved=saved: saved,
             )
             app = Flask(__name__)
             app.add_url_rule("/edit", view_func=handler, methods=["POST"])
@@ -218,6 +228,7 @@ class ResponseTests(unittest.TestCase):
             def wrapped():
                 request.token_info = {"token_id": "test"}
                 return fn()
+
             return wrapped
 
         def render(result, **kwargs):
@@ -225,17 +236,21 @@ class ResponseTests(unittest.TestCase):
             return Image.new("RGB", (2, 2))
 
         services = ScoreApiServices(
-            authorize=auth, rate_limit=lambda *a: False,
+            authorize=auth,
+            rate_limit=lambda *a: False,
             recognize=lambda *a, **kw: copy.deepcopy(current),
-            validate=lambda r, **kw: r, render=render,
+            validate=lambda r, **kw: r,
+            render=render,
         )
         app = Flask(__name__)
         app.register_blueprint(create_score_api(1024, services=services))
         client = app.test_client()
 
         def post(suffix=""):
-            return client.post("/api/v2/score-recognition" + suffix,
-                               data={"image": (BytesIO(b"stubbed OCR input"), "score.png")})
+            return client.post(
+                "/api/v2/score-recognition" + suffix,
+                data={"image": (BytesIO(b"stubbed OCR input"), "score.png")},
+            )
 
         current["validation"]["achievement_calc"]["consistent"] = False
         for suffix in ("", "/image"):
@@ -243,9 +258,12 @@ class ResponseTests(unittest.TestCase):
         self.assertFalse(rendered)
         candidate = copy.deepcopy(valid_result()["parsed"]["sub_judgement"])
         candidate["tap"]["critical_perfect"] = 2
-        current["validation"]["calc_completion_candidates"] = [{
-            "judgement": candidate, "score_range": {"minimum": 101, "maximum": 101},
-        }]
+        current["validation"]["calc_completion_candidates"] = [
+            {
+                "judgement": candidate,
+                "score_range": {"minimum": 101, "maximum": 101},
+            }
+        ]
         response = post()
         self.assertEqual(response.status_code, 200)
         image_response = post("/image")
@@ -254,12 +272,23 @@ class ResponseTests(unittest.TestCase):
         self.assertEqual(response.json["score"]["judgements"], rendered[0]["parsed"]["sub_judgement"])
 
 
-
 class CommandTaskContextTests(unittest.TestCase):
     def test_context_keeps_sender_for_error_reporting(self):
-        ctx=CommandContext(event=None,text='song record',user_id='sender',source_type='group',reply_token='reply',mentioned_user_id='target',has_other_mention=True,id_use='target',mai_ver='jp',mai_ver_use='intl')
-        task=task_context((ctx,))
-        self.assertEqual((task.user_id,task.reply_token,task.source_type),('sender','reply','group'))
+        ctx = CommandContext(
+            event=None,
+            text='song record',
+            user_id='sender',
+            source_type='group',
+            reply_token='reply',
+            mentioned_user_id='target',
+            has_other_mention=True,
+            id_use='target',
+            mai_ver='jp',
+            mai_ver_use='intl',
+        )
+        task = task_context((ctx,))
+        self.assertEqual((task.user_id, task.reply_token, task.source_type), ('sender', 'reply', 'group'))
+
     def test_legacy_event_still_supported(self):
-        event=SimpleNamespace(source=SimpleNamespace(user_id='sender',type='user'),reply_token='reply')
-        self.assertEqual(task_context((event,)).user_id,'sender')
+        event = SimpleNamespace(source=SimpleNamespace(user_id='sender', type='user'), reply_token='reply')
+        self.assertEqual(task_context((event,)).user_id, 'sender')

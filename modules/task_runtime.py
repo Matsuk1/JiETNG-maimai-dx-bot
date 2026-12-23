@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-
 logger = logging.getLogger(__name__)
 
 # Per-user, per-task timestamps; reads and cleanup share this lock.
@@ -29,8 +28,7 @@ def _format_thread_stack(thread: threading.Thread | None) -> str:
         return "Task execution thread exited before its stack could be inspected."
     return (
         "Task timed out while its execution thread was still running.\n"
-        "Stack snapshot at timeout (most recent call last):\n"
-        + "".join(traceback.format_stack(frame))
+        "Stack snapshot at timeout (most recent call last):\n" + "".join(traceback.format_stack(frame))
     )
 
 
@@ -74,9 +72,33 @@ def track_queued(tracking: dict, lock: threading.Lock, task: dict) -> None:
 
 def discard_queued(tracking: dict, lock: threading.Lock, task_id: str) -> None:
     with lock:
-        tracking["queued"] = [
-            item for item in tracking["queued"] if item.get("id") != task_id
-        ]
+        tracking["queued"] = [item for item in tracking["queued"] if item.get("id") != task_id]
+
+
+def enqueue_tracked(
+    task_queue, func, args, *, lane, name, user_id, nickname, tracking, lock, before_put=None
+):
+    """Publish tracking before the worker can run, rolling it back on failed submission."""
+    now = datetime.now()
+    task_id = f"{lane}_{user_id}_{now.timestamp()}"
+    track_queued(
+        tracking,
+        lock,
+        {
+            "id": task_id,
+            "function": name,
+            "queue_time": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "user_id": user_id,
+            "nickname": nickname,
+        },
+    )
+    try:
+        if before_put is not None:
+            before_put()
+        task_queue.put_nowait((func, args, task_id))
+    except Exception:
+        discard_queued(tracking, lock, task_id)
+        raise
 
 
 def _start_tracking(task_id, func, context, tracking, lock):
@@ -116,7 +138,8 @@ def summarize_task_activity(tracking, lock, now=None):
     return {
         "running_tasks": len(running),
         "longest_running_seconds": max(ages, default=0),
-        "last_task_failure": last_failure and {
+        "last_task_failure": last_failure
+        and {
             "function": last_failure.get("function"),
             "error": last_failure.get("error"),
             "finished_at": last_failure.get("finished_at"),
@@ -231,6 +254,8 @@ def queue_worker(task_queue: queue.Queue, run_item) -> None:
             run_item(item)
         finally:
             task_queue.task_done()
+            # Queue.get() may block indefinitely while this thread is idle.
+            del item
 
 
 def check_rate_limit(user_id: str, task_type: str) -> bool:
@@ -249,11 +274,7 @@ def check_rate_limit(user_id: str, task_type: str) -> bool:
     with user_request_lock:
         requests_by_type = user_request_tracking.setdefault(user_id, {})
         timestamps = requests_by_type.setdefault(task_type, [])
-        timestamps[:] = [
-            timestamp
-            for timestamp in timestamps
-            if now - timestamp < REQUEST_LIMIT_WINDOW
-        ]
+        timestamps[:] = [timestamp for timestamp in timestamps if now - timestamp < REQUEST_LIMIT_WINDOW]
 
         if len(timestamps) >= MAX_SAME_REQUESTS:
             logger.warning(

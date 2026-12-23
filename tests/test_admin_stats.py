@@ -48,7 +48,12 @@ def test_task_activity_summary():
         ],
         "completed": [
             {"function": "ok", "error": None},
-            {"function": "render", "error": "TimeoutError: slow", "finished_at": "2026-11-05 11:59:00", "user_id": "U1"},
+            {
+                "function": "render",
+                "error": "TimeoutError: slow",
+                "finished_at": "2026-11-05 11:59:00",
+                "user_id": "U1",
+            },
             {"function": "older", "error": "ValueError: x"},
         ],
     }

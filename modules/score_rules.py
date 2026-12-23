@@ -1,6 +1,8 @@
 """Canonical score rules shared by API, image and Flex presentation."""
+
 from typing import Any
 
+JUDGEMENT_VALUES = ("critical_perfect", "perfect", "great", "good", "miss")
 JUDGEMENT_ROWS = ("tap", "hold", "slide", "touch", "break")
 
 DIFFICULTY_LABELS = {
@@ -21,11 +23,13 @@ DIFFICULTY_STYLES = {
     "utage": {"background": "#F52EDD", "text": "#FFFFFF", "metric": "#D10FBA"},
 }
 
+
 def nonnegative_count(value: Any) -> int:
     try:
         return max(0, int(value or 0))
     except (TypeError, ValueError):
         return 0
+
 
 def score_rank(achievement: Any) -> str | None:
     if not isinstance(achievement, (int, float)):
@@ -50,6 +54,7 @@ def score_rank(achievement: Any) -> str | None:
         if achievement >= threshold:
             return rank
     return "d"
+
 
 def combo_status(achievement: Any, judgements: dict[str, dict[str, int]]) -> str | None:
     if any(not isinstance(judgements.get(row_name), dict) for row_name in JUDGEMENT_ROWS):

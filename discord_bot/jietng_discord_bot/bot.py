@@ -12,7 +12,6 @@ from .config import BotConfig, load_config
 from .i18n import BotTranslator
 from .storage import LinkStore
 
-
 logger = logging.getLogger("jietng_discord_bot")
 
 

@@ -10,7 +10,6 @@ from datetime import datetime
 
 from modules.user_db import get_user, save_user
 
-
 TOKEN_PREFIX = "jit_"
 TOKEN_BYTES = 32
 MAX_TOKENS_PER_USER = 5
@@ -25,11 +24,7 @@ def _hash_token(token):
 
 def _user_tokens(user_data):
     tokens = user_data.get("import_tokens", [])
-    return (
-        [item for item in tokens if isinstance(item, dict)]
-        if isinstance(tokens, list)
-        else []
-    )
+    return [item for item in tokens if isinstance(item, dict)] if isinstance(tokens, list) else []
 
 
 def _load_index():
@@ -141,8 +136,7 @@ def revoke_import_token(user_id, token_id=None):
         changed = [
             item
             for item in tokens
-            if not item.get("revoked")
-            and (token_id is None or item.get("token_id") == token_id)
+            if not item.get("revoked") and (token_id is None or item.get("token_id") == token_id)
         ]
         if not changed:
             return 0
@@ -167,11 +161,7 @@ def delete_revoked_import_token(user_id, token_id):
             return False
         tokens = _user_tokens(user_data)
         target = next(
-            (
-                item
-                for item in tokens
-                if item.get("token_id") == token_id and item.get("revoked")
-            ),
+            (item for item in tokens if item.get("token_id") == token_id and item.get("revoked")),
             None,
         )
         if not target:
@@ -211,9 +201,7 @@ def verify_import_token(token):
             ),
             None,
         )
-        if not item or not hmac.compare_digest(
-            str(item.get("token_hash", "")), token_hash
-        ):
+        if not item or not hmac.compare_digest(str(item.get("token_hash", "")), token_hash):
             return None
 
         item["last_used"] = datetime.now().strftime(TIMESTAMP_FORMAT)

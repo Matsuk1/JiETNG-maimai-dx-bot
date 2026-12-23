@@ -22,7 +22,7 @@ from datetime import datetime
 from typing import Optional
 from urllib.parse import quote
 
-from modules.config_loader import EXPORT_DIR, DOMAIN
+from modules.config_loader import DOMAIN, EXPORT_DIR
 from modules.record_manager import read_record
 from modules.user_db import get_user
 
@@ -206,15 +206,10 @@ def build_payload(user_id: str) -> dict:
     """读 DB → 加工 → 拼出待序列化的纯 dict 结构。"""
     user_data = get_user(user_id) or {}
     ver = user_data.get("version", "jp")
-    best = [
-        _transform_record(record)
-        for record in (read_record(user_id, recent=False, ver=ver) or [])
-    ]
+    best = [_transform_record(record) for record in (read_record(user_id, recent=False, ver=ver) or [])]
     recent = [
         _transform_record(record)
-        for record in (
-            read_record(user_id, recent=True, recent_type=True, ver=ver) or []
-        )
+        for record in (read_record(user_id, recent=True, recent_type=True, ver=ver) or [])
     ]
     profile = _transform_profile(user_data.get("personal_info", {}), user_data)
     return {
@@ -248,10 +243,7 @@ def _xml_text(v) -> str:
 
 def _dict_to_xml(parent: ET.Element, data: dict):
     for k, v in data.items():
-        tag = (
-            "".join(ch if (ch.isalnum() or ch in "_-.") else "_" for ch in str(k))
-            or "field"
-        )
+        tag = "".join(ch if (ch.isalnum() or ch in "_-.") else "_" for ch in str(k)) or "field"
         if not (tag[0].isalpha() or tag[0] == "_"):
             tag = f"_{tag}"
         if isinstance(v, dict):
@@ -279,14 +271,11 @@ def to_xml_bytes(payload: dict) -> bytes:
     body = {
         k: v
         for k, v in payload.items()
-        if k
-        not in ("format", "schema_version", "generated_at", "user_id", "maimai_version")
+        if k not in ("format", "schema_version", "generated_at", "user_id", "maimai_version")
     }
     _dict_to_xml(root, body)
     ET.indent(root, space="  ")
-    return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(
-        root, encoding="utf-8"
-    )
+    return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="utf-8")
 
 
 # ----------------------------------------------------------------------------
@@ -310,9 +299,7 @@ def cleanup_expired_exports(ttl_seconds: int = _EXPORT_TTL_SECONDS) -> int:
                 if age > ttl_seconds:
                     os.remove(path)
                     deleted += 1
-                    logger.info(
-                        "[Export] Deleted expired file=%s age=%ss", filename, int(age)
-                    )
+                    logger.info("[Export] Deleted expired file=%s age=%ss", filename, int(age))
             except OSError as exc:
                 logger.error("[Export] Cleanup failed: file=%s error=%s", filename, exc)
         if deleted:
@@ -334,11 +321,9 @@ def start_periodic_cleanup(interval_seconds: int = 300):
                 try:
                     cleanup_expired_exports()
                 except Exception as e:
-                    logger.error("[Export] Periodic loop error: %s", e, exc_info=True)
+                    logger.exception("[Export] Periodic loop error: %s", e)
 
-        _periodic_cleanup_thread = threading.Thread(
-            target=_loop, daemon=True, name="PeriodicExportCleanup"
-        )
+        _periodic_cleanup_thread = threading.Thread(target=_loop, daemon=True, name="PeriodicExportCleanup")
         _periodic_cleanup_thread.start()
         logger.info("[Export] Periodic cleanup thread started")
 
@@ -361,9 +346,7 @@ def _save_export(content: bytes, ext: str, friendly_name: str) -> Optional[str]:
     文件清理由 start_periodic_cleanup 启动的全局线程按 mtime 统一处理。
     """
     if not content or len(content) > _MAX_PAYLOAD_BYTES:
-        logger.error(
-            f"[Export] ✗ Payload size out of range: bytes={len(content) if content else 0}"
-        )
+        logger.error(f"[Export] ✗ Payload size out of range: bytes={len(content) if content else 0}")
         return None
     try:
         os.makedirs(EXPORT_DIR, exist_ok=True)
@@ -371,12 +354,8 @@ def _save_export(content: bytes, ext: str, friendly_name: str) -> Optional[str]:
         path = os.path.join(EXPORT_DIR, f"{file_id}.{ext}")
         with open(path, "wb") as f:
             f.write(content)
-        url = (
-            f"https://{DOMAIN}/linebot/export/{file_id}/{quote(friendly_name, safe='')}"
-        )
-        logger.info(
-            f"[Export] ✓ Saved: id={file_id}.{ext} bytes={len(content)} name={friendly_name}"
-        )
+        url = f"https://{DOMAIN}/linebot/export/{file_id}/{quote(friendly_name, safe='')}"
+        logger.info(f"[Export] ✓ Saved: id={file_id}.{ext} bytes={len(content)} name={friendly_name}")
         return url
     except Exception as e:
         logger.error(f"[Export] ✗ Save failed: error={e}")
@@ -404,9 +383,8 @@ def export_records(user_id: str, fmt: str) -> dict:
     try:
         payload = build_payload(user_id)
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"[Export] ✗ Build payload failed: user_id={user_id}, error={e}",
-            exc_info=True,
         )
         return {"status": "error", "message": str(e)}
 

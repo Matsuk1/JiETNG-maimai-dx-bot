@@ -2,28 +2,23 @@
 
 Pure transformations: importing this module never starts OCR or loads configuration.
 """
+
 from __future__ import annotations
 
-from typing import Any
 import math
 import re
+from typing import Any
+
 from modules.score_rules import (
-    JUDGEMENT_ROWS,
     DIFFICULTY_LABELS,
     DIFFICULTY_STYLES,
-    score_rank as _score_rank,
-    combo_status as _combo_status,
+    JUDGEMENT_ROWS,
+    JUDGEMENT_VALUES,
     nonnegative_count,
 )
+from modules.score_rules import combo_status as _combo_status
+from modules.score_rules import score_rank as _score_rank
 
-
-JUDGEMENT_FIELDS = (
-    "critical_perfect",
-    "perfect",
-    "great",
-    "good",
-    "miss",
-)
 BREAK_DETAIL_FIELDS = (
     "critical_perfect",
     "perfect_high",
@@ -97,8 +92,7 @@ def _selected_list(value: Any, fields: tuple[str, ...]) -> list[dict[str, Any]]:
         selected = _selected_mapping(item, fields)
         if isinstance(item, dict) and isinstance(item.get("validated_row"), dict):
             selected["validated_row"] = {
-                field: max(0, int(item["validated_row"].get(field, 0) or 0))
-                for field in JUDGEMENT_FIELDS
+                field: max(0, int(item["validated_row"].get(field, 0) or 0)) for field in JUDGEMENT_VALUES
             }
         if selected:
             result.append(selected)
@@ -197,18 +191,18 @@ def _build_break_detail(value: Any) -> dict[str, Any]:
 
 
 def _chart_metadata_confirmed(validation: dict[str, Any]) -> bool:
-    return bool(validation.get(
-        "chart_metadata_confirmed",
-        not validation.get("inferred_note_count_rows"),
-    ))
+    return bool(
+        validation.get(
+            "chart_metadata_confirmed",
+            not validation.get("inferred_note_count_rows"),
+        )
+    )
 
 
 def _build_display_metadata(validation: dict[str, Any]) -> dict[str, Any]:
     chart_metadata_confirmed = _chart_metadata_confirmed(validation)
     chart_type = str(validation.get("type") or "").lower()
-    difficulty = str(
-        validation.get("difficulty") if chart_metadata_confirmed else ""
-    ).lower()
+    difficulty = str(validation.get("difficulty") if chart_metadata_confirmed else "").lower()
     type_label = {"dx": "DX", "std": "STD", "utage": "UTAGE"}.get(chart_type)
     title = validation.get("title")
     display_title = '""' if title == "" else str(title or "")
@@ -237,13 +231,10 @@ def _complete_judgements(value: Any) -> dict[str, dict[str, int]]:
     for row_name in JUDGEMENT_ROWS:
         row = value.get(row_name)
         if not isinstance(row, dict):
-            raise ScoreRecognitionResultError(
-                f"Judgement row '{row_name}' was not recognized"
-            )
+            raise ScoreRecognitionResultError(f"Judgement row '{row_name}' was not recognized")
         try:
             result[row_name] = {
-                field_name: max(0, int(row.get(field_name, 0) or 0))
-                for field_name in JUDGEMENT_FIELDS
+                field_name: max(0, int(row.get(field_name, 0) or 0)) for field_name in JUDGEMENT_VALUES
             }
         except (TypeError, ValueError) as exc:
             raise ScoreRecognitionResultError(
@@ -260,9 +251,7 @@ def build_score_recognition_response(result: Any) -> dict[str, Any]:
     parsed = result.get("parsed")
     validation = result.get("validation")
     if not isinstance(parsed, dict) or not isinstance(validation, dict):
-        raise ScoreRecognitionResultError(
-            "The score could not be matched to a song and chart"
-        )
+        raise ScoreRecognitionResultError("The score could not be matched to a song and chart")
 
     song_id = validation.get("song_id")
     if song_id is None or song_id == "":
@@ -302,9 +291,7 @@ def build_score_recognition_response(result: Any) -> dict[str, Any]:
         "chart": {
             "difficulty": validation.get("difficulty") if chart_metadata_confirmed else None,
             "level": validation.get("level") if chart_metadata_confirmed else None,
-            "internal_level": (
-                validation.get("internal_level") if chart_metadata_confirmed else None
-            ),
+            "internal_level": (validation.get("internal_level") if chart_metadata_confirmed else None),
         },
         "score": {
             "achievement": float(achievement),
@@ -330,9 +317,7 @@ def build_score_recognition_response(result: Any) -> dict[str, Any]:
             "matching_rows": validation.get("matching_rows"),
             "row_offset": validation.get("row_offset"),
             "column_offset": validation.get("column_offset"),
-            "miss_corrections": _miss_corrections(
-                validation.get("miss_corrections")
-            ),
+            "miss_corrections": _miss_corrections(validation.get("miss_corrections")),
             "achievement_calc": _selected_mapping(
                 validation.get("achievement_calc"),
                 ("observed", "minimum", "maximum", "consistent", "complete"),
@@ -396,10 +381,7 @@ def build_fix_command(judgement, song_title, achievement):
     for row_name in JUDGEMENT_ROWS:
         row = judgement.get(row_name)
         row = row if isinstance(row, dict) else {}
-        rows.append("/".join(
-            str(nonnegative_count(row.get(field)))
-            for field in ("critical_perfect", "perfect", "great", "good", "miss")
-        ))
+        rows.append("/".join(str(nonnegative_count(row.get(field))) for field in JUDGEMENT_VALUES))
     title = re.sub(r"\s+", " ", song_title).strip() or '""'
     achievement_text = f"{achievement:.4f}%" if isinstance(achievement, (int, float)) else "0.0000%"
     return "\n".join((f"fix-rcd {title}", achievement_text, *rows))
@@ -436,9 +418,7 @@ def calc_status(validation, uncertain_cells, translate):
         text = translate("calc_incomplete")
     elif consistent:
         text = translate(
-            "calc_consistent_unverified"
-            if validation.get("inferred_note_count_rows")
-            else "calc_validated"
+            "calc_consistent_unverified" if validation.get("inferred_note_count_rows") else "calc_validated"
         )
     else:
         text = translate("calc_uncertain" if uncertain_cells else "calc_mismatch")

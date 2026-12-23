@@ -27,7 +27,9 @@ _TIMEOUT = 8
 
 
 def is_rich_menu_ready() -> bool:
-    has_matrix = bool(RICH_MENU_MENUS and get_start_menu_id() and get_main_menu_id(RICH_MENU_DEFAULT_LANGUAGE))
+    has_matrix = bool(
+        RICH_MENU_MENUS and get_start_menu_id() and get_main_menu_id(RICH_MENU_DEFAULT_LANGUAGE)
+    )
     has_legacy = bool(RICH_MENU_UNBOUND_ID and RICH_MENU_BOUND_ID)
     return bool(RICH_MENU_ENABLED and LINE_CHANNEL_ACCESS_TOKEN and (has_matrix or has_legacy))
 
@@ -90,7 +92,10 @@ def link_rich_menu(user_id: str, rich_menu_id: str) -> bool:
             return True
         logger.warning(
             "[RichMenu] Failed to link user_id=%s rich_menu_id=%s status=%s body=%s",
-            user_id, rich_menu_id, resp.status_code, resp.text[:300],
+            user_id,
+            rich_menu_id,
+            resp.status_code,
+            resp.text[:300],
         )
     except Exception as e:
         logger.warning("[RichMenu] Link error user_id=%s rich_menu_id=%s error=%s", user_id, rich_menu_id, e)
@@ -99,7 +104,9 @@ def link_rich_menu(user_id: str, rich_menu_id: str) -> bool:
 
 def link_rich_menu_for_state(user_id: str, user_data: Optional[dict]) -> bool:
     language = get_rich_menu_language(user_data)
-    rich_menu_id = get_main_menu_id(language) if is_user_bound_for_rich_menu(user_data) else get_start_menu_id()
+    rich_menu_id = (
+        get_main_menu_id(language) if is_user_bound_for_rich_menu(user_data) else get_start_menu_id()
+    )
     return link_rich_menu(user_id, rich_menu_id)
 
 
@@ -121,7 +128,12 @@ def unlink_rich_menu(user_id: str) -> bool:
         if resp.status_code in (200, 404):
             logger.info("[RichMenu] Unlinked user_id=%s", user_id)
             return True
-        logger.warning("[RichMenu] Failed to unlink user_id=%s status=%s body=%s", user_id, resp.status_code, resp.text[:300])
+        logger.warning(
+            "[RichMenu] Failed to unlink user_id=%s status=%s body=%s",
+            user_id,
+            resp.status_code,
+            resp.text[:300],
+        )
     except Exception as e:
         logger.warning("[RichMenu] Unlink error user_id=%s error=%s", user_id, e)
     return False

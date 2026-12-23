@@ -4,10 +4,11 @@
 提供优化的歌曲搜索和匹配功能,支持多语言(日语/英语)
 """
 
+import difflib
 import functools
 import re
 import unicodedata
-import difflib
+
 import pykakasi
 
 # 模块级初始化 pykakasi converter（只创建一次）
@@ -128,29 +129,19 @@ def is_song_match(query: str, song: dict, threshold: float = 0.75, min_query_len
         return True
 
     # 罗马音相似度匹配
-    romaji_similarity = difflib.SequenceMatcher(
-        None, query_romaji, title_romaji
-    ).ratio()
+    romaji_similarity = difflib.SequenceMatcher(None, query_romaji, title_romaji).ratio()
     if romaji_similarity >= threshold:
         return True
 
     # 策略4: 歌名相似度匹配
     # 使用原始文本的小写版本进行相似度计算
-    similarity = difflib.SequenceMatcher(
-        None,
-        query.lower(),
-        song['title'].lower()
-    ).ratio()
+    similarity = difflib.SequenceMatcher(None, query.lower(), song['title'].lower()).ratio()
 
     if similarity >= threshold:
         return True
 
     # 额外策略: 标准化后的相似度匹配
-    normalized_similarity = difflib.SequenceMatcher(
-        None,
-        normalized_query,
-        normalized_title
-    ).ratio()
+    normalized_similarity = difflib.SequenceMatcher(None, normalized_query, normalized_title).ratio()
 
     if normalized_similarity >= threshold:
         return True
@@ -175,10 +166,7 @@ def find_matching_songs(query: str, SONGS: list, max_results: int = 6, threshold
     # A bare ``info``/``record`` command targets only truly blank titles;
     # do not let general normalization turn punctuation-only titles into matches.
     if query == "":
-        return [
-            song for song in SONGS
-            if not str(song.get("title") or "").strip()
-        ][:max_results]
+        return [song for song in SONGS if not str(song.get("title") or "").strip()][:max_results]
 
     matching_songs = []
 
@@ -192,12 +180,14 @@ def find_matching_songs(query: str, SONGS: list, max_results: int = 6, threshold
     return matching_songs
 
 
-_TITLE_OCR_CONFUSABLES = str.maketrans({
-    "极": "極",
-    "圈": "圏",
-    "園": "圏",
-    "雜": "雑",
-})
+_TITLE_OCR_CONFUSABLES = str.maketrans(
+    {
+        "极": "極",
+        "圈": "圏",
+        "園": "圏",
+        "雜": "雑",
+    }
+)
 
 
 def _normalize_title_for_ocr(text):
@@ -258,7 +248,7 @@ def _edit_distance_at_most_one(left, right):
     if left == right:
         return True
     if len(left) == len(right):
-        return sum(a != b for a, b in zip(left, right)) <= 1
+        return sum(a != b for a, b in zip(left, right, strict=False)) <= 1
 
     shorter, longer = (left, right) if len(left) < len(right) else (right, left)
     index_short = 0
@@ -277,20 +267,22 @@ def _title_edge_trim_similarity(normalized_ocr, normalized_song_title):
     """Score cases where OCR adds or drops a leading/trailing character."""
     candidates = [normalized_ocr]
     if len(normalized_ocr) >= 5:
-        candidates.extend([
-            normalized_ocr[1:],
-            normalized_ocr[:-1],
-        ])
+        candidates.extend(
+            [
+                normalized_ocr[1:],
+                normalized_ocr[:-1],
+            ]
+        )
     if len(normalized_ocr) >= 6:
-        candidates.extend([
-            normalized_ocr[1:-1],
-            normalized_ocr[2:],
-            normalized_ocr[:-2],
-        ])
+        candidates.extend(
+            [
+                normalized_ocr[1:-1],
+                normalized_ocr[2:],
+                normalized_ocr[:-2],
+            ]
+        )
     return max(
-        _title_edit_similarity(candidate, normalized_song_title)
-        for candidate in candidates
-        if candidate
+        _title_edit_similarity(candidate, normalized_song_title) for candidate in candidates if candidate
     )
 
 
@@ -309,7 +301,7 @@ def _cyclic_title_similarity(normalized_ocr, normalized_song_title):
     # catches one-character OCR noise inside a wrapped title crop.
     for index in range(len(normalized_song_title)):
         rotated = normalized_song_title[index:] + normalized_song_title[:index]
-        window = rotated[:len(normalized_ocr)]
+        window = rotated[: len(normalized_ocr)]
         if len(window) >= 4:
             best = max(best, _title_edit_similarity(normalized_ocr, window))
         if len(normalized_ocr) > len(rotated):
@@ -368,16 +360,14 @@ def match_recognized_song_title(title, songs, max_results=12):
         return [], "none"
 
     exact_matches = [
-        song for song in songs
-        if normalize_text(str(song.get("title") or "")) == normalized_exact_ocr
+        song for song in songs if normalize_text(str(song.get("title") or "")) == normalized_exact_ocr
     ]
     if exact_matches:
         return exact_matches[:max_results], "exact"
 
     if normalized_ocr != normalized_exact_ocr:
         confusable_matches = [
-            song for song in songs
-            if _normalize_title_for_ocr(song.get("title")) == normalized_ocr
+            song for song in songs if _normalize_title_for_ocr(song.get("title")) == normalized_ocr
         ]
         if confusable_matches:
             return confusable_matches[:max_results], "ocr_confusable"
@@ -386,8 +376,7 @@ def match_recognized_song_title(title, songs, max_results=12):
     if rolling_candidates:
         for _, candidate in rolling_candidates:
             rolling_exact_matches = [
-                song for song in songs
-                if _normalize_title_for_ocr(song.get("title")) == candidate
+                song for song in songs if _normalize_title_for_ocr(song.get("title")) == candidate
             ]
             if rolling_exact_matches:
                 return rolling_exact_matches[:max_results], "rolling_exact"
@@ -405,10 +394,7 @@ def match_recognized_song_title(title, songs, max_results=12):
                     rolling_partial_matches.append((len(candidate), song))
         if rolling_partial_matches:
             longest_length = max(length for length, _ in rolling_partial_matches)
-            longest_matches = [
-                song for length, song in rolling_partial_matches
-                if length == longest_length
-            ]
+            longest_matches = [song for length, song in rolling_partial_matches if length == longest_length]
             return longest_matches[:max_results], "rolling_partial"
 
     def normalize_ocr_kana(value):
@@ -424,13 +410,9 @@ def match_recognized_song_title(title, songs, max_results=12):
     normalized_kana_ocr = normalize_ocr_kana(title)
     if len(normalized_kana_ocr) >= 4:
         kana_matches = [
-            song for song in songs
-            if normalize_ocr_kana(song.get("title")) == normalized_kana_ocr
+            song for song in songs if normalize_ocr_kana(song.get("title")) == normalized_kana_ocr
         ]
-        canonical_titles = {
-            normalize_text(str(song.get("title") or ""))
-            for song in kana_matches
-        }
+        canonical_titles = {normalize_text(str(song.get("title") or "")) for song in kana_matches}
         if kana_matches and len(canonical_titles) == 1:
             return kana_matches[:max_results], "ocr_kana"
 
@@ -450,9 +432,8 @@ def match_recognized_song_title(title, songs, max_results=12):
         elif len(normalized_song_title) >= 3 and normalized_song_title in normalized_ocr:
             score = len(normalized_song_title) / max(1, len(normalized_ocr))
             match_kind = "embedded"
-        elif (
-            min(len(normalized_ocr), len(normalized_song_title)) >= 2
-            and _edit_distance_at_most_one(normalized_ocr, normalized_song_title)
+        elif min(len(normalized_ocr), len(normalized_song_title)) >= 2 and _edit_distance_at_most_one(
+            normalized_ocr, normalized_song_title
         ):
             score = 0.93
             match_kind = "edit_fuzzy"
@@ -478,28 +459,32 @@ def match_recognized_song_title(title, songs, max_results=12):
             match_kind = "edge_fuzzy"
 
         if score is not None:
-            directional_matches.append((
+            directional_matches.append(
                 (
-                    0 if match_kind == "edge_fuzzy"
-                    else 1 if match_kind == "rolling_fuzzy"
-                    else 2 if match_kind == "edit_fuzzy"
-                    else 3 if match_kind == "prefix"
-                    else 4 if match_kind == "embedded"
-                    else 5
-                ),
-                -score,
-                -len(normalized_song_title),
-                song,
-                match_kind,
-            ))
+                    (
+                        0
+                        if match_kind == "edge_fuzzy"
+                        else 1
+                        if match_kind == "rolling_fuzzy"
+                        else 2
+                        if match_kind == "edit_fuzzy"
+                        else 3
+                        if match_kind == "prefix"
+                        else 4
+                        if match_kind == "embedded"
+                        else 5
+                    ),
+                    -score,
+                    -len(normalized_song_title),
+                    song,
+                    match_kind,
+                )
+            )
     if directional_matches:
         matches, match_kinds = _dedupe_title_matches(directional_matches, max_results)
         match_types = set(match_kinds)
         if match_types == {"embedded"}:
-            longest_length = max(
-                len(normalize_text(str(song.get("title") or "")))
-                for song in matches
-            )
+            longest_length = max(len(normalize_text(str(song.get("title") or ""))) for song in matches)
             extra_length = len(normalized_ocr) - longest_length
             match_type = "ocr_embedded" if extra_length <= 2 else "embedded"
         elif "edge_fuzzy" in match_types:

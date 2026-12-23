@@ -1,8 +1,4 @@
-"""
-命令处理器
-
-包含所有 cmd_* 函数（除依赖队列全局状态的 cmd_status 外），以及共用工具函数。
-"""
+"""LINE command handlers for account actions, queries and image generation."""
 
 import asyncio
 import logging
@@ -15,19 +11,16 @@ from modules.bindtoken_manager import (
 )
 from modules.commands.command_config import RANK_COMMANDS
 from modules.commands.command_parsers import (
-    format_bpm_number,
     parse_bpm_query,
     parse_filter_mode,
     parse_level_records_query,
-    parse_level_rank_progress as _parse_level_rank_progress_text,
     parse_note_counts,
     parse_paginated_keyword,
     parse_plate_query,
 )
-from modules.config_loader import DOMAIN, LIFF_ENABLED, LIFF_ID
+from modules.commands.command_parsers import parse_level_rank_progress as _parse_level_rank_progress_text
 from modules.i18n import language_catalog
 from modules.image_orchestrator import (
-    _download_line_message_content,
     generate_level_rank_progress,
     generate_level_records,
     generate_plate_rcd,
@@ -36,61 +29,38 @@ from modules.image_orchestrator import (
     random_song,
     search_song,
 )
-from modules.liff_urls import build_account_action_url
-from modules.messages.service import (
-    generate_account_action_flex,
-    generate_calc_result_flex,
-    generate_status_flex,
-    input_error,
-    song_error,
-)
+from modules.liff_urls import account_action_url
+from modules.line_client import download_line_message_content
+from modules.messages.calculation import generate_calc_result_flex
+from modules.messages.service import generate_account_action_flex, generate_status_flex
+from modules.messages.text import input_error, song_error
 from modules.query_handlers import (
     _private_chat_warning,
+    get_ranking,
     get_user_info,
     handle_export_command,
     handle_rc_command,
     search_by_artist,
     search_by_bpm,
     search_by_designer,
-    get_ranking,
 )
 from modules.rich_menu_manager import link_rich_menu_for_state
+from modules.runtime.status import get_bot_status
 from modules.score_calculator import get_note_score
-from modules.score_recognition.recognizer import (
-    InvalidScoreImageError,
-    recognize_score_image_bytes,
-)
+from modules.score_recognition.recognizer import recognize_score_image_bytes
+from modules.score_recognition.results import InvalidScoreImageError
 from modules.user_db import get_user
-from modules.user_manager import add_user
+from modules.user_manager import add_user, can_open_settings, has_full_account
 
 logger = logging.getLogger(__name__)
-
-
-def _account_action_url(action, path, **params):
-    return build_account_action_url(
-        DOMAIN,
-        action,
-        path,
-        params,
-        liff_enabled=LIFF_ENABLED,
-        liff_id=LIFF_ID,
-    )
 
 
 def _check_private_or_warn(ctx, warn_text_dict):
     return _private_chat_warning(ctx.user_id, ctx.source_type, warn_text_dict)
 
 
-def _has_full_account(user_data):
-    return all(k in user_data for k in ['sega_id', 'sega_pwd', 'version'])
-
-
-def _can_open_settings(user_data):
-    return _has_full_account(user_data) or bool(
-        user_data.get("import_only")
-        or user_data.get("auth_type") == "import_token"
-        or user_data.get("import_tokens")
-    )
+def cmd_status(ctx):
+    return get_bot_status(ctx.user_id)
 
 
 def cmd_profile(ctx):
@@ -110,14 +80,14 @@ def cmd_unbind_prompt(ctx):
     if warn is not None:
         return warn
     user_data = get_user(ctx.user_id) or {}
-    if not _can_open_settings(user_data):
+    if not can_open_settings(user_data):
         return generate_status_flex(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = _account_action_url(
+    url = account_action_url(
         "unbind",
         "unbind",
         token=generate_unbind_token(ctx.user_id),
@@ -160,16 +130,14 @@ def cmd_song_info(ctx):
         quoted_message_id = getattr(ctx.event.message, "quoted_message_id", None)
         if quoted_message_id:
             try:
-                image_bytes = _download_line_message_content(quoted_message_id)
+                image_bytes = download_line_message_content(quoted_message_id)
                 recognition = recognize_score_image_bytes(
                     image_bytes,
                     fields=("main_title",),
                 )
             except InvalidScoreImageError:
                 return song_error(ctx.user_id)
-            keyword = str(
-                (recognition.get("parsed") or {}).get("title") or ""
-            ).strip()
+            keyword = str((recognition.get("parsed") or {}).get("title") or "").strip()
             if not keyword:
                 return song_error(ctx.user_id)
             logger.info(
@@ -196,27 +164,25 @@ def cmd_export(ctx):
 
 def cmd_plate(ctx):
     title, filter_mode = parse_plate_query(ctx.text)
-    return asyncio.run(generate_plate_rcd(
-        ctx.user_id, ctx.id_use, title, ctx.mai_ver_use, filter_mode=filter_mode))
+    return asyncio.run(
+        generate_plate_rcd(ctx.user_id, ctx.id_use, title, ctx.mai_ver_use, filter_mode=filter_mode)
+    )
 
 
 def cmd_level_records(ctx):
     level, page = parse_level_records_query(ctx.text)
-    return asyncio.run(generate_level_records(
-        ctx.user_id, ctx.id_use, level, ctx.mai_ver_use, page))
+    return asyncio.run(generate_level_records(ctx.user_id, ctx.id_use, level, ctx.mai_ver_use, page))
 
 
 def cmd_version_songs(ctx):
     msg = ctx.text
-    title = re.sub(r"\s*\+\s*", " PLUS",
-                   re.sub(r"\s+ver$", "", msg, flags=re.IGNORECASE)).strip()
+    title = re.sub(r"\s*\+\s*", " PLUS", re.sub(r"\s+ver$", "", msg, flags=re.IGNORECASE)).strip()
     return asyncio.run(generate_version_songs(ctx.user_id, title, ctx.mai_ver))
 
 
 def cmd_level_rank_list(ctx):
     level = re.sub(r"\s+levels$", "", ctx.text, flags=re.IGNORECASE)
-    return asyncio.run(generate_level_rank_progress(
-        ctx.user_id, ctx.user_id, level, ver=ctx.mai_ver))
+    return asyncio.run(generate_level_rank_progress(ctx.user_id, ctx.user_id, level, ver=ctx.mai_ver))
 
 
 def cmd_level_rank_progress(ctx):
@@ -225,14 +191,16 @@ def cmd_level_rank_progress(ctx):
     if not level or not rank:
         return input_error(ctx.user_id)
     filter_mode = parse_filter_mode(msg_lower)
-    return asyncio.run(generate_level_rank_progress(
-        ctx.user_id, ctx.id_use, level, rank, ctx.mai_ver_use,
-        filter_mode=filter_mode))
+    return asyncio.run(
+        generate_level_rank_progress(
+            ctx.user_id, ctx.id_use, level, rank, ctx.mai_ver_use, filter_mode=filter_mode
+        )
+    )
 
 
 def cmd_b_records(ctx):
     msg_lower = ctx.text.lower()
-    splits = re.split(r"[ \n]", msg_lower, 1)
+    splits = re.split(r"[ \n]", msg_lower, maxsplit=1)
     first = splits[0]
     rest = splits[1] if len(splits) > 1 else ""
     mode = None
@@ -242,8 +210,7 @@ def cmd_b_records(ctx):
             break
     if mode is None:
         return input_error(ctx.user_id)
-    return asyncio.run(generate_records(
-        ctx.user_id, ctx.id_use, mode, rest, ctx.mai_ver_use))
+    return asyncio.run(generate_records(ctx.user_id, ctx.id_use, mode, rest, ctx.mai_ver_use))
 
 
 def cmd_calc_notes(ctx):
@@ -262,14 +229,14 @@ def cmd_bind(ctx):
     if warn is not None:
         return warn
     add_user(ctx.user_id)
-    if _has_full_account(get_user(ctx.user_id) or {}):
+    if has_full_account(get_user(ctx.user_id) or {}):
         return generate_status_flex(
             language_catalog("main.already_linked_title"),
             language_catalog("messages.already_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = _account_action_url("bind", "sega_bind", token=generate_bind_token(ctx.user_id))
+    url = account_action_url("bind", "sega_bind", token=generate_bind_token(ctx.user_id))
     return generate_account_action_flex("bind", url, ctx.user_id)
 
 
@@ -277,14 +244,14 @@ def cmd_rebind(ctx):
     warn = _check_private_or_warn(ctx, language_catalog("messages.rebind_group_warning_text"))
     if warn is not None:
         return warn
-    if not _has_full_account(get_user(ctx.user_id) or {}):
+    if not has_full_account(get_user(ctx.user_id) or {}):
         return generate_status_flex(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = _account_action_url(
+    url = account_action_url(
         "rebind",
         "sega_bind",
         token=generate_bind_token(ctx.user_id),
@@ -297,14 +264,14 @@ def cmd_settings(ctx):
     warn = _check_private_or_warn(ctx, language_catalog("messages.settings_group_warning_text"))
     if warn is not None:
         return warn
-    if not _can_open_settings(get_user(ctx.user_id) or {}):
+    if not can_open_settings(get_user(ctx.user_id) or {}):
         return generate_status_flex(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = _account_action_url(
+    url = account_action_url(
         "settings",
         "settings",
         token=generate_settings_token(ctx.user_id),

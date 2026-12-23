@@ -4,6 +4,7 @@ All API failures raise a subclass of :class:`jietngError`. Use specific
 subclasses (``NotFoundError``, ``RateLimitedError`` …) to handle expected
 failure modes; fall back to ``APIError`` for the generic case.
 """
+
 from __future__ import annotations
 
 from typing import Any, Optional

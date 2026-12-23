@@ -6,6 +6,7 @@ import os
 import secrets
 import threading
 import time
+from contextlib import ExitStack, closing
 from datetime import datetime
 from io import BytesIO
 
@@ -60,7 +61,7 @@ def cleanup_expired_images(expiry_seconds=LOCAL_EXPIRY_SECONDS):
         logger.debug("[ImageCleanup] Cleanup complete: deleted=%s", deleted)
 
 
-def _start_periodic_cleanup():
+def start_periodic_cleanup():
     def cleanup_loop():
         while True:
             time.sleep(CLEANUP_INTERVAL_SECONDS)
@@ -80,15 +81,16 @@ def _start_periodic_cleanup():
 
 def _encode_jpeg(image):
     """Preserve small text and colored icons with high-quality 4:4:4 JPEG."""
-    if image.mode == "RGBA":
-        with Image.new("RGBA", image.size, (255, 255, 255, 255)) as background:
-            background.alpha_composite(image)
-            rgb = background.convert("RGB")
-    else:
-        rgb = image.convert("RGB")
-    with rgb, BytesIO() as buffer:
-        rgb.save(buffer, format="JPEG", quality=95, subsampling=0,
-                 optimize=True, progressive=True)
+    with ExitStack() as stack:
+        buffer = stack.enter_context(BytesIO())
+        if image.mode == "RGB":
+            rgb = image
+        elif image.mode == "RGBA":
+            rgb = stack.enter_context(closing(Image.new("RGB", image.size, "white")))
+            rgb.paste(image, mask=image)
+        else:
+            rgb = stack.enter_context(closing(image.convert("RGB")))
+        rgb.save(buffer, format="JPEG", quality=95, subsampling=0, optimize=True, progressive=True)
         return buffer.getvalue()
 
 

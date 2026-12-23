@@ -351,31 +351,37 @@ JiETNG/
 ├── requirements.txt           # Python dependencies
 ├── records_db.sql             # Database schema
 ├── modules/                   # Functional modules
-│   ├── api/                   # Flask API blueprints and developer auth
+│   ├── application.py         # Flask factory, routes and service wiring
+│   ├── api/                   # Web pages, LINE webhook and HTTP APIs
 │   ├── backup_manager.py      # Backup management
 │   ├── bindtoken_manager.py   # Bind token management
+│   ├── catalog/               # Catalog audits, reports and corrections
 │   ├── commands/              # Command routing, parsing, help, and config
 │   ├── config_loader.py       # Configuration loader
 │   ├── dbpool_manager.py      # Database connection pool
 │   ├── devtoken_manager.py    # Developer token management
 │   ├── dxdata_manager.py      # Song data management
 │   ├── event_tracker.py       # Business event tracking and metrics aggregation
+│   ├── image_orchestrator.py  # Image generation and query orchestration
 │   ├── images/                # Image rendering, skins, caching and upload
-│   ├── json_encrypt.py        # Encryption utilities
+│   ├── line_client.py         # LINE clients, downloads and interactions
 │   ├── line_messenger.py      # LINE message sending
-│   ├── maimai_manager.py      # Maimai API interface
+│   ├── maimai/                # Official scores, friends, stores and chart lists
+│   ├── maimai_manager.py      # Login, Aime selection and request deadlines
+│   ├── maimai_sync.py         # Account verification and score sync
 │   ├── memory_manager.py      # Memory management and cleanup
-│   ├── messages/              # Multi-language message management
+│   ├── messages/              # LINE events, postbacks and localized messages
 │   ├── notice_manager.py      # Announcement system
 │   ├── notification_manager.py # System notification management (Web Push)
 │   ├── perm_request_generator.py  # Permission request generator
 │   ├── perm_request_handler.py    # Permission request handler
 │   ├── record_manager.py      # Database operations
+│   ├── runtime/               # Worker queues, lifecycle and service status
 │   ├── score_recognition/     # Score OCR runtime pipeline and models
 │   ├── song_matcher.py        # Song search with fuzzy matching
 │   ├── storelist_generator.py # Arcade store list generation (Flex Message)
 │   ├── system_checker.py      # System self-check
-│   ├── tip_ad_manager.py      # Post-update tip/ad management
+│   ├── task_runtime.py        # Task execution, timeouts, throttling and tracking
 │   └── user_manager.py        # User management + nickname cache
 ├── templates/                 # HTML templates
 │   ├── admin_login.html       # Admin login page

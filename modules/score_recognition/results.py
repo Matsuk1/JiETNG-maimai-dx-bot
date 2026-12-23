@@ -1,5 +1,6 @@
 """Pure result types and candidate expansion, independent of model startup."""
 
+
 def expand_score_recognition_calc_variants(result, max_results=5):
     validation = (result or {}).get("validation") or {}
     candidates = validation.get("calc_completion_candidates") or []
@@ -31,12 +32,10 @@ def expand_score_recognition_calc_variants(result, max_results=5):
         ]
         achievement_calc = dict(validation.get("achievement_calc") or {})
         achievement_calc["minimum"] = (
-            score_range.get("minimum")
-            if score_range else achievement_calc.get("minimum")
+            score_range.get("minimum") if score_range else achievement_calc.get("minimum")
         )
         achievement_calc["maximum"] = (
-            score_range.get("maximum")
-            if score_range else achievement_calc.get("maximum")
+            score_range.get("maximum") if score_range else achievement_calc.get("maximum")
         )
         achievement_calc["consistent"] = True
         achievement_calc["complete"] = True
@@ -46,8 +45,10 @@ def expand_score_recognition_calc_variants(result, max_results=5):
         variants.append(variant)
     return variants
 
+
 class InvalidScoreImageError(ValueError):
     """The uploaded data is not a supported, safely sized score image."""
+
 
 class UnsupportedScoreImageError(InvalidScoreImageError):
     """The uploaded image format is not supported by the OCR API."""

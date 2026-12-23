@@ -5,7 +5,6 @@ from typing import Any, Callable, Mapping
 
 from languages import iter_language_plugins
 
-
 TextTransform = Callable[[str], str]
 DEFAULT_LANGUAGE = "en"
 DEFAULT_WEB_LANGUAGE = "ja"
@@ -81,10 +80,7 @@ def language_codes() -> tuple[str, ...]:
 
 
 def language_options() -> tuple[dict[str, str], ...]:
-    return tuple(
-        {"code": code, "label": definition.label}
-        for code, definition in LANGUAGES.items()
-    )
+    return tuple({"code": code, "label": definition.label} for code, definition in LANGUAGES.items())
 
 
 def language_label(language: Any) -> str:
@@ -109,18 +105,13 @@ def language_catalog(path: str) -> dict[str, Any]:
 
 def localized_catalog(path: str) -> dict[str, Any]:
     """Return a catalog section transposed to key -> language -> value."""
+
     def transpose(catalogs):
         values = list(catalogs.values())
         if values and all(isinstance(value, Mapping) for value in values):
             keys = dict.fromkeys(key for value in values for key in value)
             return {
-                key: transpose(
-                    {
-                        language: value[key]
-                        for language, value in catalogs.items()
-                        if key in value
-                    }
-                )
+                key: transpose({language: value[key] for language, value in catalogs.items() if key in value})
                 for key in keys
             }
         return dict(catalogs)
@@ -130,17 +121,16 @@ def localized_catalog(path: str) -> dict[str, Any]:
 
 def format_catalog(path: str, **values) -> dict[str, str]:
     """Format one text entry for every language plugin."""
-    return {
-        language: str(text).format(**values)
-        for language, text in language_catalog(path).items()
-    }
+    return {language: str(text).format(**values) for language, text in language_catalog(path).items()}
 
 
 def normalize_language(language: Any, default=DEFAULT_LANGUAGE) -> str:
-    normalized_default = (
-        _resolve_registered_language(_clean_code(default)) or DEFAULT_LANGUAGE
-    )
+    normalized_default = _resolve_registered_language(_clean_code(default)) or DEFAULT_LANGUAGE
     return _resolve_registered_language(_clean_code(language)) or normalized_default
+
+
+def image_text(path: str, language: str) -> str:
+    return select_text(language_catalog(f"images.{path}"), language=language)
 
 
 def image_language(version: Any) -> str:
@@ -154,11 +144,7 @@ def get_user_language(user_id: str | None, default=DEFAULT_LANGUAGE) -> str:
 
     from modules.user_db import get_user_field, user_exists
 
-    language = (
-        get_user_field(user_id, "language", default)
-        if user_exists(user_id)
-        else default
-    )
+    language = get_user_field(user_id, "language", default) if user_exists(user_id) else default
     return normalize_language(language, default)
 
 
@@ -228,8 +214,7 @@ def localized_payload(data, key, *, partial=False):
             if f"{key}_{code.replace('-', '_')}" in data
         }
     return {
-        code: str(data.get(f"{key}_{code.replace('-', '_')}", "") or "").strip()
-        for code in language_codes()
+        code: str(data.get(f"{key}_{code.replace('-', '_')}", "") or "").strip() for code in language_codes()
     }
 
 

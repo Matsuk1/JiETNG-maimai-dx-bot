@@ -4,6 +4,7 @@ Notation: https://w.atwiki.jp/simai/pages/1003.html
 Chains count once per branch; touch holds belong to dxdata's hold bucket.
 Unknown syntax fails the chart instead of publishing partial counts.
 """
+
 import os
 import re
 import unicodedata
@@ -16,7 +17,9 @@ COMMENT_RE, SPACE_RE = re.compile(r'>>[^\n]*'), re.compile(r'\s+')
 TIMING_RE, DURATION_RE = re.compile(r'\([^()]+\)|\{[^{}]+\}'), re.compile(r'\[[0-9.:#+\-]+\]')
 MULTI_TAP_RE, TOUCH_RE = re.compile(r'[1-8]{2,}'), re.compile(r'(?:[ABDE][1-8]|C[12]?)(h?f?)(~?)')
 HEAD_RE, HOLD_RE = re.compile(r'[1-8]([bx$@?!]*)(.*)'), re.compile(r'h[bx]*~?[bx]*')
-SLIDE_RE = re.compile(r'(?:(?:pp|qq|[-^<>vpqszw])[1-8]|V[1-8]{2})(?:~?)(?:(?:(?:pp|qq|[-^<>vpqszw])[1-8]|V[1-8]{2})~?)*b?')
+SLIDE_RE = re.compile(
+    r'(?:(?:pp|qq|[-^<>vpqszw])[1-8]|V[1-8]{2})(?:~?)(?:(?:(?:pp|qq|[-^<>vpqszw])[1-8]|V[1-8]{2})~?)*b?'
+)
 DIRECTORY_RE, NOTE_FIELD_RE = re.compile(r'music(\d{6})(?:_[LR])?'), re.compile(r'inote_\d+')
 
 
@@ -95,8 +98,7 @@ def _load_records(paths):
         try:
             content = path.read_text(encoding='utf-8-sig')
             # Only a field at the start of a line ends the previous value.
-            pairs = re.findall(r'^&([^=\r\n]+)=(.*?)(?=^&[^=\r\n]+=|\Z)',
-                               content, re.M | re.S)
+            pairs = re.findall(r'^&([^=\r\n]+)=(.*?)(?=^&[^=\r\n]+=|\Z)', content, re.M | re.S)
             metadata = dict(pairs)
             if len(pairs) != len(metadata) or 'title' not in metadata:
                 raise ValueError('缺少标题或存在重复字段')
@@ -110,13 +112,26 @@ def _load_records(paths):
                 raise ValueError('没有谱面块')
             for slot, body in blocks:
                 if slot != 7:
-                    records.append(({
-                        'title': metadata['title'].strip(), 'type': chart_type,
-                        'difficulty': DIFFICULTIES.get(slot, f'inote_{slot}'),
-                        'source': f'{path.parent.name}/maidata.txt', 'slot': slot,
-                    }, body))
+                    records.append(
+                        (
+                            {
+                                'title': metadata['title'].strip(),
+                                'type': chart_type,
+                                'difficulty': DIFFICULTIES.get(slot, f'inote_{slot}'),
+                                'source': f'{path.parent.name}/maidata.txt',
+                                'slot': slot,
+                            },
+                            body,
+                        )
+                    )
         except (OSError, UnicodeError, ValueError) as exc:
-            issues.append({'kind': 'note_parse_error', 'chart': {'title': path.parent.name, 'source': f'{path.parent.name}/maidata.txt'}, 'message': str(exc)})
+            issues.append(
+                {
+                    'kind': 'note_parse_error',
+                    'chart': {'title': path.parent.name, 'source': f'{path.parent.name}/maidata.txt'},
+                    'message': str(exc),
+                }
+            )
     return records, issues
 
 
@@ -124,17 +139,26 @@ def audit_note_counts(songs, directory=None):
     root = Path(directory) if directory is not None else source_directory()
     paths = sorted(root.glob('*/maidata.txt'))
     if not paths:
-        return {'status': 'unavailable', 'message': '未找到 Simai 谱面库，请上传 simai_muconvert 或设置 SIMAI_CHART_DIR。', 'issues': [], 'summary': {}}
+        return {
+            'status': 'unavailable',
+            'message': '未找到 Simai 谱面库，请上传 simai_muconvert 或设置 SIMAI_CHART_DIR。',
+            'issues': [],
+            'summary': {},
+        }
     # Ignore banquet exports before reading them, including paired L/R files.
-    paths = [p for p in paths if not (
-        (number := DIRECTORY_RE.fullmatch(p.parent.name))
-        and int(number[1]) >= 100000)]
+    paths = [
+        p
+        for p in paths
+        if not ((number := DIRECTORY_RE.fullmatch(p.parent.name)) and int(number[1]) >= 100000)
+    ]
     index = defaultdict(list)
     for song in songs:
         for sheet in song.get('sheets', []):
             if sheet.get('type', song.get('type')) == 'utage' or sheet.get('difficulty') == 'utage':
                 continue
-            index[(_title(song['title']), sheet.get('type', song.get('type')), sheet['difficulty'])].append((song, sheet))
+            index[(_title(song['title']), sheet.get('type', song.get('type')), sheet['difficulty'])].append(
+                (song, sheet)
+            )
     records, issues = _load_records(paths)
     identities = Counter((_title(c['title']), c['type'], c['difficulty']) for c, _ in records)
     # Link is the only special case: compare partial category agreement within
@@ -159,19 +183,29 @@ def audit_note_counts(songs, directory=None):
         if _title(chart['title']) != 'Link':
             continue
         key = ('Link', chart['type'], chart['difficulty'])
-        choices = [(i, link_scores.get((record_index, key, i), 0))
-                   for i in range(len(index.get(key, [])))]
+        choices = [(i, link_scores.get((record_index, key, i), 0)) for i in range(len(index.get(key, [])))]
         best = max((score for _, score in choices), default=0)
         winners = [i for i, score in choices if score == best and score > 0]
         if len(winners) != 1:
             continue
         candidate_index = winners[0]
         # Do not let two source files claim the same dxdata chart.
-        rivals = [score for (r, k, i), score in link_scores.items()
-                  if k == key and i == candidate_index and r != record_index]
+        rivals = [
+            score
+            for (r, k, i), score in link_scores.items()
+            if k == key and i == candidate_index and r != record_index
+        ]
         if all(best > score for score in rivals):
             link_matches[record_index] = candidate_index
-    summary = {'files': len(paths), 'charts': len(records), 'matched': 0, 'equal': 0, 'mismatches': 0, 'unmatched': 0, 'parse_errors': len(issues)}
+    summary = {
+        'files': len(paths),
+        'charts': len(records),
+        'matched': 0,
+        'equal': 0,
+        'mismatches': 0,
+        'unmatched': 0,
+        'parse_errors': len(issues),
+    }
     covered = set()
     for record_index, (chart, body) in enumerate(records):
         key = (_title(chart['title']), chart['type'], chart['difficulty'])
@@ -184,7 +218,16 @@ def audit_note_counts(songs, directory=None):
             chart['match_method'] = 'link_partial_counts'
         if ambiguous or chart['type'] == 'utage':
             summary['unmatched'] += 1
-            issues.append({'kind': 'note_unmatched', 'chart': chart, 'message': '宴谱需单独映射' if chart['type'] == 'utage' else '找不到唯一的歌曲、类型和难度匹配', 'candidates': len(candidates)})
+            issues.append(
+                {
+                    'kind': 'note_unmatched',
+                    'chart': chart,
+                    'message': '宴谱需单独映射'
+                    if chart['type'] == 'utage'
+                    else '找不到唯一的歌曲、类型和难度匹配',
+                    'candidates': len(candidates),
+                }
+            )
             continue
         song, sheet = candidates[candidate_index]
         chart['song_id'] = song.get('id')
@@ -197,14 +240,19 @@ def audit_note_counts(songs, directory=None):
             issues.append({'kind': 'note_parse_error', 'chart': chart, 'message': str(exc)})
             continue
         expected = _expected_counts(sheet, chart['type'])
-        differences = {k: {'dxdata': expected.get(k), 'simai': actual[k]} for k in FIELDS
-                       if type(expected.get(k)) is not int or expected[k] != actual[k]}
+        differences = {
+            k: {'dxdata': expected.get(k), 'simai': actual[k]}
+            for k in FIELDS
+            if type(expected.get(k)) is not int or expected[k] != actual[k]
+        }
         if differences:
             summary['mismatches'] += 1
             issues.append({'kind': 'note_mismatch', 'chart': chart, 'differences': differences})
         else:
             summary['equal'] += 1
-    summary['dxdata_uncovered'] = sum((key, i) not in covered for key, candidates in index.items() for i in range(len(candidates)))
+    summary['dxdata_uncovered'] = sum(
+        (key, i) not in covered for key, candidates in index.items() for i in range(len(candidates))
+    )
     priority = {'note_mismatch': 0, 'note_parse_error': 1, 'note_unmatched': 2}
     issues.sort(key=lambda issue: priority[issue['kind']])
     return {'status': 'complete', 'summary': summary, 'issues': issues}

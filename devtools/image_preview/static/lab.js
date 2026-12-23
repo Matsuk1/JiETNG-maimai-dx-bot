@@ -4,7 +4,7 @@ let skins = [], cases = [], kind = '', defaults = '', imageURL = '', naturalWidt
 let timer, serial = 0, pending = false, rendering = false, revision = '';
 const storageKey = id => `jietng-image-lab:${id}`;
 const readDraft = id => { try { return localStorage.getItem(storageKey(id)); } catch { return null; } };
-function saveDraft() { try { localStorage.setItem(storageKey(kind), $('editor').value); } catch {} }
+function saveDraft() { try { localStorage.setItem(storageKey(kind), $('editor').value); } catch { /* Storage may be unavailable in private browsing. */ } }
 function setStatus(text, state = '') { $('status').textContent = text; $('status-dot').className = `dot ${state}`; }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
 function dirtyState() { $('draft-state').textContent = $('editor').value === defaults ? '示例原始数据' : '草稿已保存在此浏览器'; }
@@ -64,7 +64,7 @@ async function renderLatest() {
   setStatus('正在渲染…', 'busy');
   try {
     const response = await fetch(`/api/render/${selected}?skin=${encodeURIComponent($('skin').value)}&background=${$('image-background').value}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
-    if (!response.ok) { let result; try { result = await response.json(); } catch {} throw Error(result?.error || `渲染失败（HTTP ${response.status}）`); }
+    if (!response.ok) { const result = await response.json().catch(() => null); throw Error(result?.error || `渲染失败（HTTP ${response.status}）`); }
     const blob = await response.blob();
     if (ticket !== serial || selected !== kind) return;
     const url = URL.createObjectURL(blob), candidate = new Image(); candidate.src = url;
@@ -81,7 +81,7 @@ async function renderLatest() {
 }
 async function selectCase(id) {
   const ticket = ++serial; kind = id;
-  try { localStorage.setItem('jietng-image-lab:selected', id); } catch {}
+  try { localStorage.setItem('jietng-image-lab:selected', id); } catch { /* Storage may be unavailable in private browsing. */ }
   for (const button of $('examples').children) { button.classList.toggle('active', button.dataset.id === id); button.setAttribute('aria-current', button.dataset.id === id ? 'true' : 'false'); }
   const item = cases.find(item => item.id === id);
   $('case-title').textContent = item.label; $('case-description').textContent = item.description; updateSkinSource();
@@ -106,7 +106,7 @@ function updateSkinSource() {
 }
 $('image-background').addEventListener('change', () => { serial++; schedule(true); });
 $('skin').addEventListener('change', () => {
-  try { localStorage.setItem('jietng-image-lab:skin', $('skin').value); } catch {}
+  try { localStorage.setItem('jietng-image-lab:skin', $('skin').value); } catch { /* Storage may be unavailable in private browsing. */ }
   updateSkinSource(); serial++; schedule(true);
 });
 $('editor').addEventListener('input', () => changed());
@@ -147,13 +147,13 @@ async function watch() {
     try {
       const saved = localStorage.getItem('jietng-image-lab:skin');
       if (skins.some(skin => skin.id === saved)) $('skin').value = saved;
-    } catch {}
+    } catch { /* Storage may be unavailable in private browsing. */ }
     $('case-count').textContent = cases.length;
     cases.forEach((item,index) => { const button = document.createElement('button'); button.className = 'case-button'; button.dataset.id = item.id;
       const number = document.createElement('span'); number.textContent = String(index+1).padStart(2,'0');
       const label = document.createElement('span'); label.textContent = item.label; button.append(number,label);
       button.addEventListener('click', () => selectCase(item.id)); $('examples').append(button); });
-    let selected; try { selected = localStorage.getItem('jietng-image-lab:selected'); } catch {}
+    let selected; try { selected = localStorage.getItem('jietng-image-lab:selected'); } catch { /* Storage may be unavailable in private browsing. */ }
     await selectCase(cases.some(item => item.id === selected) ? selected : cases[0].id); watch();
   } catch (error) { showError(error.message); setStatus('连接失败','bad'); }
 })();

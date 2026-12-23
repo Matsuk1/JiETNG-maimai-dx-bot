@@ -1,4 +1,5 @@
 """Idle cleanup must preserve active work and immediately rebuild loaded components."""
+
 import threading
 import unittest
 from concurrent.futures import Future
@@ -10,15 +11,19 @@ from unittest.mock import Mock, patch
 class ModelIdleTests(unittest.TestCase):
     def test_yolo_idle_release_and_busy_protection(self):
         from modules.score_recognition import cropper
+
         with ExitStack() as stack:
             first, second = object(), object()
             rebuilt_first, rebuilt_second = Mock(), Mock()
+
             def reload_first():
                 cropper._CROPPER_MODEL = rebuilt_first
                 return rebuilt_first
+
             def reload_second():
                 cropper._MAIN_SCREEN_MODEL = rebuilt_second
                 return rebuilt_second
+
             stack.enter_context(patch.object(cropper, '_load_cropper_model', side_effect=reload_first))
             stack.enter_context(patch.object(cropper, '_load_main_screen_model', side_effect=reload_second))
             stack.enter_context(patch.object(cropper, '_CROPPER_MODEL', first))
@@ -39,6 +44,7 @@ class ModelIdleTests(unittest.TestCase):
 
     def test_main_ocr_idle_release_and_immediate_reload(self):
         from modules.score_recognition import recognizer
+
         with ExitStack() as stack:
             stack.enter_context(patch.object(recognizer, '_ENGINE', object()))
             stack.enter_context(patch.object(recognizer, '_ENGINE_REQUEST_COUNT', 3))
@@ -65,19 +71,21 @@ class ModelIdleTests(unittest.TestCase):
 class RendererIdleTests(unittest.TestCase):
     def test_idle_close_runs_on_worker_and_next_job_still_completes(self):
         from modules.images import renderer
+
         first, second = Future(), Future()
         jobs = Mock()
-        jobs.get.side_effect = [(first, 'first', 10, 10), Empty(),
-                                (second, 'second', 10, 10), None]
+        jobs.get.side_effect = [(first, 'first', 10, 10), Empty(), (second, 'second', 10, 10), None]
         calls = []
-        with patch.object(renderer, '_queue', jobs), \
-             patch.object(renderer, '_browser', object()), \
-             patch.object(renderer, 'RENDERER_IDLE_SECONDS', 300), \
-             patch.object(renderer, '_screenshot', side_effect=[b'one', b'two']), \
-             patch.object(renderer, '_close_browser', side_effect=lambda: calls.append(threading.get_ident())), \
-             patch.object(renderer, '_ensure_page') as rebuild, \
-             patch.object(renderer, '_file_uri') as cache, \
-             patch.object(renderer.gc, 'collect'):
+        with (
+            patch.object(renderer, '_queue', jobs),
+            patch.object(renderer, '_browser', object()),
+            patch.object(renderer, 'RENDERER_IDLE_SECONDS', 300),
+            patch.object(renderer, '_screenshot', side_effect=[b'one', b'two']),
+            patch.object(renderer, '_close_browser', side_effect=lambda: calls.append(threading.get_ident())),
+            patch.object(renderer, '_ensure_page') as rebuild,
+            patch.object(renderer, '_file_uri') as cache,
+            patch.object(renderer.gc, 'collect'),
+        ):
             worker = threading.Thread(target=renderer._work)
             worker.start()
             worker.join(timeout=2)
@@ -93,11 +101,14 @@ class RendererIdleTests(unittest.TestCase):
 class StartupWarmupTests(unittest.TestCase):
     def test_yolo_warmup_initializes_both_predictors(self):
         from modules.score_recognition import cropper
+
         first, second = Mock(), Mock()
-        with patch.object(cropper, '_load_cropper_model', return_value=first), \
-             patch.object(cropper, '_load_main_screen_model', return_value=second), \
-             patch.object(cropper, '_MODELS_LAST_USED', 0), \
-             patch.object(cropper.time, 'monotonic', return_value=123):
+        with (
+            patch.object(cropper, '_load_cropper_model', return_value=first),
+            patch.object(cropper, '_load_main_screen_model', return_value=second),
+            patch.object(cropper, '_MODELS_LAST_USED', 0),
+            patch.object(cropper.time, 'monotonic', return_value=123),
+        ):
             cropper.warm_cropper_models()
             for model in (first, second):
                 model.predict.assert_called_once()
@@ -106,29 +117,38 @@ class StartupWarmupTests(unittest.TestCase):
 
     def test_failed_yolo_warmup_still_attempts_other_model_and_allows_retry(self):
         from modules.score_recognition import cropper
+
         second = Mock()
-        with patch.object(cropper, '_load_cropper_model', return_value=None), \
-             patch.object(cropper, '_load_main_screen_model', return_value=second), \
-             patch.object(cropper, '_CROPPER_MODEL_UNAVAILABLE', True), \
-             patch.object(cropper, '_MAIN_SCREEN_MODEL_UNAVAILABLE', False):
+        with (
+            patch.object(cropper, '_load_cropper_model', return_value=None),
+            patch.object(cropper, '_load_main_screen_model', return_value=second),
+            patch.object(cropper, '_CROPPER_MODEL_UNAVAILABLE', True),
+            patch.object(cropper, '_MAIN_SCREEN_MODEL_UNAVAILABLE', False),
+        ):
             with self.assertRaises(RuntimeError):
                 cropper.warm_cropper_models()
             second.predict.assert_called_once()
             self.assertFalse(cropper._CROPPER_MODEL_UNAVAILABLE)
 
     def test_renderer_warmup_uses_normal_worker_and_closes_result(self):
-        from modules.images import renderer
         from PIL import Image
+
+        from modules.images import renderer
+
         image = Image.new('RGBA', (1, 1))
-        with patch.object(renderer, 'render_html', return_value=image) as render, \
-             patch.object(image, 'close') as close:
+        with (
+            patch.object(renderer, 'render_html', return_value=image) as render,
+            patch.object(image, 'close') as close,
+        ):
             renderer.warm_renderer()
             render.assert_called_once_with('', 1, 1)
             close.assert_called_once()
 
+
 class ProcessMemoryTests(unittest.TestCase):
     def test_one_full_collection_and_cache_callbacks(self):
         from modules.memory_manager import MemoryManager
+
         manager = MemoryManager()
         called = []
         manager.register_cleanup(lambda: called.append(True))
@@ -140,12 +160,13 @@ class ProcessMemoryTests(unittest.TestCase):
 
     def test_browser_descendants_are_aggregated_without_changing_main_rss(self):
         from unittest.mock import MagicMock
+
         from modules.memory_manager import get_process_memory_stats
 
         def process(pid, parent, mb, argv):
             item = MagicMock(pid=pid)
             item.ppid.return_value = parent
-            item.memory_info.return_value.rss = mb * 1024 ** 2
+            item.memory_info.return_value.rss = mb * 1024**2
             item.cmdline.return_value = argv
             return item
 

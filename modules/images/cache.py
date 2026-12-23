@@ -7,11 +7,11 @@ from io import BytesIO
 from pathlib import Path
 
 import requests
-from PIL import Image, UnidentifiedImageError
+from PIL import UnidentifiedImageError
 from requests.adapters import HTTPAdapter
 
 from modules.config_loader import COVERS_DIR
-
+from modules.images.inputs import open_image, read_asset
 
 logger = logging.getLogger(__name__)
 DOWNLOAD_ATTEMPTS = 3
@@ -21,10 +21,12 @@ COVER_WEBP_QUALITY = 90
 def _build_session() -> requests.Session:
     session = requests.Session()
     session.verify = False
-    session.headers.update({
-        "User-Agent": "Mozilla/5.0",
-        "Referer": "https://maimaidx.jp",
-    })
+    session.headers.update(
+        {
+            "User-Agent": "Mozilla/5.0",
+            "Referer": "https://maimaidx.jp",
+        }
+    )
     adapter = HTTPAdapter(pool_connections=20, pool_maxsize=50)
     session.mount("http://", adapter)
     session.mount("https://", adapter)
@@ -65,10 +67,10 @@ def _encode_cover_webp(image):
 def _download_rgba(url, *, timeout, label):
     for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
         try:
-            response = _SESSION.get(url, timeout=timeout)
-            response.raise_for_status()
-            with Image.open(BytesIO(response.content)) as image:
-                return image.convert("RGBA"), response.content
+            with _SESSION.get(url, timeout=timeout, stream=True) as response:
+                content = read_asset(response)
+            with BytesIO(content) as buffer, open_image(buffer) as image:
+                return image.convert("RGBA"), content
         except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None
             if status is not None and status < 500:
@@ -77,7 +79,7 @@ def _download_rgba(url, *, timeout, label):
             error = exc
         except (requests.ConnectionError, requests.Timeout) as exc:
             error = exc
-        except UnidentifiedImageError:
+        except (UnidentifiedImageError, ValueError):
             logger.warning("[ImageCache] Invalid image response: asset=%s", label)
             return None, None
 
@@ -97,9 +99,9 @@ def _download_rgba(url, *, timeout, label):
 def _cached_or_downloaded_image(url, path, *, timeout, label, encoder=None):
     if path and os.path.isfile(path):
         try:
-            with Image.open(path) as image:
+            with open_image(path) as image:
                 return image.convert("RGBA")
-        except (OSError, UnidentifiedImageError) as exc:
+        except (OSError, ValueError) as exc:
             logger.warning("[ImageCache] Replacing invalid cache: path=%s, error=%s", path, exc)
 
     if not url:
@@ -126,7 +128,6 @@ def download_and_cache_icon(url, save_path):
     except (OSError, requests.RequestException) as exc:
         logger.error("[ImageCache] Icon unavailable: url=%s, error=%s", url, exc)
         return None
-
 
 
 def get_cover_image(cover_url, cover_name=None):

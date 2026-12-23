@@ -4,7 +4,6 @@ import pytest
 
 from modules.liff_auth import verify_liff_id_token
 
-
 VALID_USER_ID = "U" + "a" * 32
 
 
@@ -22,11 +21,14 @@ def test_verify_liff_id_token_returns_verified_subject():
     )
 
 
-@pytest.mark.parametrize("status,payload", [
-    (400, {}),
-    (200, {}),
-    (200, {"sub": "not-a-line-user"}),
-])
+@pytest.mark.parametrize(
+    "status,payload",
+    [
+        (400, {}),
+        (200, {}),
+        (200, {"sub": "not-a-line-user"}),
+    ],
+)
 def test_verify_liff_id_token_rejects_invalid_responses(status, payload):
     response = Mock(status_code=status)
     response.json.return_value = payload

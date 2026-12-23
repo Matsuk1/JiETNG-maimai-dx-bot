@@ -1,7 +1,8 @@
 """Shared LINE Flex layout components, independent of business data loading."""
-from linebot.v3.messaging import FlexMessage, FlexContainer
-from modules.i18n import localized_catalog, select_text as get_multilingual_text
 
+from linebot.v3.messaging import FlexContainer, FlexMessage
+
+from modules.i18n import localized_catalog, select_text
 
 COLOR_TEXT_PRIMARY = "#292724"
 COLOR_TEXT_SECONDARY = "#56514B"
@@ -24,7 +25,7 @@ HELP_UI_TEXT = localized_catalog("message_manager.help_ui")
 
 
 def help_ui(key, user_id=None):
-    return get_multilingual_text(HELP_UI_TEXT[key], user_id)
+    return select_text(HELP_UI_TEXT[key], user_id)
 
 
 def flex_text(text, size="sm", color=COLOR_TEXT_PRIMARY, weight=None, wrap=True, margin=None, align=None):
@@ -54,9 +55,7 @@ def pill(text, color=COLOR_BRAND_STRONG, bg_color=COLOR_BRAND_SOFT):
         "paddingBottom": "3px",
         "paddingStart": "8px",
         "paddingEnd": "8px",
-        "contents": [
-            flex_text(text, size="xxs", color=color, weight="bold", align="center", wrap=False)
-        ],
+        "contents": [flex_text(text, size="xxs", color=color, weight="bold", align="center", wrap=False)],
     }
 
 
@@ -180,16 +179,18 @@ def standard_header_box(title, subtitle=None, accent=COLOR_BRAND, title_color=CO
     ]
     if subtitle and subtitle != "JiETNG":
         contents.append(flex_text(subtitle, size="xs", color=COLOR_TEXT_MUTED, margin="xs"))
-    contents.append({
-        "type": "box",
-        "layout": "vertical",
-        "width": "32px",
-        "height": "3px",
-        "margin": "md",
-        "cornerRadius": "2px",
-        "backgroundColor": accent,
-        "contents": [{"type": "filler"}],
-    })
+    contents.append(
+        {
+            "type": "box",
+            "layout": "vertical",
+            "width": "32px",
+            "height": "3px",
+            "margin": "md",
+            "cornerRadius": "2px",
+            "backgroundColor": accent,
+            "contents": [{"type": "filler"}],
+        }
+    )
     return {
         "type": "box",
         "layout": "vertical",
@@ -218,9 +219,7 @@ def standard_product_header(title, subtitle=None, accent=COLOR_BRAND):
         ],
     }
     if subtitle and subtitle != "JiETNG":
-        heading["contents"].append(
-            flex_text(subtitle, size="xs", color=COLOR_TEXT_MUTED)
-        )
+        heading["contents"].append(flex_text(subtitle, size="xs", color=COLOR_TEXT_MUTED))
     return heading
 
 
@@ -258,13 +257,15 @@ def song_type_icon(chart_type, width="42px", height="12px", margin=None):
         "flex": 0,
         "justifyContent": "center",
         "alignItems": "center",
-        "contents": [{
-            "type": "image",
-            "url": url,
-            "size": "full",
-            "aspectMode": "fit",
-            "aspectRatio": "113:32",
-        }],
+        "contents": [
+            {
+                "type": "image",
+                "url": url,
+                "size": "full",
+                "aspectMode": "fit",
+                "aspectRatio": "113:32",
+            }
+        ],
     }
     if margin:
         icon["margin"] = margin
@@ -296,7 +297,7 @@ def metric_grid(cards):
     for i in range(0, len(cards), 2):
         if i:
             rows.append({"type": "separator", "color": COLOR_BORDER})
-        row_cards = cards[i:i + 2]
+        row_cards = cards[i : i + 2]
         if len(row_cards) == 1:
             row_cards.append({"type": "filler"})
         else:
@@ -305,12 +306,14 @@ def metric_grid(cards):
                 {"type": "separator", "color": COLOR_BORDER, "margin": "md"},
                 row_cards[1],
             ]
-        rows.append({
-            "type": "box",
-            "layout": "horizontal",
-            "spacing": "md",
-            "contents": row_cards,
-        })
+        rows.append(
+            {
+                "type": "box",
+                "layout": "horizontal",
+                "spacing": "md",
+                "contents": row_cards,
+            }
+        )
     return rows
 
 
@@ -326,8 +329,7 @@ def flex_action_button(action, style="primary", color=COLOR_BRAND):
     return button
 
 
-def pill_action_box(label, action, bg_color=COLOR_BRAND, text_color=COLOR_TEXT_INVERSE,
-                     flex=1, margin=None):
+def pill_action_box(label, action, bg_color=COLOR_BRAND, text_color=COLOR_TEXT_INVERSE, flex=1, margin=None):
     box = {
         "type": "box",
         "layout": "vertical",
@@ -355,7 +357,7 @@ def pill_action_box(label, action, bg_color=COLOR_BRAND, text_color=COLOR_TEXT_I
     return box
 
 
-def round_icon_action(label, action, bg_color=COLOR_BRAND_SOFT, text_color=COLOR_BRAND_STRONG):
+def _square_icon_action(action, label, icon, bg_color, icon_color, size):
     return {
         "type": "box",
         "layout": "vertical",
@@ -371,36 +373,23 @@ def round_icon_action(label, action, bg_color=COLOR_BRAND_SOFT, text_color=COLOR
             "label": label,
         },
         "contents": [
-            flex_text(label, size="md", color=text_color, weight="bold", align="center", wrap=False),
+            flex_text(icon, size=size, color=icon_color, weight="bold", align="center", wrap=False),
         ],
     }
 
 
-def compact_icon_action(action, accessible_label, icon="⧉", bg_color=COLOR_BRAND_SOFT,
-                        icon_color=COLOR_BRAND_STRONG):
+def round_icon_action(label, action, bg_color=COLOR_BRAND_SOFT, text_color=COLOR_BRAND_STRONG):
+    return _square_icon_action(action, label, label, bg_color, text_color, "md")
+
+
+def compact_icon_action(
+    action, accessible_label, icon="⧉", bg_color=COLOR_BRAND_SOFT, icon_color=COLOR_BRAND_STRONG
+):
     """Compact square icon action for secondary utilities such as copy."""
-    return {
-        "type": "box",
-        "layout": "vertical",
-        "flex": 0,
-        "width": "32px",
-        "height": "32px",
-        "cornerRadius": "8px",
-        "backgroundColor": bg_color,
-        "justifyContent": "center",
-        "alignItems": "center",
-        "action": {
-            **action,
-            "label": accessible_label,
-        },
-        "contents": [
-            flex_text(icon, size="sm", color=icon_color, weight="bold", align="center", wrap=False),
-        ],
-    }
+    return _square_icon_action(action, accessible_label, icon, bg_color, icon_color, "sm")
 
 
-def labeled_icon_action(label, action, icon="→", bg_color=COLOR_BRAND,
-                        icon_color=COLOR_TEXT_INVERSE):
+def labeled_icon_action(label, action, icon="→", bg_color=COLOR_BRAND, icon_color=COLOR_TEXT_INVERSE):
     """Keep the description outside an icon-only action target."""
     return {
         "type": "box",
@@ -420,8 +409,9 @@ def labeled_icon_action(label, action, icon="→", bg_color=COLOR_BRAND,
     }
 
 
-def standard_action_bubble(title, subtitle, body_text, alt_text, actions=None, note_text=None,
-                            accent=COLOR_BRAND, user_id=None):
+def standard_action_bubble(
+    title, subtitle, body_text, alt_text, actions=None, note_text=None, accent=COLOR_BRAND, user_id=None
+):
     body_contents = [
         standard_product_header(title, subtitle, accent=accent),
         {
@@ -435,22 +425,24 @@ def standard_action_bubble(title, subtitle, body_text, alt_text, actions=None, n
         },
     ]
     if note_text:
-        body_contents.extend([
-            {"type": "separator", "color": COLOR_BORDER, "margin": "sm"},
-            {
-                "type": "box",
-                "layout": "horizontal",
-                "spacing": "sm",
-                "alignItems": "flex-start",
-                "paddingStart": "2px",
-                "paddingEnd": "2px",
-                "paddingTop": "10px",
-                "contents": [
-                    flex_text("·", size="sm", color=accent, weight="bold", wrap=False),
-                    {**flex_text(note_text, size="xxs", color=COLOR_TEXT_MUTED), "flex": 1},
-                ],
-            },
-        ])
+        body_contents.extend(
+            [
+                {"type": "separator", "color": COLOR_BORDER, "margin": "sm"},
+                {
+                    "type": "box",
+                    "layout": "horizontal",
+                    "spacing": "sm",
+                    "alignItems": "flex-start",
+                    "paddingStart": "2px",
+                    "paddingEnd": "2px",
+                    "paddingTop": "10px",
+                    "contents": [
+                        flex_text("·", size="sm", color=accent, weight="bold", wrap=False),
+                        {**flex_text(note_text, size="xxs", color=COLOR_TEXT_MUTED), "flex": 1},
+                    ],
+                },
+            ]
+        )
 
     bubble = standard_bubble(body_contents)
     if actions:

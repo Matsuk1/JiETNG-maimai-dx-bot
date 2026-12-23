@@ -1,5 +1,4 @@
-from decimal import Decimal, ROUND_DOWN
-
+from decimal import ROUND_DOWN, Decimal
 
 NOTE_BASES = {
     "tap": (500, 400, 250),
@@ -51,12 +50,7 @@ def _calculate_judgement_scores(notes, places=7):
                 f"{note_type}_miss": Decimal("0"),
             }
         )
-    scores.update(
-        {
-            f"break_{name}": value(base, add)
-            for name, (base, add) in BREAK_SCORES.items()
-        }
-    )
+    scores.update({f"break_{name}": value(base, add) for name, (base, add) in BREAK_SCORES.items()})
     scores["break_miss"] = Decimal("0")
     return scores
 
@@ -71,15 +65,11 @@ def get_note_score(notes):
     for note_type in NOTE_BASES:
         for judgement in RECORDED_NOTE_JUDGEMENTS:
             losses[f"{note_type}_{judgement}"] = float(
-                _truncate_decimal(
-                    scores[f"{note_type}_full"] - scores[f"{note_type}_{judgement}"], 7
-                )
+                _truncate_decimal(scores[f"{note_type}_full"] - scores[f"{note_type}_{judgement}"], 7)
             )
     for judgement in RECORDED_BREAK_JUDGEMENTS:
         losses[f"break_{judgement}"] = float(
-            _truncate_decimal(
-                scores["break_critical"] - scores[f"break_{judgement}"], 7
-            )
+            _truncate_decimal(scores["break_critical"] - scores[f"break_{judgement}"], 7)
         )
     return losses
 
@@ -92,29 +82,21 @@ def calc_score_precise(notes, judgements):
 
     total = Decimal("0")
     for note_type in NOTE_BASES:
-        counts = [
-            int(judgements.get(f"{note_type}_{name}", 0) or 0)
-            for name in RECORDED_NOTE_JUDGEMENTS
-        ]
+        counts = [int(judgements.get(f"{note_type}_{name}", 0) or 0) for name in RECORDED_NOTE_JUDGEMENTS]
         counts.insert(0, max(0, int(notes.get(note_type, 0) or 0) - sum(counts)))
-        for name, count in zip(NOTE_JUDGEMENTS[:3], counts[:3]):
+        for name, count in zip(NOTE_JUDGEMENTS[:3], counts[:3], strict=False):
             total += scores[f"{note_type}_{name}"] * count
 
-    break_counts = [
-        int(judgements.get(f"break_{name}", 0) or 0)
-        for name in RECORDED_BREAK_JUDGEMENTS
-    ]
+    break_counts = [int(judgements.get(f"break_{name}", 0) or 0) for name in RECORDED_BREAK_JUDGEMENTS]
     break_counts.insert(0, max(0, int(notes.get("break", 0) or 0) - sum(break_counts)))
-    for name, count in zip(BREAK_JUDGEMENTS, break_counts):
+    for name, count in zip(BREAK_JUDGEMENTS, break_counts, strict=False):
         total += scores[f"break_{name}"] * count
     return total
 
 
 def calc_score(notes, judgements):
     """Return the achievement truncated to the game's four-decimal display."""
-    return float(
-        calc_score_precise(notes, judgements).quantize(Decimal("0.0001"), ROUND_DOWN)
-    )
+    return float(calc_score_precise(notes, judgements).quantize(Decimal("0.0001"), ROUND_DOWN))
 
 
 def calc_judgement_achievement_range(notes, judgement_rows):
@@ -127,9 +109,7 @@ def calc_judgement_achievement_range(notes, judgement_rows):
         for note_type in NOTE_BASES:
             row = judgement_rows.get(note_type) or {}
             for name in ("great", "good", "miss"):
-                high[f"{note_type}_{name}"] = low[f"{note_type}_{name}"] = max(
-                    0, int(row.get(name, 0))
-                )
+                high[f"{note_type}_{name}"] = low[f"{note_type}_{name}"] = max(0, int(row.get(name, 0)))
         break_row = judgement_rows.get("break") or {}
         for name in ("perfect", "great", "good", "miss"):
             count = max(0, int(break_row.get(name, 0)))

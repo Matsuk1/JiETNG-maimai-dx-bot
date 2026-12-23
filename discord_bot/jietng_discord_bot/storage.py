@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional
 
-
 LinkMode = Literal["link", "bind"]
 LINK_MODES = frozenset({"link", "bind"})
 
@@ -40,10 +39,7 @@ class LinkStore:
                 )
                 """
             )
-            columns = {
-                row[1]
-                for row in conn.execute("PRAGMA table_info(user_links)").fetchall()
-            }
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(user_links)").fetchall()}
             if "mode" not in columns:
                 conn.execute("ALTER TABLE user_links ADD COLUMN mode TEXT NOT NULL DEFAULT 'link'")
                 conn.execute(

@@ -35,7 +35,7 @@ def _verify_token(token, *, purpose=None, expires, error_label="token"):
         prefix = f"{purpose}." if purpose else ""
         if prefix and not payload.startswith(prefix):
             raise ValueError("Invalid token purpose")
-        user_id, timestamp = payload[len(prefix):].rsplit(".", 1)
+        user_id, timestamp = payload[len(prefix) :].rsplit(".", 1)
         if abs(int(time.time()) - int(timestamp)) > expires:
             raise ValueError("Token expired")
         return user_id
@@ -56,8 +56,9 @@ def generate_settings_token(user_id: str) -> str:
 
 
 def get_user_id_from_settings_token(token: str) -> str:
-    return _verify_token(token, purpose="settings", expires=SETTINGS_TOKEN_EXPIRE_SECONDS,
-                         error_label="settings token")
+    return _verify_token(
+        token, purpose="settings", expires=SETTINGS_TOKEN_EXPIRE_SECONDS, error_label="settings token"
+    )
 
 
 def generate_unbind_token(user_id: str) -> str:
@@ -65,8 +66,9 @@ def generate_unbind_token(user_id: str) -> str:
 
 
 def get_user_id_from_unbind_token(token: str) -> str:
-    return _verify_token(token, purpose="unbind", expires=UNBIND_TOKEN_EXPIRE_SECONDS,
-                         error_label="unbind token")
+    return _verify_token(
+        token, purpose="unbind", expires=UNBIND_TOKEN_EXPIRE_SECONDS, error_label="unbind token"
+    )
 
 
 def generate_perm_token(user_id: str) -> str:
@@ -74,5 +76,4 @@ def generate_perm_token(user_id: str) -> str:
 
 
 def get_user_id_from_perm_token(token: str) -> str:
-    return _verify_token(token, purpose="perm", expires=PERM_TOKEN_EXPIRE_SECONDS,
-                         error_label="perm token")
+    return _verify_token(token, purpose="perm", expires=PERM_TOKEN_EXPIRE_SECONDS, error_label="perm token")

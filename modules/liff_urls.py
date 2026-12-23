@@ -25,3 +25,16 @@ def build_account_action_url(
         liff_query = urlencode({"action": action, **params})
         return f"https://liff.line.me/{clean_liff_id}/?{liff_query}"
     return f"https://{clean_domain}/linebot{suffix}"
+
+
+def account_action_url(action, path, **params):
+    from modules.config_loader import DOMAIN, LIFF_ENABLED, LIFF_ID
+
+    return build_account_action_url(
+        DOMAIN,
+        action,
+        path,
+        params,
+        liff_enabled=LIFF_ENABLED,
+        liff_id=LIFF_ID,
+    )

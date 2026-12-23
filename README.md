@@ -409,31 +409,37 @@ JiETNG/
 ├── requirements.txt           # Python 依赖
 ├── records_db.sql             # 数据库结构
 ├── modules/                   # 功能模块
-│   ├── api/                   # Flask API 蓝图与开发者认证
+│   ├── application.py         # 应用工厂、路由注册和服务注入
+│   ├── api/                   # 网页、LINE Webhook 与 HTTP 接口
 │   ├── backup_manager.py      # 备份管理
 │   ├── bindtoken_manager.py   # 绑定 Token 管理
+│   ├── catalog/               # 曲库校验、报告与修正
 │   ├── commands/              # 命令路由、解析、帮助与配置
 │   ├── config_loader.py       # 配置加载器
 │   ├── dbpool_manager.py      # 数据库连接池
 │   ├── devtoken_manager.py    # 开发者 Token 管理
 │   ├── dxdata_manager.py      # 歌曲数据管理
 │   ├── event_tracker.py       # 业务事件追踪与指标聚合
+│   ├── image_orchestrator.py  # 图片生成与查询编排
 │   ├── images/                # 图片渲染、皮肤、缓存与上传
-│   ├── json_encrypt.py        # 加密工具
+│   ├── line_client.py         # LINE API 配置、下载和互动
 │   ├── line_messenger.py      # LINE 消息发送
-│   ├── maimai_manager.py      # Maimai API 接口
+│   ├── maimai/                # 成绩、好友、店铺与官网曲库
+│   ├── maimai_manager.py      # 登录、Aime 选卡和请求超时
+│   ├── maimai_sync.py         # 账号验证与成绩同步
 │   ├── memory_manager.py      # 内存管理和清理
-│   ├── messages/              # 多语言消息管理
+│   ├── messages/              # LINE 事件、按钮操作与多语言消息
 │   ├── notice_manager.py      # 公告系统
 │   ├── notification_manager.py # 系统通知管理（Web Push）
 │   ├── perm_request_generator.py  # 权限请求生成器
 │   ├── perm_request_handler.py    # 权限请求处理器
 │   ├── record_manager.py      # 数据库操作
+│   ├── runtime/               # 工作队列、启动清理和状态统计
 │   ├── score_recognition/     # 成绩图 OCR 运行时管线与模型
 │   ├── song_matcher.py        # 歌曲搜索（支持模糊匹配）
 │   ├── storelist_generator.py # 机厅列表生成（Flex Message）
 │   ├── system_checker.py      # 系统自检
-│   ├── tip_ad_manager.py      # 更新完成后提示/广告管理
+│   ├── task_runtime.py        # 任务执行、超时、限流和跟踪
 │   └── user_manager.py        # 用户管理 + 昵称缓存
 ├── templates/                 # HTML 模板
 │   ├── admin_login.html       # 管理员登录页

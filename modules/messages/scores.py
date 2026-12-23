@@ -1,19 +1,10 @@
 """LINE Flex messages for recognized score results and candidate carousels."""
+
 from dataclasses import dataclass
 
-from linebot.v3.messaging import FlexMessage, FlexContainer
+from linebot.v3.messaging import FlexContainer, FlexMessage
+
 from modules.i18n import get_user_language, localized_catalog, select_text
-from modules.score_recognition.presentation import (
-    COMBO_ICON_FILES,
-    JUDGEMENT_ROWS,
-    build_fix_command,
-    calc_status,
-    flex_combo_status as combo_status,
-    difficulty_presentation,
-    format_loss_percentage,
-    nonnegative_count,
-    flex_score_rank as score_rank,
-)
 from modules.messages.layout import (
     COLOR_BORDER,
     COLOR_BRAND,
@@ -22,14 +13,24 @@ from modules.messages.layout import (
     COLOR_TEXT_MUTED,
     COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY,
-    compact_icon_action,
     body_row,
+    compact_icon_action,
     flex_text,
-    section_title,
     metric_card,
+    section_title,
     song_type_icon,
     standard_bubble,
 )
+from modules.score_recognition.presentation import (
+    COMBO_ICON_FILES,
+    build_fix_command,
+    calc_status,
+    difficulty_presentation,
+    format_loss_percentage,
+)
+from modules.score_recognition.presentation import flex_combo_status as combo_status
+from modules.score_recognition.presentation import flex_score_rank as score_rank
+from modules.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES, nonnegative_count
 
 
 def generate_score_recognition_flex(results, user_id=None):
@@ -53,10 +54,12 @@ def generate_score_recognition_flex(results, user_id=None):
 
     return FlexMessage(
         alt_text=" / ".join(alt_titles[:3]),
-        contents=FlexContainer.from_dict({
-            "type": "carousel",
-            "contents": bubbles,
-        }),
+        contents=FlexContainer.from_dict(
+            {
+                "type": "carousel",
+                "contents": bubbles,
+            }
+        ),
     )
 
 
@@ -79,8 +82,10 @@ def _generate_score_recognition_single_flex(result, user_id=None):
             "spacing": "sm",
             "contents": [
                 _achievement_metric_card(
-                    data.achievement_text, score_rank(data.achievement),
-                    combo_status(data.judgement, data.achievement), tr,
+                    data.achievement_text,
+                    score_rank(data.achievement),
+                    combo_status(data.judgement, data.achievement),
+                    tr,
                 ),
                 metric_card(
                     tr("constant"),
@@ -93,29 +98,33 @@ def _generate_score_recognition_single_flex(result, user_id=None):
         section_title(tr("breakdown"), accent=COLOR_BRAND),
     ]
     if len(table_rows) > 1:
-        body_contents.append({
-            "type": "box",
-            "layout": "vertical",
-            "spacing": "none",
-            "cornerRadius": "8px",
-            "backgroundColor": COLOR_SURFACE,
-            "contents": table_rows,
-        })
+        body_contents.append(
+            {
+                "type": "box",
+                "layout": "vertical",
+                "spacing": "none",
+                "cornerRadius": "8px",
+                "backgroundColor": COLOR_SURFACE,
+                "contents": table_rows,
+            }
+        )
     else:
         body_contents.append(body_row(tr("empty")))
 
     if loss_rows:
-        body_contents.extend([
-            section_title(tr("loss_detail"), accent=COLOR_BRAND),
-            {
-                "type": "box",
-                "layout": "vertical",
-                "spacing": "sm",
-                "paddingStart": "2px",
-                "paddingEnd": "2px",
-                "contents": loss_rows,
-            },
-        ])
+        body_contents.extend(
+            [
+                section_title(tr("loss_detail"), accent=COLOR_BRAND),
+                {
+                    "type": "box",
+                    "layout": "vertical",
+                    "spacing": "sm",
+                    "paddingStart": "2px",
+                    "paddingEnd": "2px",
+                    "contents": loss_rows,
+                },
+            ]
+        )
 
     body_contents.extend(_break_sections(data.validation.get("break_detail") or {}, tr))
     validation_sections, footer = _validation_sections(data, tr)
@@ -166,10 +175,7 @@ def _prepare_score(result: dict) -> _ScoreData:
     canonical_title = parsed.get("title")
     if canonical_title is None:
         canonical_title = validation.get("title")
-    if (
-        validation.get("song_id")
-        and not str(canonical_title or "").strip()
-    ):
+    if validation.get("song_id") and not str(canonical_title or "").strip():
         song_title = '""'
     else:
         song_title = str(canonical_title or "-")
@@ -190,10 +196,7 @@ def _prepare_score(result: dict) -> _ScoreData:
         "std": "STD",
         "utage": "UTAGE",
     }.get(str(chart_type or "").lower())
-    display_title = (
-        f"{song_title} [{chart_type_label}]"
-        if chart_type_label else song_title
-    )
+    display_title = f"{song_title} [{chart_type_label}]" if chart_type_label else song_title
     if isinstance(internal_level, (int, float)):
         internal_level_label = f"{internal_level:.1f}"
     else:
@@ -219,9 +222,7 @@ def _score_header(data: _ScoreData, tr):
     song_title = data.song_title
     difficulty_style = data.difficulty_style
     difficulty_label = (
-        data.difficulty_label
-        if data.chart_metadata_confirmed
-        else tr("difficulty_undetermined")
+        data.difficulty_label if data.chart_metadata_confirmed else tr("difficulty_undetermined")
     )
     chart_type = data.chart_type
     type_icon = song_type_icon(chart_type, width="50px", height="14px")
@@ -247,15 +248,17 @@ def _score_header(data: _ScoreData, tr):
                 "paddingEnd": "8px",
                 "backgroundColor": difficulty_style["bg"],
                 "flex": 1,
-                "contents": [{
-                    "type": "text",
-                    "text": difficulty_label,
-                    "size": "xxs",
-                    "color": difficulty_style["text"],
-                    "weight": "bold",
-                    "wrap": False,
-                    "align": "center",
-                }],
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": difficulty_label,
+                        "size": "xxs",
+                        "color": difficulty_style["text"],
+                        "weight": "bold",
+                        "wrap": False,
+                        "align": "center",
+                    }
+                ],
             }
             if data.chart_metadata_confirmed
             else {
@@ -269,15 +272,17 @@ def _score_header(data: _ScoreData, tr):
                 "paddingStart": "8px",
                 "paddingEnd": "8px",
                 "flex": 1,
-                "contents": [{
-                    "type": "text",
-                    "text": difficulty_label,
-                    "size": "xxs",
-                    "color": COLOR_TEXT_SECONDARY,
-                    "weight": "bold",
-                    "wrap": False,
-                    "align": "center",
-                }],
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": difficulty_label,
+                        "size": "xxs",
+                        "color": COLOR_TEXT_SECONDARY,
+                        "weight": "bold",
+                        "wrap": False,
+                        "align": "center",
+                    }
+                ],
             }
         ),
         {
@@ -320,19 +325,11 @@ def _score_header(data: _ScoreData, tr):
 
 def _judgement_table(judgement, uncertain_cells):
     uncertain_keys = {
-        (item.get("row"), item.get("field"))
-        for item in uncertain_cells
-        if isinstance(item, dict)
+        (item.get("row"), item.get("field")) for item in uncertain_cells if isinstance(item, dict)
     }
-    uncertain_miss_rows = {
-        item.get("row")
-        for item in uncertain_cells
-        if isinstance(item, dict)
-    }
+    uncertain_miss_rows = {item.get("row") for item in uncertain_cells if isinstance(item, dict)}
     missing_rows = {
-        item.get("row")
-        for item in uncertain_cells
-        if isinstance(item, dict) and item.get("row_missing")
+        item.get("row") for item in uncertain_cells if isinstance(item, dict) and item.get("row_missing")
     }
 
     def judgement_cell(row_name, field_name, value, weight=None):
@@ -347,55 +344,54 @@ def _judgement_table(judgement, uncertain_cells):
             weight="bold" if uncertain else weight,
         )
 
-    table_rows = [{
-        "type": "box",
-        "layout": "horizontal",
-        "spacing": "xs",
-        "paddingAll": "8px",
-        "backgroundColor": "#F0EBE5",
-        "cornerRadius": "6px",
-        "contents": [
-            _table_cell("TYPE", flex=2, color=COLOR_TEXT_SECONDARY, weight="bold", align="start"),
-            _table_cell("CP", color="#B86E19", weight="bold"),
-            _table_cell("PF", color="#B86E19", weight="bold"),
-            _table_cell("GR", color="#A33B75", weight="bold"),
-            _table_cell("GD", color="#2F7D51", weight="bold"),
-            _table_cell("MS", color="#555555", weight="bold"),
-        ],
-    }]
-
-    for index, (key, label) in enumerate((
-        ("tap", "TAP"),
-        ("hold", "HOLD"),
-        ("slide", "SLIDE"),
-        ("touch", "TOUCH"),
-        ("break", "BREAK"),
-    )):
-        row = judgement.get(key)
-        row_missing = not isinstance(row, dict)
-        if row_missing and key not in missing_rows:
-            continue
-        if row_missing:
-            row = {}
-
-        def row_value(field_name):
-            return "-" if row_missing else row.get(field_name, 0)
-
-        table_rows.append({
+    table_rows = [
+        {
             "type": "box",
             "layout": "horizontal",
             "spacing": "xs",
             "paddingAll": "8px",
-            "backgroundColor": COLOR_SURFACE_SOFT if index % 2 == 0 else COLOR_SURFACE,
+            "backgroundColor": "#F0EBE5",
+            "cornerRadius": "6px",
             "contents": [
-                _table_cell(label, flex=2, weight="bold", align="start"),
-                judgement_cell(key, "critical_perfect", row_value("critical_perfect")),
-                judgement_cell(key, "perfect", row_value("perfect")),
-                judgement_cell(key, "great", row_value("great")),
-                judgement_cell(key, "good", row_value("good")),
-                judgement_cell(key, "miss", row_value("miss")),
+                _table_cell("TYPE", flex=2, color=COLOR_TEXT_SECONDARY, weight="bold", align="start"),
+                _table_cell("CP", color="#B86E19", weight="bold"),
+                _table_cell("PF", color="#B86E19", weight="bold"),
+                _table_cell("GR", color="#A33B75", weight="bold"),
+                _table_cell("GD", color="#2F7D51", weight="bold"),
+                _table_cell("MS", color="#555555", weight="bold"),
             ],
-        })
+        }
+    ]
+
+    for index, (key, label) in enumerate(
+        (
+            ("tap", "TAP"),
+            ("hold", "HOLD"),
+            ("slide", "SLIDE"),
+            ("touch", "TOUCH"),
+            ("break", "BREAK"),
+        )
+    ):
+        row = judgement.get(key)
+        row_missing = not isinstance(row, dict)
+        if row_missing and key not in missing_rows:
+            continue
+        table_rows.append(
+            {
+                "type": "box",
+                "layout": "horizontal",
+                "spacing": "xs",
+                "paddingAll": "8px",
+                "backgroundColor": COLOR_SURFACE_SOFT if index % 2 == 0 else COLOR_SURFACE,
+                "contents": [
+                    _table_cell(label, flex=2, weight="bold", align="start"),
+                    *(
+                        judgement_cell(key, field, "-" if row_missing else row.get(field, 0))
+                        for field in JUDGEMENT_VALUES
+                    ),
+                ],
+            }
+        )
 
     if len(table_rows) > 1:
         table_rows[-1]["cornerRadius"] = "6px"
@@ -415,31 +411,36 @@ def _normal_loss_rows(judgement, loss_percentages):
             "miss": nonnegative_count(row.get("miss", 0)),
         }
         total_loss = sum(
-            float(loss_percentages.get(f"{key}_{field}", 0) or 0) * count
-            for field, count in counts.items()
+            float(loss_percentages.get(f"{key}_{field}", 0) or 0) * count for field, count in counts.items()
         )
         if total_loss <= 0:
             continue
-        loss_rows.append(_loss_detail_row(label, [
-            _detail_value_box(
-                format_loss_percentage(loss_percentages.get(f"{key}_great"), 1),
-                counts["great"],
-                "#923468",
-                "#FBE5F1",
-            ),
-            _detail_value_box(
-                format_loss_percentage(loss_percentages.get(f"{key}_good"), 1),
-                counts["good"],
-                "#277047",
-                "#E7F5ED",
-            ),
-            _detail_value_box(
-                format_loss_percentage(loss_percentages.get(f"{key}_miss"), 1),
-                counts["miss"],
-                "#555555",
-                "#E9EDF2",
-            ),
-        ], format_loss_percentage(total_loss, 1)))
+        loss_rows.append(
+            _loss_detail_row(
+                label,
+                [
+                    _detail_value_box(
+                        format_loss_percentage(loss_percentages.get(f"{key}_great"), 1),
+                        counts["great"],
+                        "#923468",
+                        "#FBE5F1",
+                    ),
+                    _detail_value_box(
+                        format_loss_percentage(loss_percentages.get(f"{key}_good"), 1),
+                        counts["good"],
+                        "#277047",
+                        "#E7F5ED",
+                    ),
+                    _detail_value_box(
+                        format_loss_percentage(loss_percentages.get(f"{key}_miss"), 1),
+                        counts["miss"],
+                        "#555555",
+                        "#E9EDF2",
+                    ),
+                ],
+                format_loss_percentage(total_loss, 1),
+            )
+        )
 
     return loss_rows
 
@@ -486,27 +487,68 @@ def _break_sections(break_detail, tr):
             "paddingStart": "2px",
             "paddingEnd": "2px",
             "contents": [
-                _detail_row("CRITICAL", [
-                    _detail_value_box(
-                        break_loss_label("critical_perfect"),
-                        break_detail.get("critical_perfect", 0),
-                        "#9A5B12",
-                        "#FFF0C7",
-                    ),
-                ]),
-                _detail_row("PERFECT", [
-                    _detail_value_box(break_loss_label("perfect_high"), break_detail.get("perfect_high", 0), "#A96517", "#FFF3D9"),
-                    _detail_value_box(break_loss_label("perfect_low"), break_detail.get("perfect_low", 0), "#B97824", "#FFF8E8"),
-                ]),
-                _detail_row("GREAT", [
-                    _detail_value_box(break_loss_label("great_high"), break_detail.get("great_high", 0), "#923468", "#FBE5F1"),
-                    _detail_value_box(break_loss_label("great_middle"), break_detail.get("great_middle", 0), "#A64D7D", "#F9EDF4"),
-                    _detail_value_box(break_loss_label("great_low"), break_detail.get("great_low", 0), "#B66A91", "#F8F2F6"),
-                ]),
-                _detail_row("OTHER", [
-                    _detail_value_box(break_loss_label("good"), break_detail.get("good", 0), "#277047", "#E7F5ED"),
-                    _detail_value_box(break_loss_label("miss"), break_detail.get("miss", 0), "#555555", "#E9EDF2"),
-                ]),
+                _detail_row(
+                    "CRITICAL",
+                    [
+                        _detail_value_box(
+                            break_loss_label("critical_perfect"),
+                            break_detail.get("critical_perfect", 0),
+                            "#9A5B12",
+                            "#FFF0C7",
+                        ),
+                    ],
+                ),
+                _detail_row(
+                    "PERFECT",
+                    [
+                        _detail_value_box(
+                            break_loss_label("perfect_high"),
+                            break_detail.get("perfect_high", 0),
+                            "#A96517",
+                            "#FFF3D9",
+                        ),
+                        _detail_value_box(
+                            break_loss_label("perfect_low"),
+                            break_detail.get("perfect_low", 0),
+                            "#B97824",
+                            "#FFF8E8",
+                        ),
+                    ],
+                ),
+                _detail_row(
+                    "GREAT",
+                    [
+                        _detail_value_box(
+                            break_loss_label("great_high"),
+                            break_detail.get("great_high", 0),
+                            "#923468",
+                            "#FBE5F1",
+                        ),
+                        _detail_value_box(
+                            break_loss_label("great_middle"),
+                            break_detail.get("great_middle", 0),
+                            "#A64D7D",
+                            "#F9EDF4",
+                        ),
+                        _detail_value_box(
+                            break_loss_label("great_low"),
+                            break_detail.get("great_low", 0),
+                            "#B66A91",
+                            "#F8F2F6",
+                        ),
+                    ],
+                ),
+                _detail_row(
+                    "OTHER",
+                    [
+                        _detail_value_box(
+                            break_loss_label("good"), break_detail.get("good", 0), "#277047", "#E7F5ED"
+                        ),
+                        _detail_value_box(
+                            break_loss_label("miss"), break_detail.get("miss", 0), "#555555", "#E9EDF2"
+                        ),
+                    ],
+                ),
                 _loss_total_box(format_loss_percentage(break_total_loss, 1)),
             ],
         },
@@ -529,27 +571,31 @@ def _validation_sections(data: _ScoreData, tr):
     uncertain_cells = validation.get("uncertain_cells") or []
     body_contents = []
     if validation.get("miss_corrections"):
-        body_contents.append({
-            "type": "text",
-            "text": tr("validated"),
-            "size": "xxs",
-            "color": COLOR_TEXT_MUTED,
-            "wrap": True,
-            "align": "end",
-        })
+        body_contents.append(
+            {
+                "type": "text",
+                "text": tr("validated"),
+                "size": "xxs",
+                "color": COLOR_TEXT_MUTED,
+                "wrap": True,
+                "align": "end",
+            }
+        )
 
     achievement_calc = validation.get("achievement_calc") or {}
     calc_result, break_row_inferred = calc_status(validation, uncertain_cells, tr)
     if calc_result:
         calc_text, calc_consistent = calc_result
-        body_contents.append({
-            "type": "text",
-            "text": calc_text,
-            "size": "xxs",
-            "color": COLOR_TEXT_MUTED if calc_consistent else "#C0392B",
-            "wrap": True,
-            "align": "end",
-        })
+        body_contents.append(
+            {
+                "type": "text",
+                "text": calc_text,
+                "size": "xxs",
+                "color": COLOR_TEXT_MUTED if calc_consistent else "#C0392B",
+                "wrap": True,
+                "align": "end",
+            }
+        )
 
     fully_validated = (
         bool(validation.get("song_id"))
@@ -557,39 +603,37 @@ def _validation_sections(data: _ScoreData, tr):
         and achievement_calc.get("complete") is True
         and not uncertain_cells
     )
-    has_judgement_data = any(
-        isinstance(judgement.get(row_name), dict)
-        for row_name in JUDGEMENT_ROWS
-    )
-    fix_command = (
-        build_fix_command(judgement, song_title, achievement)
-        if has_judgement_data else None
-    )
+    has_judgement_data = any(isinstance(judgement.get(row_name), dict) for row_name in JUDGEMENT_ROWS)
+    fix_command = build_fix_command(judgement, song_title, achievement) if has_judgement_data else None
     if not fully_validated and has_judgement_data:
-        body_contents.extend([
-            section_title(tr("manual_fix"), accent=COLOR_BRAND),
-            {
-                "type": "text",
-                "text": tr("manual_fix_hint"),
-                "size": "xxs",
-                "color": COLOR_TEXT_MUTED,
-                "wrap": True,
-            },
-            {
-                "type": "box",
-                "layout": "vertical",
-                "paddingAll": "10px",
-                "backgroundColor": COLOR_SURFACE_SOFT,
-                "cornerRadius": "6px",
-                "contents": [{
+        body_contents.extend(
+            [
+                section_title(tr("manual_fix"), accent=COLOR_BRAND),
+                {
                     "type": "text",
-                    "text": fix_command,
+                    "text": tr("manual_fix_hint"),
                     "size": "xxs",
-                    "color": COLOR_TEXT_PRIMARY,
+                    "color": COLOR_TEXT_MUTED,
                     "wrap": True,
-                }],
-            },
-        ])
+                },
+                {
+                    "type": "box",
+                    "layout": "vertical",
+                    "paddingAll": "10px",
+                    "backgroundColor": COLOR_SURFACE_SOFT,
+                    "cornerRadius": "6px",
+                    "contents": [
+                        {
+                            "type": "text",
+                            "text": fix_command,
+                            "size": "xxs",
+                            "color": COLOR_TEXT_PRIMARY,
+                            "wrap": True,
+                        }
+                    ],
+                },
+            ]
+        )
 
     footer = None
     if fix_command:
@@ -648,13 +692,15 @@ def _playlog_icon_box(url, width, height, aspect_ratio, margin=None):
         "justifyContent": "center",
         "alignItems": "center",
         "gravity": "center",
-        "contents": [{
-            "type": "image",
-            "url": url,
-            "size": "full",
-            "aspectMode": "fit",
-            "aspectRatio": aspect_ratio,
-        }],
+        "contents": [
+            {
+                "type": "image",
+                "url": url,
+                "size": "full",
+                "aspectMode": "fit",
+                "aspectRatio": aspect_ratio,
+            }
+        ],
     }
     if margin:
         icon_box["margin"] = margin
@@ -693,23 +739,24 @@ def _achievement_metric_card(achievement_text, score_rank_name, combo_icon, tr):
     ]
     if score_rank_name:
         rank_file = f"{score_rank_name.replace('p', 'plus')}.png"
-        value_contents.append(_playlog_inline_icon_box(
-            f"https://maimaidx.jp/maimai-mobile/img/playlog/{rank_file}",
-            "58px",
-            "28px",
-            "203:90",
-        ))
+        value_contents.append(
+            _playlog_inline_icon_box(
+                f"https://maimaidx.jp/maimai-mobile/img/playlog/{rank_file}",
+                "58px",
+                "28px",
+                "203:90",
+            )
+        )
     if combo_icon:
-        value_contents.append(_playlog_inline_icon_box(
-            (
-                "https://maimaidx.jp/maimai-mobile/img/playlog/"
-                f"{COMBO_ICON_FILES[combo_icon]}"
-            ),
-            "59px",
-            "28px",
-            "64:28",
-            margin="md",
-        ))
+        value_contents.append(
+            _playlog_inline_icon_box(
+                (f"https://maimaidx.jp/maimai-mobile/img/playlog/{COMBO_ICON_FILES[combo_icon]}"),
+                "59px",
+                "28px",
+                "64:28",
+                margin="md",
+            )
+        )
     return {
         "type": "box",
         "layout": "horizontal",

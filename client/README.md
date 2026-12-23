@@ -66,6 +66,7 @@ with jietngClient(token="your_token") as client:
 import asyncio
 from jietng import AsyncjietngClient
 
+
 async def main():
     async with AsyncjietngClient(token="your_token") as client:
         print(await client.songs.search("PANDORA", user_id="U1234567890", max_results=3))
@@ -87,6 +88,7 @@ async def main():
         png = await client.score_recognition.recognize_image(image, ver="jp")
         with open("ocr-result.png", "wb") as f:
             f.write(png)
+
 
 asyncio.run(main())
 ```
@@ -147,7 +149,7 @@ jietngError                  # 基类
 ```python
 client = jietngClient(
     token="your_token",
-    base_url="https://your-self-hosted.example.com/api/v2",   # 自托管时
+    base_url="https://your-self-hosted.example.com/api/v2",  # 自托管时
     timeout=60.0,
     extra_headers={"X-App-Name": "MyBot"},
 )

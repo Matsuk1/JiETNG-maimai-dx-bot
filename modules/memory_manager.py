@@ -46,7 +46,11 @@ def get_process_memory_stats():
     components = {
         key: dict(key=key, name=name, description=description, rss=0, complete=complete)
         for key, name, description in [
-            ('service', 'Service', 'Main service including in-process OCR and YOLO; their RSS cannot be separated.'),
+            (
+                'service',
+                'Service',
+                'Main service including in-process OCR and YOLO; their RSS cannot be separated.',
+            ),
             ('playwright', 'Playwright', 'Playwright driver and all browser processes.'),
             ('other', 'Other', 'Other service subprocesses.'),
         ]
@@ -70,13 +74,16 @@ def get_process_memory_stats():
     rows = []
     for group in components.values():
         rss = group.pop('rss')
-        group['memory_mb'] = round(rss / 1024 ** 2, 1) if group['complete'] else None
+        group['memory_mb'] = round(rss / 1024**2, 1) if group['complete'] else None
         group['percent'] = round(rss / total * 100, 1) if total else 0
         rows.append(group)
     main_rss = processes.get(root.pid, {}).get('rss')
-    return dict(process_memory_mb=round(main_rss / 1024 ** 2, 1) if main_rss is not None else None,
-                process_tree_memory_mb=round(total / 1024 ** 2, 1),
-                process_memory_complete=complete, memory_components=rows)
+    return dict(
+        process_memory_mb=round(main_rss / 1024**2, 1) if main_rss is not None else None,
+        process_tree_memory_mb=round(total / 1024**2, 1),
+        process_memory_complete=complete,
+        memory_components=rows,
+    )
 
 
 class MemoryManager:
@@ -154,16 +161,13 @@ class MemoryManager:
     def get_stats(self):
         current_counts = gc.get_count()
         previous_counts = (
-            self.last_cleanup_stats.get("gc_counts_before")
-            if self.last_cleanup_stats
-            else current_counts
+            self.last_cleanup_stats.get("gc_counts_before") if self.last_cleanup_stats else current_counts
         )
         return {
             "running": self.running,
             "interval_seconds": self.interval,
             "last_cleanup": (
-                self.last_cleanup_time.strftime("%Y-%m-%d %H:%M:%S")
-                if self.last_cleanup_time else "Never"
+                self.last_cleanup_time.strftime("%Y-%m-%d %H:%M:%S") if self.last_cleanup_time else "Never"
             ),
             "gc_counts": previous_counts,
             "gc_counts_current": current_counts,
@@ -179,11 +183,7 @@ def cleanup_user_caches(user_manager_module=None):
     cache = user_manager_module.nickname_cache
     timeout = user_manager_module.NICKNAME_CACHE_TIMEOUT
     with user_manager_module.nickname_cache_lock:
-        expired = [
-            user_id
-            for user_id, item in cache.items()
-            if now - item.get("cached_at", now) >= timeout
-        ]
+        expired = [user_id for user_id, item in cache.items() if now - item.get("cached_at", now) >= timeout]
         for user_id in expired:
             cache.pop(user_id, None)
     if expired:

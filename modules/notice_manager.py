@@ -8,7 +8,6 @@ from datetime import datetime
 from modules.config_loader import NOTICE_FILE, TIP_AD_FILE
 from modules.i18n import language_codes
 
-
 logger = logging.getLogger(__name__)
 _notice_lock = threading.RLock()
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -162,9 +161,7 @@ def get_all_notices(include_drafts=False):
 
 
 def get_notice_by_id(notice_id):
-    return next(
-        (notice for notice in _load_notices() if notice.get("id") == notice_id), None
-    )
+    return next((notice for notice in _load_notices() if notice.get("id") == notice_id), None)
 
 
 def update_notice(
@@ -222,8 +219,7 @@ def delete_notice(notice_id):
 
 
 def summarize_notices(notice_ids, users):
-    totals = {notice_id: {'read_count': 0, 'support_count': 0, 'oppose_count': 0}
-              for notice_id in notice_ids}
+    totals = {notice_id: {'read_count': 0, 'support_count': 0, 'oppose_count': 0} for notice_id in notice_ids}
     for user in users.values():
         for notice_id, interaction in user.get('notice_interactions', {}).items():
             counts = totals.get(notice_id)
@@ -273,8 +269,9 @@ _tip_ads_loaded = False
 def _rebuild_tip_ad_cache():
     global _enabled_items
     _enabled_items = {
-        item_type: [item for item in TIP_AD_DATA
-                    if item.get("enabled", True) and item.get("type") == item_type]
+        item_type: [
+            item for item in TIP_AD_DATA if item.get("enabled", True) and item.get("type") == item_type
+        ]
         for item_type in ("tip", "ad")
     }
 
@@ -297,13 +294,14 @@ def load_tip_ad_data():
             if os.path.exists(TIP_AD_FILE):
                 with open(TIP_AD_FILE, encoding="utf-8") as file:
                     loaded = json.load(file)
-                TIP_AD_DATA = ([item for item in loaded if isinstance(item, dict)]
-                               if isinstance(loaded, list) else [])
+                TIP_AD_DATA = (
+                    [item for item in loaded if isinstance(item, dict)] if isinstance(loaded, list) else []
+                )
             else:
                 TIP_AD_DATA = []
                 _save_tip_ads_locked()
         except (OSError, json.JSONDecodeError) as exc:
-            logger.error("[TipAd] Failed to load data: %s", exc, exc_info=True)
+            logger.exception("[TipAd] Failed to load data: %s", exc)
             TIP_AD_DATA = []
         _tip_ads_loaded = True
         _rebuild_tip_ad_cache()
@@ -321,7 +319,7 @@ def save_tip_ad_data():
             _save_tip_ads_locked()
             return True
         except OSError as exc:
-            logger.error("[TipAd] Failed to save data: %s", exc, exc_info=True)
+            logger.exception("[TipAd] Failed to save data: %s", exc)
             return False
 
 
@@ -362,14 +360,17 @@ def _matches_tip_ad_id(item, tip_ad_id):
     return item_id is not None and str(item_id) == str(tip_ad_id)
 
 
-def create_tip_ad(tip_type, text, button_type=None, button_labels=None,
-                  button_value=None, enabled=True):
+def create_tip_ad(tip_type, text, button_type=None, button_labels=None, button_value=None, enabled=True):
     with _tip_ad_lock:
         _ensure_tip_ads_loaded()
         timestamp = datetime.now().strftime(TIMESTAMP_FORMAT)
         item = {
-            "id": _new_tip_ad_id(), "type": tip_type, "text": dict(text),
-            "enabled": enabled, "created_at": timestamp, "updated_at": timestamp,
+            "id": _new_tip_ad_id(),
+            "type": tip_type,
+            "text": dict(text),
+            "enabled": enabled,
+            "created_at": timestamp,
+            "updated_at": timestamp,
         }
         button = _build_button(button_type, button_labels, button_value)
         if button:
@@ -378,9 +379,16 @@ def create_tip_ad(tip_type, text, button_type=None, button_labels=None,
         return item if save_tip_ad_data() else None
 
 
-def update_tip_ad(tip_ad_id, tip_type=None, text=None, button_type=None,
-                  button_labels=None, button_value=None, enabled=None,
-                  remove_button=False):
+def update_tip_ad(
+    tip_ad_id,
+    tip_type=None,
+    text=None,
+    button_type=None,
+    button_labels=None,
+    button_value=None,
+    enabled=None,
+    remove_button=False,
+):
     with _tip_ad_lock:
         _ensure_tip_ads_loaded()
         item = next((item for item in TIP_AD_DATA if _matches_tip_ad_id(item, tip_ad_id)), None)

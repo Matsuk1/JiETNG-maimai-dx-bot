@@ -2,7 +2,6 @@
 图片生成编排层
 
 将 main.py 中所有图片生成和查询函数集中于此，消除对 Flask/队列全局变量的依赖。
-LINE configuration 对象在此模块内懒加载，避免循环引用。
 """
 
 import asyncio
@@ -11,36 +10,35 @@ import random
 
 from linebot.v3.messaging import (
     ApiClient,
-    Configuration,
     ImageMessage,
     MessagingApi,
-    MessagingApiBlob,
     TextMessage,
 )
 
-from modules.config_loader import LINE_CHANNEL_ACCESS_TOKEN, TEMP_VERSION, read_dxdata
+from modules.commands.command_config import MAX_SEARCH_RESULTS
+from modules.commands.command_parsers import resolve_progress_category as _resolve_progress_category
+from modules.config_loader import TEMP_VERSION, read_dxdata
+from modules.i18n import language_catalog
+from modules.i18n import select_text as get_multilingual_text
 from modules.images.composition import compose_generated_images, generate_profile_image
-from modules.images.records import (
+from modules.images.progress import (
     build_plate_entries,
     build_progress_entries,
     generate_level_rank_progress_image,
     generate_plate_image,
-    generate_records_picture,
 )
+from modules.images.records import generate_records_picture
 from modules.images.skins import user_image
 from modules.images.songs import generate_version_list, song_info_generate
 from modules.images.upload import upload_generated_image
-from modules.maimai_manager import (
-    get_friend_info,
-    get_friend_records,
-    get_single_record,
-    login_to_maimai,
-)
+from modules.line_client import configuration
+from modules.maimai.friends import get_friend_info, get_friend_records
+from modules.maimai.records import get_single_record
+from modules.maimai_manager import login_to_maimai
 from modules.maimai_utils import parse_level_value
-from modules.messages.service import (
+from modules.messages.songs import generate_search_results_flex, generate_song_image_message
+from modules.messages.text import (
     friend_rcd_error,
-    generate_search_results_flex,
-    generate_song_image_message,
     info_error,
     level_not_supported,
     level_record_not_found,
@@ -57,9 +55,6 @@ from modules.messages.service import (
     system_error,
     version_error,
 )
-from modules.commands.command_config import MAX_SEARCH_RESULTS
-from modules.commands.command_parsers import resolve_progress_category as _resolve_progress_category
-from modules.i18n import language_catalog, select_text as get_multilingual_text
 from modules.record_manager import (
     PLATE_RULES,
     PROGRESS_RANKS,
@@ -75,24 +70,12 @@ from modules.user_manager import get_user_timezone
 
 logger = logging.getLogger(__name__)
 
-# LINE API configuration — lazily created to avoid import-time side effects.
-_line_configuration: Configuration | None = None
-
-
-def _get_line_configuration() -> Configuration:
-    global _line_configuration
-    if _line_configuration is None:
-        _line_configuration = Configuration(access_token=LINE_CHANNEL_ACCESS_TOKEN)
-    return _line_configuration
-
-
-# ==================== 小工具 ====================
 
 def login_rate_limit_message(user_id):
     return TextMessage(text=get_multilingual_text(language_catalog("main.login_rate_limited"), user_id))
 
 
-def _get_user_bg_filter(user_id):
+def get_user_bg_filter(user_id):
     udata = get_user(user_id) or {}
     if not udata.get('bg_enabled', False):
         return None
@@ -117,7 +100,7 @@ def _compose_user_images(images, user_id):
     return compose_generated_images(
         images,
         timezone_offset=get_user_timezone(user_id),
-        bg_filter=_get_user_bg_filter(user_id),
+        bg_filter=get_user_bg_filter(user_id),
     )
 
 
@@ -142,13 +125,8 @@ async def _upload_image_message(image, user_id):
     return system_error(user_id)
 
 
-def _download_line_message_content(message_id: str) -> bytes:
-    with ApiClient(_get_line_configuration()) as api_client:
-        content = MessagingApiBlob(api_client).get_message_content(message_id)
-    return bytes(content)
-
-
 # ==================== 歌曲信息 / 图片生成 ====================
+
 
 @user_image
 def generate_profile(user_info, scale=1, user_id=None):
@@ -156,7 +134,7 @@ def generate_profile(user_info, scale=1, user_id=None):
     rounded_icon = False
     if user_id and any(name in icon_url for name in ("80e228baead19c06.png", "c22d52b387e3f829.png")):
         try:
-            with ApiClient(_get_line_configuration()) as api_client:
+            with ApiClient(configuration) as api_client:
                 profile = MessagingApi(api_client).get_profile(user_id)
                 if profile.picture_url:
                     user_info = {**user_info, "icon_url": profile.picture_url}
@@ -194,7 +172,7 @@ async def random_song(user_id, key="", ver="jp"):
         song,
         timezone_offset=user_tz,
         ver=ver,
-        bg_filter=_get_user_bg_filter(user_id),
+        bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
     return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='info')
@@ -230,7 +208,7 @@ async def search_song_by_id(user_id, song_id, ver="jp"):
         matching_song,
         timezone_offset=user_tz,
         ver=ver,
-        bg_filter=_get_user_bg_filter(user_id),
+        bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
     return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='info')
@@ -255,9 +233,7 @@ async def get_song_record(user_id, id_use, acronym, ver="jp"):
 
     recorded_charts = {(record["cover_name"], record["type"]) for record in song_record}
     songs_with_records = [
-        song
-        for song in matching_songs
-        if (song["cover_name"], song["type"]) in recorded_charts
+        song for song in matching_songs if (song["cover_name"], song["type"]) in recorded_charts
     ]
 
     if not songs_with_records:
@@ -288,9 +264,9 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
         return song_error(user_id)
 
     played_data = [
-        record for record in song_record
-        if record['cover_name'] == matching_song['cover_name']
-        and record['type'] == matching_song['type']
+        record
+        for record in song_record
+        if record['cover_name'] == matching_song['cover_name'] and record['type'] == matching_song['type']
     ]
     if not played_data:
         return song_error(user_id)
@@ -299,8 +275,10 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
         target_user = get_user(id_use) if user_id == id_use else None
         if target_user and 'sega_id' in target_user and 'sega_pwd' in target_user:
             cookies = await login_to_maimai(
-                target_user['sega_id'], target_user['sega_pwd'],
-                ver=ver, aime=target_user.get('aime', 0),
+                target_user['sega_id'],
+                target_user['sega_pwd'],
+                ver=ver,
+                aime=target_user.get('aime', 0),
             )
             if cookies == "RATE_LIMITED":
                 return login_rate_limit_message(user_id)
@@ -309,11 +287,19 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
 
             if cookies:
                 detailed_records = await get_single_record(
-                    played_data[0]['name'], matching_song['type'], cookies, ver=ver)
+                    played_data[0]['name'], matching_song['type'], cookies, ver=ver
+                )
                 if detailed_records and detailed_records != "MAINTENANCE":
                     details = {record['difficulty']: record for record in detailed_records}
-                    fields = ('score', 'dx_score', 'score_icon', 'combo_icon', 'sync_icon',
-                              'play_count', 'last_play_time')
+                    fields = (
+                        'score',
+                        'dx_score',
+                        'score_icon',
+                        'combo_icon',
+                        'sync_icon',
+                        'play_count',
+                        'last_play_time',
+                    )
                     for record in played_data:
                         detail = details.get(record['difficulty'])
                         if detail:
@@ -328,7 +314,7 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
         played_data,
         timezone_offset=user_tz,
         ver=ver,
-        bg_filter=_get_user_bg_filter(user_id),
+        bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
     return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='record')
@@ -370,7 +356,8 @@ async def generate_plate_rcd(user_id, id_use, title, ver="jp", filter_mode=None)
         return version_error(user_id)
 
     target_data, target_num = build_plate_entries(
-        songs, version_rcd_data, target_version, target_type, target_icon, ver)
+        songs, version_rcd_data, target_version, target_type, target_icon, ver
+    )
 
     target_data = filter_progress_entries(target_data, filter_mode)
 
@@ -409,8 +396,14 @@ async def generate_level_rank_progress(user_id, id_use, level, rank=None, ver="j
         return _missing_record_error(user_id, id_use)
 
     target_data, stats = build_progress_entries(
-        songs, song_record, level if is_level_target else None, target_category,
-        rank, ver, PROGRESS_RANKS.get(rank))
+        songs,
+        song_record,
+        level if is_level_target else None,
+        target_category,
+        rank,
+        ver,
+        PROGRESS_RANKS.get(rank),
+    )
 
     if not target_data:
         return mention_no_matching_data(user_id) if id_use != user_id else no_matching_data(user_id)
@@ -446,8 +439,8 @@ async def generate_records(user_id, id_use, type="best50", command="", ver="jp")
     if error:
         return error
 
-    recent = (type == "rct50")
-    recent_type = (type == "best40")
+    recent = type == "rct50"
+    recent_type = type == "best40"
     song_record = read_record(id_use, recent, recent_type, ver=ver)
     if not song_record:
         return _missing_record_error(user_id, id_use)
@@ -487,10 +480,7 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
         cookies = await login_to_maimai(sega_id, sega_pwd, ver)
         if cookies is None or cookies in ("MAINTENANCE", "RATE_LIMITED"):
             return cookies, None, None
-        tasks = [
-            get_friend_info(cookies, friend_code, ver),
-            get_friend_records(cookies, friend_code, ver)
-        ]
+        tasks = [get_friend_info(cookies, friend_code, ver), get_friend_records(cookies, friend_code, ver)]
         friend_info, friend_records = await asyncio.gather(*tasks)
         return None, friend_info, friend_records
 
@@ -512,7 +502,7 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
     if not friend_info or not friend_records:
         return friend_rcd_error(user_id)
 
-    recent_type = (type == "best40")
+    recent_type = type == "best40"
     friend_records = get_detailed_info(friend_records, ver, recent_type)
 
     up_songs, down_songs, details = select_records(friend_records, type, cmd, ver)
@@ -532,8 +522,12 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
 
     original_url, preview_url = await upload_generated_image(img, user_id)
     message = [
-        TextMessage(text=get_multilingual_text(language_catalog("messages.friend_rcd_text"), user_id).format(name=friend_info["name"])),
-        ImageMessage(original_content_url=original_url, preview_image_url=preview_url)
+        TextMessage(
+            text=get_multilingual_text(language_catalog("messages.friend_rcd_text"), user_id).format(
+                name=friend_info["name"]
+            )
+        ),
+        ImageMessage(original_content_url=original_url, preview_image_url=preview_url),
     ]
 
     return message
@@ -579,7 +573,7 @@ async def generate_level_records(user_id, id_use, level, ver="jp", page=1):
     original_url, preview_url = await upload_generated_image(img, user_id)
     message = [
         ImageMessage(original_content_url=original_url, preview_image_url=preview_url),
-        level_record_page_hint(page, user_id) if page == 1 else None
+        level_record_page_hint(page, user_id) if page == 1 else None,
     ]
     message = [m for m in message if m]
     return message
@@ -589,7 +583,9 @@ async def generate_level_records(user_id, id_use, level, ver="jp", page=1):
 async def generate_version_songs(user_id, version_title, ver="jp"):
     songs, versions = read_dxdata(ver)
 
-    version_title = version_title.lower().replace("dx", "maimaiでらっくす").replace("deluxe", "maimaiでらっくす")
+    version_title = (
+        version_title.lower().replace("dx", "maimaiでらっくす").replace("deluxe", "maimaiでらっくす")
+    )
     target_version_info = next(
         (version for version in versions if version_title == version["version"].lower()),
         None,
@@ -598,11 +594,7 @@ async def generate_version_songs(user_id, version_title, ver="jp"):
     if not target_versions:
         return version_error(user_id)
 
-    songs_data = [
-        song
-        for song in songs
-        if song["version"] in target_versions and song["type"] != "utage"
-    ]
+    songs_data = [song for song in songs if song["version"] in target_versions and song["type"] != "utage"]
     version_list_img = generate_version_list(
         songs_data,
         version_info=target_version_info,
@@ -613,7 +605,7 @@ async def generate_version_songs(user_id, version_title, ver="jp"):
         img = compose_generated_images(
             [version_list_img],
             timezone_offset=get_user_timezone(user_id),
-            bg_filter=_get_user_bg_filter(user_id),
+            bg_filter=get_user_bg_filter(user_id),
         )
     finally:
         version_list_img.close()

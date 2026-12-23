@@ -17,8 +17,9 @@ def _write_json(path, data):
         json.dump(data, file, ensure_ascii=False, indent=2)
 
 
-def create_backup(users_data: dict, config_data: dict, db_config: dict,
-                  backup_password: str) -> tuple[bool, str, str | None]:
+def create_backup(
+    users_data: dict, config_data: dict, db_config: dict, backup_password: str
+) -> tuple[bool, str, str | None]:
     try:
         with tempfile.TemporaryDirectory() as temp_dir:
             sql_file = os.path.join(temp_dir, "maimai_records.sql")
@@ -37,7 +38,9 @@ def create_backup(users_data: dict, config_data: dict, db_config: dict,
             backup_filename = f"backup_{timestamp}.zip"
             backup_path = os.path.join(BACKUP_DIR, backup_filename)
             with pyzipper.AESZipFile(
-                backup_path, "w", compression=pyzipper.ZIP_DEFLATED,
+                backup_path,
+                "w",
+                compression=pyzipper.ZIP_DEFLATED,
                 encryption=pyzipper.WZ_AES,
             ) as zf:
                 zf.setpassword(backup_password.encode("utf-8"))
@@ -46,8 +49,10 @@ def create_backup(users_data: dict, config_data: dict, db_config: dict,
                 zf.write(config_json_file, arcname="config.json")
             logger.info("[Backup] Encrypted backup created: %s", backup_path)
             size_mb = os.path.getsize(backup_path) / (1024 * 1024)
-            message = (f"File: {backup_filename}\nSize: {size_mb:.2f} MB\n"
-                       f"Password: config.admin_password\nLocation: {BACKUP_DIR}/")
+            message = (
+                f"File: {backup_filename}\nSize: {size_mb:.2f} MB\n"
+                f"Password: config.admin_password\nLocation: {BACKUP_DIR}/"
+            )
             return True, message, backup_path
     except Exception as exc:
         logger.exception("[Backup] Backup failed")
@@ -67,7 +72,11 @@ def _export_mysql_database(db_config: dict, output_file: str) -> tuple[bool, str
 
         with open(output_file, 'w', encoding='utf-8') as file:
             result = subprocess.run(
-                cmd, stdout=file, stderr=subprocess.PIPE, text=True, timeout=300,
+                cmd,
+                stdout=file,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=300,
             )
         if result.returncode != 0:
             error_msg = result.stderr.strip() if result.stderr else "Unknown error"

@@ -5,7 +5,6 @@ from typing import Any
 import discord
 from discord import app_commands
 
-
 DEFAULT_LANGUAGE = "en"
 LANGUAGES = {
     "en": {"aliases": ("en-us", "en-gb"), "fallbacks": ()},
@@ -111,7 +110,11 @@ MESSAGES: dict[str, dict[str, str]] = {
     "recognition_rows": {"zh": "匹配行", "ja": "一致行", "en": "Matching rows"},
     "recognition_offsets": {"zh": "表格偏移", "ja": "表のオフセット", "en": "Table offsets"},
     "recognition_calc": {"zh": "Calc 校验", "ja": "Calc 検証", "en": "Calc validation"},
-    "recognition_corrections": {"zh": "修正 / 待确认", "ja": "補正 / 要確認", "en": "Corrections / uncertain"},
+    "recognition_corrections": {
+        "zh": "修正 / 待确认",
+        "ja": "補正 / 要確認",
+        "en": "Corrections / uncertain",
+    },
     "recognition_auto_corrections": {"zh": "自动校正", "ja": "自動補正", "en": "Auto Corrections"},
     "linked_ready": {
         "zh": "`{user_id}` 已经绑定到当前 Discord 账号，并且权限已可用。",
@@ -148,7 +151,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ja": "ローカル連携を解除しました。サーバー側の権限は取り消されませんでした：{message}",
         "en": "Local link removed. Server-side permission was not revoked: {message}",
     },
-    "not_linked": {"zh": "你还没有绑定 JiETNG user_id。", "ja": "まだ JiETNG user_id を連携していません。", "en": "You have not linked a JiETNG user_id yet."},
+    "not_linked": {
+        "zh": "你还没有绑定 JiETNG user_id。",
+        "ja": "まだ JiETNG user_id を連携していません。",
+        "en": "You have not linked a JiETNG user_id yet.",
+    },
     "already_has_external_link": {
         "zh": "你已经通过 `/link` 连接到外部 JiETNG user_id：`{linked}`。要切换外部账号请先 `/unlink`；要改用 Discord 专用账号请先 `/unlink` 再 `/bind`。",
         "ja": "`/link` で外部 JiETNG user_id `{linked}` に紐づいています。外部アカウントを切り替える場合は先に `/unlink`、Discord 専用アカウントへ移る場合も `/unlink` 後に `/bind` してください。",
@@ -214,10 +221,22 @@ MESSAGES: dict[str, dict[str, str]] = {
     },
     "sync_done": {"zh": "同步完成。", "ja": "同期が完了しました。", "en": "Sync complete."},
     "sync_result": {"zh": " 结果：`{result}`", "ja": " 結果：`{result}`", "en": " Result: `{result}`"},
-    "sync_status": {"zh": "同步任务结束，状态：`{status}`", "ja": "同期タスクが終了しました。状態：`{status}`", "en": "Sync task ended with status: `{status}`"},
+    "sync_status": {
+        "zh": "同步任务结束，状态：`{status}`",
+        "ja": "同期タスクが終了しました。状態：`{status}`",
+        "en": "Sync task ended with status: `{status}`",
+    },
     "export_done": {"zh": "导出完成。", "ja": "エクスポートが完了しました。", "en": "Export complete."},
-    "open_settings_prompt": {"zh": "点击按钮打开设置页面。", "ja": "ボタンから設定ページを開いてください。", "en": "Use the button to open settings."},
-    "open_rebind_prompt": {"zh": "点击按钮打开重新绑定页面。", "ja": "ボタンから再連携ページを開いてください。", "en": "Use the button to open the rebind page."},
+    "open_settings_prompt": {
+        "zh": "点击按钮打开设置页面。",
+        "ja": "ボタンから設定ページを開いてください。",
+        "en": "Use the button to open settings.",
+    },
+    "open_rebind_prompt": {
+        "zh": "点击按钮打开重新绑定页面。",
+        "ja": "ボタンから再連携ページを開いてください。",
+        "en": "Use the button to open the rebind page.",
+    },
 }
 
 
@@ -252,29 +271,101 @@ COMMAND_TRANSLATIONS: dict[str, dict[str, str]] = {
         "ja": "自分の JiETNG 成績同期を開始します",
         "en": "Sync your JiETNG scores and wait for completion",
     },
-    "cmd.b50.desc": {"zh": "生成 Best 50 成绩图", "ja": "Best 50 成績画像を生成します", "en": "Generate a Best 50 image"},
-    "cmd.b40.desc": {"zh": "生成 Best 40 成绩图", "ja": "Best 40 成績画像を生成します", "en": "Generate a Best 40 image"},
-    "cmd.b35.desc": {"zh": "生成旧版本 Best 35 成绩图", "ja": "旧バージョン Best 35 成績画像を生成します", "en": "Generate an old-version Best 35 image"},
-    "cmd.b15.desc": {"zh": "生成新版本 Best 15 成绩图", "ja": "新バージョン Best 15 成績画像を生成します", "en": "Generate a new-version Best 15 image"},
-    "cmd.ab35.desc": {"zh": "生成 All Best 35 成绩图", "ja": "All Best 35 成績画像を生成します", "en": "Generate an All Best 35 image"},
-    "cmd.ab50.desc": {"zh": "生成 All Best 50 成绩图", "ja": "All Best 50 成績画像を生成します", "en": "Generate an All Best 50 image"},
-    "cmd.ap50.desc": {"zh": "生成 AP Best 50 成绩图", "ja": "AP Best 50 成績画像を生成します", "en": "Generate an AP Best 50 image"},
-    "cmd.fdx50.desc": {"zh": "生成 FDX Best 50 成绩图", "ja": "FDX Best 50 成績画像を生成します", "en": "Generate an FDX Best 50 image"},
-    "cmd.r50.desc": {"zh": "生成最近游玩 50 成绩图", "ja": "最近プレイ 50 成績画像を生成します", "en": "Generate a recent 50 image"},
-    "cmd.idlb50.desc": {"zh": "生成理想 B50 成绩图", "ja": "理想 B50 成績画像を生成します", "en": "Generate an ideal B50 image"},
-    "cmd.unknown.desc": {"zh": "生成版本未知歌曲成绩图", "ja": "バージョン不明楽曲の成績画像を生成します", "en": "Generate an unknown-version records image"},
+    "cmd.b50.desc": {
+        "zh": "生成 Best 50 成绩图",
+        "ja": "Best 50 成績画像を生成します",
+        "en": "Generate a Best 50 image",
+    },
+    "cmd.b40.desc": {
+        "zh": "生成 Best 40 成绩图",
+        "ja": "Best 40 成績画像を生成します",
+        "en": "Generate a Best 40 image",
+    },
+    "cmd.b35.desc": {
+        "zh": "生成旧版本 Best 35 成绩图",
+        "ja": "旧バージョン Best 35 成績画像を生成します",
+        "en": "Generate an old-version Best 35 image",
+    },
+    "cmd.b15.desc": {
+        "zh": "生成新版本 Best 15 成绩图",
+        "ja": "新バージョン Best 15 成績画像を生成します",
+        "en": "Generate a new-version Best 15 image",
+    },
+    "cmd.ab35.desc": {
+        "zh": "生成 All Best 35 成绩图",
+        "ja": "All Best 35 成績画像を生成します",
+        "en": "Generate an All Best 35 image",
+    },
+    "cmd.ab50.desc": {
+        "zh": "生成 All Best 50 成绩图",
+        "ja": "All Best 50 成績画像を生成します",
+        "en": "Generate an All Best 50 image",
+    },
+    "cmd.ap50.desc": {
+        "zh": "生成 AP Best 50 成绩图",
+        "ja": "AP Best 50 成績画像を生成します",
+        "en": "Generate an AP Best 50 image",
+    },
+    "cmd.fdx50.desc": {
+        "zh": "生成 FDX Best 50 成绩图",
+        "ja": "FDX Best 50 成績画像を生成します",
+        "en": "Generate an FDX Best 50 image",
+    },
+    "cmd.r50.desc": {
+        "zh": "生成最近游玩 50 成绩图",
+        "ja": "最近プレイ 50 成績画像を生成します",
+        "en": "Generate a recent 50 image",
+    },
+    "cmd.idlb50.desc": {
+        "zh": "生成理想 B50 成绩图",
+        "ja": "理想 B50 成績画像を生成します",
+        "en": "Generate an ideal B50 image",
+    },
+    "cmd.unknown.desc": {
+        "zh": "生成版本未知歌曲成绩图",
+        "ja": "バージョン不明楽曲の成績画像を生成します",
+        "en": "Generate an unknown-version records image",
+    },
     "cmd.achievement.desc": {
         "zh": "生成等级列表 / 达成状况图",
         "ja": "レベル一覧 / 達成状況画像を生成します",
         "en": "Generate a level list or achievement progress image",
     },
-    "cmd.plate.desc": {"zh": "生成牌子进度图", "ja": "称号プレート進捗画像を生成します", "en": "Generate a plate progress image"},
-    "cmd.song.desc": {"zh": "按歌曲名或别名搜索歌曲", "ja": "楽曲名または別名で検索します", "en": "Search by song title or alias"},
-    "cmd.record.desc": {"zh": "按歌曲名或别名生成自己的单曲成绩图", "ja": "楽曲名または別名から自分の単曲成績画像を生成します", "en": "Generate your song record image by title or alias"},
-    "cmd.rec.desc": {"zh": "识别并校验舞萌DX成绩图", "ja": "maimai DX の成績画像を認識・検証します", "en": "Recognize and validate a maimai DX result image"},
-    "cmd.export.desc": {"zh": "导出加工后的成绩数据", "ja": "整形済み成績データをエクスポートします", "en": "Export processed score data"},
-    "cmd.settings.desc": {"zh": "创建自己的 JiETNG 设置页面链接", "ja": "自分の JiETNG 設定ページを作成します", "en": "Create your JiETNG settings link"},
-    "cmd.rebind.desc": {"zh": "创建自己的 JiETNG 重新绑定链接", "ja": "自分の JiETNG 再連携リンクを作成します", "en": "Create your JiETNG rebind link"},
+    "cmd.plate.desc": {
+        "zh": "生成牌子进度图",
+        "ja": "称号プレート進捗画像を生成します",
+        "en": "Generate a plate progress image",
+    },
+    "cmd.song.desc": {
+        "zh": "按歌曲名或别名搜索歌曲",
+        "ja": "楽曲名または別名で検索します",
+        "en": "Search by song title or alias",
+    },
+    "cmd.record.desc": {
+        "zh": "按歌曲名或别名生成自己的单曲成绩图",
+        "ja": "楽曲名または別名から自分の単曲成績画像を生成します",
+        "en": "Generate your song record image by title or alias",
+    },
+    "cmd.rec.desc": {
+        "zh": "识别并校验舞萌DX成绩图",
+        "ja": "maimai DX の成績画像を認識・検証します",
+        "en": "Recognize and validate a maimai DX result image",
+    },
+    "cmd.export.desc": {
+        "zh": "导出加工后的成绩数据",
+        "ja": "整形済み成績データをエクスポートします",
+        "en": "Export processed score data",
+    },
+    "cmd.settings.desc": {
+        "zh": "创建自己的 JiETNG 设置页面链接",
+        "ja": "自分の JiETNG 設定ページを作成します",
+        "en": "Create your JiETNG settings link",
+    },
+    "cmd.rebind.desc": {
+        "zh": "创建自己的 JiETNG 重新绑定链接",
+        "ja": "自分の JiETNG 再連携リンクを作成します",
+        "en": "Create your JiETNG rebind link",
+    },
     "param.user_id": {"zh": "JiETNG user_id", "ja": "JiETNG user_id", "en": "JiETNG user_id"},
     "param.command": {
         "zh": "可选过滤参数，例如 -lv 14 或 -ver buddies",
@@ -290,7 +381,11 @@ COMMAND_TRANSLATIONS: dict[str, dict[str, str]] = {
     "param.filter_mode": {"zh": "可选筛选条件", "ja": "任意のフィルター条件", "en": "Optional filter"},
     "param.title": {"zh": "牌子名，例如 真神", "ja": "称号名。例: 真神", "en": "Plate title, e.g. 真神"},
     "param.query": {"zh": "歌曲名 / 别名", "ja": "楽曲名 / 別名", "en": "Song title / alias"},
-    "param.image": {"zh": "包含主屏和完整副屏的成绩图", "ja": "メイン画面と副画面全体を含む成績画像", "en": "Result image containing the main and complete sub screen"},
+    "param.image": {
+        "zh": "包含主屏和完整副屏的成绩图",
+        "ja": "メイン画面と副画面全体を含む成績画像",
+        "en": "Result image containing the main and complete sub screen",
+    },
     "param.ver": {"zh": "jp 或 intl", "ja": "jp または intl", "en": "jp or intl"},
     "param.format": {"zh": "json 或 xml", "ja": "json または xml", "en": "json or xml"},
 }

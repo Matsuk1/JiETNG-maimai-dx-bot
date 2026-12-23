@@ -4,10 +4,9 @@ import re
 from dataclasses import dataclass
 from typing import Literal, Optional
 
+from modules.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
-_BPM_RANGE_PATTERN = re.compile(
-    r"^(\d+(?:\.\d+)?)\s*[-~〜]\s*(\d+(?:\.\d+)?)(?:\s+(\d+))?$"
-)
+_BPM_RANGE_PATTERN = re.compile(r"^(\d+(?:\.\d+)?)\s*[-~〜]\s*(\d+(?:\.\d+)?)(?:\s+(\d+))?$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,12 +22,14 @@ FILTER_MODES: dict[str, FilterMode] = {
     "up": "unplayed",
     "c": "cleared",
 }
-NOTE_NAMES = ("tap", "hold", "slide", "touch", "break")
 PROGRESS_RANK_PATTERN = r"(sss\+|ss\+|s\+|ap\+|fc\+|fdx\+|sss|ss|ap|fc|fdx|s)"
 PROGRESS_CATEGORY_ALIASES = {
-    "vocaloid": "niconico＆ボーカロイド", "popani": "POPS＆アニメ",
-    "touhou": "東方Project", "gekichu": "オンゲキ＆CHUNITHM",
-    "game": "ゲーム＆バラエティ", "maimai": "maimai",
+    "vocaloid": "niconico＆ボーカロイド",
+    "popani": "POPS＆アニメ",
+    "touhou": "東方Project",
+    "gekichu": "オンゲキ＆CHUNITHM",
+    "game": "ゲーム＆バラエティ",
+    "maimai": "maimai",
 }
 
 
@@ -69,11 +70,7 @@ def parse_bpm_query(text: str) -> Optional[BpmQuery]:
         maximum = parse_bpm_number(tokens[1])
         page = int(tokens[2])
 
-    if (
-        minimum is None
-        or page < 1
-        or (maximum is not None and maximum < minimum)
-    ):
+    if minimum is None or page < 1 or (maximum is not None and maximum < minimum):
         return None
     return BpmQuery(minimum, maximum, page)
 
@@ -115,9 +112,9 @@ def parse_note_counts(text: str) -> Optional[dict[str, int]]:
         return None
     if len(counts) == 4:
         counts.insert(3, 0)
-    if len(counts) != len(NOTE_NAMES) or any(value < 0 for value in counts):
+    if len(counts) != len(JUDGEMENT_ROWS) or any(value < 0 for value in counts):
         return None
-    return dict(zip(NOTE_NAMES, counts))
+    return dict(zip(JUDGEMENT_ROWS, counts, strict=False))
 
 
 def parse_bpm_number(value: object) -> Optional[float]:
@@ -140,8 +137,8 @@ def parse_level_rank_progress(text):
     body = re.sub(r"\s+", " ", text.strip().lower())
     body = re.sub(r"\s*-(uc|up|c)\s*$", "", body).strip()
     body = re.sub(r"\s*prog\s*$", "", body).strip()
-    match = re.search(fr"{PROGRESS_RANK_PATTERN}\s*$", body)
-    return (body[:match.start()].strip(), match.group(1)) if match else (None, None)
+    match = re.search(rf"{PROGRESS_RANK_PATTERN}\s*$", body)
+    return (body[: match.start()].strip(), match.group(1)) if match else (None, None)
 
 
 def parse_fix_record_command(command_text):
@@ -165,14 +162,13 @@ def parse_fix_record_command(command_text):
     if not 0 <= achievement <= 101:
         raise ValueError("achievement must be a percentage between 0 and 101")
 
-    field_names = ("critical_perfect", "perfect", "great", "good", "miss")
+    field_names = JUDGEMENT_VALUES
     judgement = {}
-    for row_name, line in zip(NOTE_NAMES, lines[2:]):
+    for row_name, line in zip(JUDGEMENT_ROWS, lines[2:], strict=False):
         row_match = re.fullmatch(r"(\d{1,4})/(\d{1,4})/(\d{1,4})/(\d{1,4})/(\d{1,4})", line)
         if not row_match:
             raise ValueError("each judgement row must contain five slash-separated integers")
         judgement[row_name] = {
-            field_name: int(value)
-            for field_name, value in zip(field_names, row_match.groups())
+            field_name: int(value) for field_name, value in zip(field_names, row_match.groups(), strict=False)
         }
     return title, achievement, judgement

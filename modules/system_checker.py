@@ -1,23 +1,40 @@
 import logging
-from datetime import datetime, timedelta
 import os
+from datetime import datetime, timedelta
 
 from modules.config_loader import (
-    DXDATA_FILE, DXDATA_VERSION_FILE, OVERRIDE_FILE, JP_OVERRIDE_FILE, INTL_OVERRIDE_FILE,
-    NOTICE_FILE, TIP_AD_FILE,
-    BACKUP_DIR, DEV_TOKENS_FILE, IMG_DIR,
-    FONT_FILE, LOGO_FILE, QR_CODE_FILE,
-    VERSIONS_DIR, COVERS_DIR, PLATES_DIR,
-    ICON_TYPE_DIR, ICON_SCORE_DIR, ICON_DX_STAR_DIR,
-    ICON_COMBO_DIR, ICON_SYNC_DIR,
-    ICON_COMBO_RCD_DIR, ICON_SYNC_RCD_DIR,
-    ICON_BASE_DIR, BG_DIR, RATING_DIR
+    BACKUP_DIR,
+    BG_DIR,
+    COVERS_DIR,
+    DEV_TOKENS_FILE,
+    DXDATA_FILE,
+    DXDATA_VERSION_FILE,
+    FONT_FILE,
+    ICON_BASE_DIR,
+    ICON_COMBO_DIR,
+    ICON_COMBO_RCD_DIR,
+    ICON_DX_STAR_DIR,
+    ICON_SCORE_DIR,
+    ICON_SYNC_DIR,
+    ICON_SYNC_RCD_DIR,
+    ICON_TYPE_DIR,
+    IMG_DIR,
+    INTL_OVERRIDE_FILE,
+    JP_OVERRIDE_FILE,
+    LOGO_FILE,
+    NOTICE_FILE,
+    OVERRIDE_FILE,
+    PLATES_DIR,
+    QR_CODE_FILE,
+    RATING_DIR,
+    TIP_AD_FILE,
+    VERSIONS_DIR,
 )
-from modules.user_db import load_all_users, save_user
-from modules.user_manager import delete_user
 from modules.dbpool_manager import database_cursor
 from modules.event_tracker import init_events_table
 from modules.i18n import normalize_language
+from modules.user_db import load_all_users, save_user
+from modules.user_manager import delete_user
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +83,16 @@ def clean_deprecated_user_fields() -> dict:
             total_fields_removed += len(fields_removed)
             logger.debug("[SystemCheck] Cleaned user fields: user_id=%s removed=%s", user_id, fields_removed)
 
-    logger.info("[SystemCheck] Cleaned deprecated fields: users=%s fields=%s",
-                len(cleaned_users), total_fields_removed)
-    return {"cleaned_user_count": len(cleaned_users),
-            "total_fields_removed": total_fields_removed, "cleaned_users": cleaned_users}
+    logger.info(
+        "[SystemCheck] Cleaned deprecated fields: users=%s fields=%s",
+        len(cleaned_users),
+        total_fields_removed,
+    )
+    return {
+        "cleaned_user_count": len(cleaned_users),
+        "total_fields_removed": total_fields_removed,
+        "cleaned_users": cleaned_users,
+    }
 
 
 def check_database_connection() -> bool:
@@ -131,6 +154,7 @@ def check_required_files() -> dict[str, bool]:
         results[name] = True
     return results
 
+
 def run_system_check() -> dict:
     database_ok = check_database_connection()
     init_events_table()
@@ -140,7 +164,13 @@ def run_system_check() -> dict:
         "cleanup": clean_unbound_users(),
         "deprecated_fields": clean_deprecated_user_fields(),
     }
-    logger.log(logging.INFO if database_ok else logging.WARNING,
-               "[SystemCheck] Completed with status=%s", "PASS" if database_ok else "WARNING")
-    return {"timestamp": datetime.now().isoformat(), "checks": checks,
-            "overall_status": "PASS" if database_ok else "WARNING"}
+    logger.log(
+        logging.INFO if database_ok else logging.WARNING,
+        "[SystemCheck] Completed with status=%s",
+        "PASS" if database_ok else "WARNING",
+    )
+    return {
+        "timestamp": datetime.now().isoformat(),
+        "checks": checks,
+        "overall_status": "PASS" if database_ok else "WARNING",
+    }

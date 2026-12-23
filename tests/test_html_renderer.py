@@ -1,4 +1,5 @@
 """Opt-in real Chromium checks: JIETNG_RENDER_TESTS=1 python -m unittest discover ..."""
+
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +12,9 @@ class HtmlRendererTests(unittest.TestCase):
     def test_idle_browser_is_closed_and_recreated(self):
         import threading
         from unittest.mock import patch
+
         from modules.images import renderer
+
         renderer.shutdown_renderer()
         rebuilt = threading.Event()
         original_ensure = renderer._ensure_page
@@ -24,8 +27,10 @@ class HtmlRendererTests(unittest.TestCase):
             if len(browsers) >= 2:
                 rebuilt.set()
 
-        with patch.object(renderer, 'RENDERER_IDLE_SECONDS', 0.1), \
-             patch.object(renderer, '_ensure_page', side_effect=ensure):
+        with (
+            patch.object(renderer, 'RENDERER_IDLE_SECONDS', 0.1),
+            patch.object(renderer, '_ensure_page', side_effect=ensure),
+        ):
             try:
                 renderer.warm_renderer()
                 self.assertEqual(len(browsers), 1)
@@ -42,17 +47,27 @@ class HtmlRendererTests(unittest.TestCase):
                 self.assertEqual(im.size, (40, 40))
                 self.assertEqual(im.getpixel((5, 5)), (255, 0, 0, 255))
                 self.assertEqual(im.getpixel((30, 30))[3], 0)
+
         with ThreadPoolExecutor(max_workers=4) as executor:
             list(executor.map(render, range(8)))
 
+    def test_rejects_oversized_auto_height_before_screenshot(self):
+        with self.assertRaisesRegex(ValueError, "size limit"):
+            render_html('<div style="height:50000px"></div>', 100)
+        with render_html('<div>OK</div>', 100, 40) as image:
+            self.assertEqual(image.size, (100, 40))
+
     def test_bad_asset_does_not_poison_next_render(self):
-        with self.assertRaises(Exception):
+        from playwright.sync_api import Error
+
+        with self.assertRaises(Error):
             render_html('<img src="data:image/png;base64,invalid">', 40, 40)
         with render_html('<div>OK</div>', 100) as im:
             self.assertGreater(im.height, 0)
 
     def test_batched_font_fit_matches_stepwise_sizes(self):
         from modules.images import renderer
+
         text = 'A long title that must fit inside a narrow card'
         body = ''.join(
             f'<div data-fit="12" style="width:{width}px;font-size:32px;white-space:nowrap">{text}</div>'
@@ -60,6 +75,7 @@ class HtmlRendererTests(unittest.TestCase):
         )
         # Inspect on the renderer worker thread through its screenshot hook.
         from unittest.mock import patch
+
         screenshot = renderer._screenshot
         checked = []
 
@@ -68,10 +84,12 @@ class HtmlRendererTests(unittest.TestCase):
             # before screenshot through a temporary wrapper of page.evaluate.
             renderer._ensure_page(width, height)
             evaluate = renderer._page.evaluate
+
             def evaluate_and_check(script, *args):
                 result = evaluate(script, *args)
                 if 'Binary-search all overflowing labels' in script:
-                    checked.extend(evaluate("""() => [...document.querySelectorAll('[data-fit]')].map(el => {
+                    checked.extend(
+                        evaluate("""() => [...document.querySelectorAll('[data-fit]')].map(el => {
                         const actual = parseFloat(el.style.fontSize || '32');
                         let expected = 32;
                         el.style.fontSize = '32px';
@@ -79,10 +97,13 @@ class HtmlRendererTests(unittest.TestCase):
                             el.style.fontSize = `${--expected}px`;
                         }
                         return [actual, expected];
-                    })"""))
+                    })""")
+                    )
                 return result
+
             with patch.object(renderer._page, 'evaluate', side_effect=evaluate_and_check):
                 return screenshot(body, width, height)
+
         with patch.object(renderer, '_screenshot', side_effect=inspect):
             with render_html(body, 950):
                 pass
@@ -90,21 +111,37 @@ class HtmlRendererTests(unittest.TestCase):
         self.assertTrue(all(actual == expected for actual, expected in checked), checked)
 
     def test_profile_rating_baseline_matches_pillow(self):
-        from modules.images.renderer import render_template, ROOT
         from PIL import ImageFont
+
+        from modules.images.renderer import ROOT, render_template
+
         font = ImageFont.truetype(str(ROOT / 'assets/fonts/line_seed_jietng.ttf'), 32)
         expected_top = 28 + font.getbbox('15678')[1]
-        with render_template('profile.html', 1363, 218, assets={}, scale=1,
-                             user=dict(name='', trophy_content=''), rating='15678', rounded_icon=False) as im:
-            with im.crop((359, 0, 474, 82)) as digits:
-                actual_top = digits.getchannel('A').getbbox()[1]
+        with render_template(
+            'profile.html',
+            1363,
+            218,
+            assets={},
+            scale=1,
+            user=dict(name='', trophy_content=''),
+            rating='15678',
+            rounded_icon=False,
+        ) as im:
+            # Exclude the Origin card border from the glyph measurement.
+            with im.crop((359, 4, 474, 82)) as digits:
+                actual_top = 4 + digits.getchannel('A').getbbox()[1]
         self.assertLessEqual(abs(actual_top - expected_top), 1)
 
 
 class TemplateTests(unittest.TestCase):
     def test_song_data_is_escaped(self):
-        html = template('song.html', mode='basic', title='<script>alert(1)</script>',
-                        cover='', info=[('Artist', '<img src=x>')])
+        html = template(
+            'song.html',
+            mode='basic',
+            title='<script>alert(1)</script>',
+            cover='',
+            info=[('Artist', '<img src=x>')],
+        )
         self.assertNotIn('<script>', html)
         self.assertIn('&lt;script&gt;', html)
         self.assertIn('&lt;img src=x&gt;', html)

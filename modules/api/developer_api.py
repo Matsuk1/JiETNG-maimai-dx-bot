@@ -28,11 +28,10 @@ from modules.perm_request_handler import (
     reject_perm_request,
     send_perm_request,
 )
-from modules.task_runtime import check_rate_limit
 from modules.rich_menu_manager import link_bound_rich_menu, link_unbound_rich_menu
+from modules.task_runtime import check_rate_limit
 from modules.user_db import get_all_user_ids, get_user, get_user_field, user_exists
 from modules.user_manager import add_user, delete_user, edit_user_value
-
 
 logger = logging.getLogger(__name__)
 developer_api = Blueprint("developer_api", __name__)
@@ -55,7 +54,9 @@ _services: DeveloperApiServices | None = None
 
 def configure_developer_api(*, configuration, nickname, process_credentials, sync_user_data, sync_timeout):
     global _services
-    _services = DeveloperApiServices(configuration, nickname, process_credentials, sync_user_data, sync_timeout)
+    _services = DeveloperApiServices(
+        configuration, nickname, process_credentials, sync_user_data, sync_timeout
+    )
 
 
 @developer_api.route("/api/v2/users", methods=["GET"])
@@ -71,9 +72,13 @@ def api_list_users():
         owner = get_user_field(user_id, "registered_via_token") == token_id
         if not owner and user_id not in allowed_users:
             continue
-        users.append({"user_id": user_id,
-                      "nickname": _services.nickname(user_id, use_cache=True),
-                      "access_type": "owner" if owner else "granted"})
+        users.append(
+            {
+                "user_id": user_id,
+                "nickname": _services.nickname(user_id, use_cache=True),
+                "access_type": "owner" if owner else "granted",
+            }
+        )
     logger.debug("[API] List users: token_id=%s count=%s", token_id, len(users))
     return jsonify({"success": True, "count": len(users), "users": users})
 
@@ -90,8 +95,9 @@ def api_create_user():
     if not nickname:
         return jsonify({"error": "Missing parameter", "message": "Parameter 'nickname' is required"}), 400
     if user_exists(user_id):
-        return jsonify({"error": "User already exists",
-                        "message": f"User {user_id} was created already."}), 409
+        return jsonify(
+            {"error": "User already exists", "message": f"User {user_id} was created already."}
+        ), 409
 
     token_id = request.token_info["token_id"]
     bind_token = generate_bind_token(user_id)
@@ -100,10 +106,17 @@ def api_create_user():
     edit_user_value(user_id, "registered_via_token", token_id)
     edit_user_value(user_id, "registered_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     logger.info("[API] User created: user_id=%s token_id=%s", user_id, token_id)
-    return jsonify({"success": True, "user_id": user_id, "nickname": nickname,
-                    "bind_url": f"https://{DOMAIN}/linebot/sega_bind?token={bind_token}",
-                    "token": bind_token, "expires_in": 120,
-                    "message": "Bind URL generated successfully."}), 201
+    return jsonify(
+        {
+            "success": True,
+            "user_id": user_id,
+            "nickname": nickname,
+            "bind_url": f"https://{DOMAIN}/linebot/sega_bind?token={bind_token}",
+            "token": bind_token,
+            "expires_in": 120,
+            "message": "Bind URL generated successfully.",
+        }
+    ), 201
 
 
 @developer_api.route("/api/v2/users/<user_id>", methods=["GET"])
@@ -117,8 +130,14 @@ def api_get_user(user_id):
         return jsonify({"error": "User not found"}), 404
     sensitive = {"sega_id", "sega_pwd", "perm_requests", "registered_via_token"}
     safe_data = {key: value for key, value in user_data.items() if key not in sensitive}
-    return jsonify({"success": True, "user_id": user_id,
-                    "nickname": _services.nickname(user_id, use_cache=True), "data": safe_data})
+    return jsonify(
+        {
+            "success": True,
+            "user_id": user_id,
+            "nickname": _services.nickname(user_id, use_cache=True),
+            "data": safe_data,
+        }
+    )
 
 
 @developer_api.route("/api/v2/users/<user_id>", methods=["DELETE"])
@@ -131,11 +150,11 @@ def api_delete_user(user_id):
     delete_user(user_id)
     link_unbound_rich_menu(user_id)
     token_id = request.token_info["token_id"]
-    logger.info("[API] User deleted: user_id=%s nickname=%s token_id=%s",
-                user_id, nickname, token_id)
+    logger.info("[API] User deleted: user_id=%s nickname=%s token_id=%s", user_id, nickname, token_id)
     track_event("user_unbind", user_id=user_id, metadata={"token_id": token_id})
-    return jsonify({"success": True, "user_id": user_id,
-                    "message": f"User {user_id} has been deleted successfully"})
+    return jsonify(
+        {"success": True, "user_id": user_id, "message": f"User {user_id} has been deleted successfully"}
+    )
 
 
 def _account_url_response(
@@ -244,9 +263,16 @@ def _update_binding(user_id, *, rebind):
         user_data = get_user(user_id) or {}
         has_account = all(key in user_data for key in ("sega_id", "sega_pwd", "version"))
         if rebind and not has_account:
-            return jsonify({"error": "Not bound", "message": "User has no SEGA account linked. Use POST to bind first."}), 404
+            return jsonify(
+                {"error": "Not bound", "message": "User has no SEGA account linked. Use POST to bind first."}
+            ), 404
         if not rebind and has_account:
-            return jsonify({"error": "Already bound", "message": "User already has a SEGA account linked. Use PUT to rebind."}), 409
+            return jsonify(
+                {
+                    "error": "Already bound",
+                    "message": "User already has a SEGA account linked. Use PUT to rebind.",
+                }
+            ), 409
 
         sega_id = data.get("sega_id") or (user_data.get("sega_id", "") if rebind else "")
         password = data.get("password") or (user_data.get("sega_pwd", "") if rebind else "")
@@ -257,22 +283,44 @@ def _update_binding(user_id, *, rebind):
 
         ver = str(data.get("ver", user_data.get("version", "jp"))).strip().lower()
         if ver not in ("jp", "intl"):
-            return jsonify({"error": "Invalid parameter", "message": "Parameter 'ver' must be jp or intl"}), 400
+            return jsonify(
+                {"error": "Invalid parameter", "message": "Parameter 'ver' must be jp or intl"}
+            ), 400
 
         aime_default = user_data.get("aime", 0) if rebind else 0
         aime = _int_or(data.get("aime", aime_default), aime_default)
         timezone_default = user_data.get("timezone", 9) if rebind else 9
-        timezone_value = (timezone_default if rebind else
-                          _int_or(data.get("timezone", timezone_default), timezone_default))
+        timezone_value = (
+            timezone_default if rebind else _int_or(data.get("timezone", timezone_default), timezone_default)
+        )
         language_source = user_data if rebind else data
         language = normalize_language(language_source.get("language"), DEFAULT_LANGUAGE)
-        result = asyncio.run(_services.process_credentials(
-            user_id, sega_id, password, ver, language, timezone_value, aime, rebind,
-        ))
+        result = asyncio.run(
+            _services.process_credentials(
+                user_id,
+                sega_id,
+                password,
+                ver,
+                language,
+                timezone_value,
+                aime,
+                rebind,
+            )
+        )
         if result == "RATE_LIMITED":
-            return jsonify({"error": "Rate limited", "message": "The JP login rate limit was reached. Please try again later."}), 429
+            return jsonify(
+                {
+                    "error": "Rate limited",
+                    "message": "The JP login rate limit was reached. Please try again later.",
+                }
+            ), 429
         if result == "MAINTENANCE":
-            return jsonify({"error": "Maintenance", "message": "The official website is under maintenance. Please try again later."}), 503
+            return jsonify(
+                {
+                    "error": "Maintenance",
+                    "message": "The official website is under maintenance. Please try again later.",
+                }
+            ), 503
         if not result:
             return jsonify({"error": "Authentication failed", "message": "Invalid SEGA ID or password."}), 401
 
@@ -280,11 +328,15 @@ def _update_binding(user_id, *, rebind):
         track_event(event_type, user_id=user_id, metadata={"version": ver, "via_token": True})
         if not rebind:
             link_bound_rich_menu(user_id, get_user(user_id))
-        logger.info("[API] %s success: user_id=%s ver=%s token_id=%s",
-                    action, user_id, ver, request.token_info["token_id"])
+        logger.info(
+            "[API] %s success: user_id=%s ver=%s token_id=%s",
+            action,
+            user_id,
+            ver,
+            request.token_info["token_id"],
+        )
         verb = "rebound" if rebind else "bound"
-        return jsonify({"success": True, "user_id": user_id,
-                        "message": f"SEGA account {verb} successfully."})
+        return jsonify({"success": True, "user_id": user_id, "message": f"SEGA account {verb} successfully."})
     except Exception as exc:
         logger.exception("[API] %s failed: user_id=%s", action, user_id)
         return jsonify({"error": "Internal server error", "message": str(exc)}), 500
@@ -319,8 +371,7 @@ def _cleanup_sync_locks_locked(now=None):
     stale_user_ids = [
         locked_user_id
         for locked_user_id, entry in _sync_locks.items()
-        if now - entry.get("last_used", now) >= SYNC_LOCK_TTL_SECONDS
-        and not entry.get("lock").locked()
+        if now - entry.get("last_used", now) >= SYNC_LOCK_TTL_SECONDS and not entry.get("lock").locked()
     ]
     for locked_user_id in stale_user_ids:
         _sync_locks.pop(locked_user_id, None)
@@ -353,10 +404,12 @@ def _api_sync_result_payload(result):
 
 
 def _run_api_sync(user_id, ver):
-    return asyncio.run(asyncio.wait_for(
-        _services.sync_user_data(user_id, ver),
-        timeout=_services.sync_timeout,
-    ))
+    return asyncio.run(
+        asyncio.wait_for(
+            _services.sync_user_data(user_id, ver),
+            timeout=_services.sync_timeout,
+        )
+    )
 
 
 def _get_sync_version(user_id):
@@ -369,7 +422,9 @@ def _get_sync_version(user_id):
 @require_user_permission
 def api_sync_user_data_stream(user_id):
     if check_rate_limit(user_id, "api_sync_user_data_stream"):
-        return jsonify({"error": "Rate limited", "message": "Too many sync requests. Please retry later."}), 429
+        return jsonify(
+            {"error": "Rate limited", "message": "Too many sync requests. Please retry later."}
+        ), 429
 
     token_info = request.token_info
     ver = _get_sync_version(user_id)
@@ -388,47 +443,71 @@ def api_sync_user_data_stream(user_id):
     @stream_with_context
     def generate():
         if not lock.acquire(blocking=False):
-            yield write_event("failed", success=False, error="Sync already running", message=f"User {user_id} is already syncing")
+            yield write_event(
+                "failed",
+                success=False,
+                error="Sync already running",
+                message=f"User {user_id} is already syncing",
+            )
             return
 
         try:
             start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            yield write_event("accepted", success=True, version=ver, started_at=start_time, message="Sync started.")
+            yield write_event(
+                "accepted", success=True, version=ver, started_at=start_time, message="Sync started."
+            )
             logger.info(
                 "[API] Stream sync started: user_id=%s, token_id=%s",
-                user_id, token_info["token_id"],
+                user_id,
+                token_info["token_id"],
             )
             result = _run_api_sync(user_id, ver)
             payload, _ = _api_sync_result_payload(result)
-            track_event("sync_task", user_id=user_id, metadata={
-                "success": bool(payload.get("success")),
-                "trigger": "api",
-                "version": ver,
-                "elapsed_time": payload.get("elapsed_time"),
-                "error": payload.get("error"),
-            })
+            track_event(
+                "sync_task",
+                user_id=user_id,
+                metadata={
+                    "success": bool(payload.get("success")),
+                    "trigger": "api",
+                    "version": ver,
+                    "elapsed_time": payload.get("elapsed_time"),
+                    "error": payload.get("error"),
+                },
+            )
             event = "completed" if payload.get("success") else "failed"
             yield write_event(event, **payload)
             logger.info(
                 "[API] Stream sync finished: user_id=%s, success=%s, token_id=%s",
-                user_id, payload.get("success"), token_info["token_id"],
+                user_id,
+                payload.get("success"),
+                token_info["token_id"],
             )
         except asyncio.TimeoutError:
-            track_event("sync_task", user_id=user_id, metadata={
-                "success": False,
-                "trigger": "api",
-                "version": ver,
-                "error": "Timeout",
-            })
+            track_event(
+                "sync_task",
+                user_id=user_id,
+                metadata={
+                    "success": False,
+                    "trigger": "api",
+                    "version": ver,
+                    "error": "Timeout",
+                },
+            )
             logger.warning("[API] Stream sync timeout: user_id=%s", user_id)
-            yield write_event("failed", success=False, error="Timeout", message=f"Sync exceeded {_services.sync_timeout}s")
+            yield write_event(
+                "failed", success=False, error="Timeout", message=f"Sync exceeded {_services.sync_timeout}s"
+            )
         except Exception as exc:
-            track_event("sync_task", user_id=user_id, metadata={
-                "success": False,
-                "trigger": "api",
-                "version": ver,
-                "error": str(exc)[:200],
-            })
+            track_event(
+                "sync_task",
+                user_id=user_id,
+                metadata={
+                    "success": False,
+                    "trigger": "api",
+                    "version": ver,
+                    "error": str(exc)[:200],
+                },
+            )
             logger.exception("[API] Stream sync failed: user_id=%s", user_id)
             yield write_event("failed", success=False, error="Internal server error", message=str(exc))
         finally:
@@ -439,6 +518,7 @@ def api_sync_user_data_stream(user_id):
 
 
 # ==================== Permission Management APIs (RESTful) ====================
+
 
 @developer_api.route("/api/v2/users/<user_id>/permissions", methods=["POST"])
 @developer_api.route("/api/v1/users/<user_id>/permissions", methods=["POST"])
@@ -459,8 +539,14 @@ def api_request_user_permission(user_id):
             smart_push(user_id, [message], _services.configuration)
     except Exception as exc:
         logger.warning("[API] Permission notification failed: user_id=%s error=%s", user_id, exc)
-    return jsonify({"success": True, "request_id": result['request_id'],
-                    "user_id": user_id, "message": result['message']}), 201
+    return jsonify(
+        {
+            "success": True,
+            "request_id": result['request_id'],
+            "user_id": user_id,
+            "message": result['message'],
+        }
+    ), 201
 
 
 @developer_api.route("/api/v2/users/<user_id>/permissions/requests", methods=["GET"])
@@ -470,8 +556,7 @@ def api_request_user_permission(user_id):
 @api_error_boundary
 def api_get_user_permission_requests(user_id):
     pending = get_pending_perm_requests(user_id)
-    return jsonify({"success": True, "user_id": user_id,
-                    "count": len(pending), "requests": pending})
+    return jsonify({"success": True, "user_id": user_id, "count": len(pending), "requests": pending})
 
 
 @developer_api.route("/api/v1/users/<user_id>/permissions/requests/<request_id>", methods=["PATCH"])
@@ -483,14 +568,21 @@ def api_manage_user_permission(user_id, request_id):
     data = request.form.to_dict() or request.get_json(force=True, silent=True) or {}
     action = data.get('action', '')
     if action not in ("accept", "reject"):
-        return jsonify({"error": "Invalid parameter",
-                        "message": "Parameter 'action' must be 'accept' or 'reject'"}), 400
+        return jsonify(
+            {"error": "Invalid parameter", "message": "Parameter 'action' must be 'accept' or 'reject'"}
+        ), 400
     handler = accept_perm_request if action == "accept" else reject_perm_request
     result = handler(user_id, request_id)
     if result["success"]:
-        return jsonify({"success": True, "user_id": user_id,
-                        "token_id": result["token_id"], "token_note": result["token_note"],
-                        "message": result["message"]})
+        return jsonify(
+            {
+                "success": True,
+                "user_id": user_id,
+                "token_id": result["token_id"],
+                "token_note": result["token_note"],
+                "message": result["message"],
+            }
+        )
     status = 404 if result['error'] in ("User not found", "Request not found", "Invalid token") else 400
     return jsonify({"error": result['error'], "message": result['message']}), status
 
@@ -509,8 +601,12 @@ def api_revoke_own_permission(user_id):
     dev_tokens = load_dev_tokens()
     allowed_users = dev_tokens.get(token_id, {}).get("allowed_users", [])
     if user_id not in allowed_users:
-        return jsonify({"error": "Permission not found",
-                        "message": f"Token does not have granted permission for user {user_id}"}), 404
+        return jsonify(
+            {
+                "error": "Permission not found",
+                "message": f"Token does not have granted permission for user {user_id}",
+            }
+        ), 404
     allowed_users.remove(user_id)
     dev_tokens[token_id]["allowed_users"] = allowed_users
     save_dev_tokens(dev_tokens)
@@ -525,14 +621,23 @@ def api_revoke_own_permission(user_id):
 def api_revoke_user_permission(user_id, token_id):
     dev_tokens = load_dev_tokens()
     if token_id not in dev_tokens:
-        return jsonify({"error": "Token not found",
-                        "message": f"Token {token_id} does not exist"}), 404
+        return jsonify({"error": "Token not found", "message": f"Token {token_id} does not exist"}), 404
     allowed_users = dev_tokens[token_id].get("allowed_users", [])
     if user_id not in allowed_users:
-        return jsonify({"error": "Permission not found",
-                        "message": f"Token {token_id} does not have permission to access user {user_id}"}), 404
+        return jsonify(
+            {
+                "error": "Permission not found",
+                "message": f"Token {token_id} does not have permission to access user {user_id}",
+            }
+        ), 404
     allowed_users.remove(user_id)
     dev_tokens[token_id]["allowed_users"] = allowed_users
     save_dev_tokens(dev_tokens)
-    return jsonify({"success": True, "user_id": user_id, "token_id": token_id,
-                    "message": f"Permission revoked for token {token_id}"})
+    return jsonify(
+        {
+            "success": True,
+            "user_id": user_id,
+            "token_id": token_id,
+            "message": f"Permission revoked for token {token_id}",
+        }
+    )

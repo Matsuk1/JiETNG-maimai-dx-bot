@@ -1,25 +1,11 @@
-import ast
-from pathlib import Path
+from flask import Flask
 
-from flask import Flask, request
-
-
-ROOT = Path(__file__).resolve().parents[1]
+from modules.application import set_security_headers
 
 
 def _security_headers_app():
-    source = (ROOT / "main.py").read_text()
-    function = next(
-        node
-        for node in ast.parse(source).body
-        if isinstance(node, ast.FunctionDef) and node.name == "set_security_headers"
-    )
-    function.decorator_list = []
-    namespace = {"request": request}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(ROOT / "main.py"), "exec"), namespace)
-
     app = Flask(__name__)
-    app.after_request(namespace["set_security_headers"])
+    app.after_request(set_security_headers)
     app.add_url_rule("/linebot/liff", endpoint="liff", view_func=lambda: "liff")
     app.add_url_rule("/regular", endpoint="regular", view_func=lambda: "regular")
     return app

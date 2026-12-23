@@ -1,7 +1,8 @@
 """最小用例：同步客户端 / Minimal sync usage."""
+
 import os
 
-from jietng import jietngClient, NotFoundError
+from jietng import NotFoundError, jietngClient
 
 TOKEN = os.environ["JIETNG_TOKEN"]
 USER_ID = os.environ.get("JIETNG_USER_ID", "U0000000000000000000000000000000")

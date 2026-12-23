@@ -1,4 +1,5 @@
 """同步客户端 / Sync client."""
+
 from __future__ import annotations
 
 import json
@@ -27,8 +28,10 @@ def _image_format(value: str) -> str:
 # Resource 命名空间
 # ============================================================
 
+
 class _BaseResource:
     """资源基类，仅持有 client 引用。"""
+
     __slots__ = ("_client",)
 
     def __init__(self, client: "jietngClient"):
@@ -175,18 +178,25 @@ class ImagesResource(_BaseResource):
         """``GET /users/{user_id}/songs/{song_id}/image``"""
         format = _image_format(format)
         return self._client._request(
-            "GET", f"/users/{user_id}/songs/{song_id}/image",
-            params={"format": format}, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/songs/{song_id}/image",
+            params={"format": format},
+            binary=format != "base64",
         )
 
     def records(
-        self, user_id: str, command: str = "b50", format: str = "png",
+        self,
+        user_id: str,
+        command: str = "b50",
+        format: str = "png",
     ) -> Union[bytes, dict]:
         """``GET /users/{user_id}/image?command=…`` —— b50/rct50/apb50/… 等成绩图。"""
         format = _image_format(format)
         return self._client._request(
-            "GET", f"/users/{user_id}/image",
-            params={"command": command, "format": format}, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/image",
+            params={"command": command, "format": format},
+            binary=format != "base64",
         )
 
     def plate(
@@ -203,7 +213,10 @@ class ImagesResource(_BaseResource):
             params["filter"] = filter_mode
         params["format"] = format
         return self._client._request(
-            "GET", f"/users/{user_id}/plate", params=params, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/plate",
+            params=params,
+            binary=format != "base64",
         )
 
     def achievement(
@@ -223,7 +236,9 @@ class ImagesResource(_BaseResource):
             params["filter"] = filter_mode
         params["format"] = format
         return self._client._request(
-            "GET", f"/users/{user_id}/achievement", params=params,
+            "GET",
+            f"/users/{user_id}/achievement",
+            params=params,
             binary=format != "base64",
         )
 
@@ -239,7 +254,9 @@ class ExportsResource(_BaseResource):
             Content-Disposition；可能为 None。
         """
         return self._client._request_with_filename(
-            "GET", f"/users/{user_id}/export", params={"fmt": fmt},
+            "GET",
+            f"/users/{user_id}/export",
+            params={"fmt": fmt},
         )
 
     def save(self, user_id: str, fmt: str = "json", path: Optional[str] = None) -> str:
@@ -314,6 +331,7 @@ class ScoreRecognitionResource(_BaseResource):
 # 主 client
 # ============================================================
 
+
 class jietngClient:
     """同步 JiETNG API 客户端。
 
@@ -379,7 +397,10 @@ class jietngClient:
         return _check_response(resp)
 
     def _request_with_filename(
-        self, method: str, path: str, **kwargs: Any,
+        self,
+        method: str,
+        path: str,
+        **kwargs: Any,
     ) -> Tuple[bytes, Optional[str]]:
         resp = self._http.request(method, path, **kwargs)
         content = _binary_response(resp)

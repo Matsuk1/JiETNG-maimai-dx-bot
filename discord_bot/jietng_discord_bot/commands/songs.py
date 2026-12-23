@@ -36,9 +36,17 @@ def register_song_commands(bot: JiETNGDiscordBot) -> None:
         lang = interaction_lang(interaction)
         songs, payload = await _search_songs(bot, query, ver)
         if len(songs) != 1:
-            view = SongChoiceView(
-                bot, songs, mode="song", owner_id=None, ver=ver,
-            ) if songs else None
+            view = (
+                SongChoiceView(
+                    bot,
+                    songs,
+                    mode="song",
+                    owner_id=None,
+                    ver=ver,
+                )
+                if songs
+                else None
+            )
             await interaction.response.send_message(
                 song_search_summary(payload, lang),
                 view=view,
@@ -65,7 +73,9 @@ def register_song_commands(bot: JiETNGDiscordBot) -> None:
         lang = interaction_lang(interaction)
         user_id = resolve_user_id(bot, interaction)
         payload = await bot.jietng.songs.search(
-            query.strip(), user_id=user_id, max_results=6,
+            query.strip(),
+            user_id=user_id,
+            max_results=6,
         )
         songs = payload.get("songs") or []
         if len(songs) != 1:
@@ -92,10 +102,7 @@ def register_song_commands(bot: JiETNGDiscordBot) -> None:
         if song_id is None:
             return
         image = await bot.jietng.images.user_song(user_id, song_id)
-        filename = (
-            f"jietng-{safe_filename_part(user_id)}-"
-            f"song-{safe_filename_part(song_id)}.png"
-        )
+        filename = f"jietng-{safe_filename_part(user_id)}-song-{safe_filename_part(song_id)}.png"
         await interaction.followup.send(file=attachment(image, filename))
 
     @bot.tree.command(name="rec", description=localized_description("cmd.rec.desc"))

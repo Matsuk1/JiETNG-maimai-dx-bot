@@ -1,4 +1,5 @@
 """HTTP 底层 / Shared HTTP helpers for sync & async clients."""
+
 from __future__ import annotations
 
 from typing import Any, Mapping, Optional
@@ -7,7 +8,6 @@ import httpx
 
 from . import __version__
 from .exceptions import from_response
-
 
 DEFAULT_BASE_URL = "https://jietng-endpoint.matsuk1.com/api/v2"
 DEFAULT_TIMEOUT = 30.0
@@ -69,10 +69,11 @@ def _attachment_filename(resp: httpx.Response) -> Optional[str]:
         part = part.strip()
         if part.lower().startswith("filename*=utf-8''"):
             from urllib.parse import unquote
+
             return unquote(part.split("''", 1)[1])
     for part in cd.split(";"):
         part = part.strip()
         if part.lower().startswith("filename="):
-            value = part[len("filename="):].strip('"')
+            value = part[len("filename=") :].strip('"')
             return value
     return None

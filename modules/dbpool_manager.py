@@ -3,8 +3,8 @@
 使用连接池复用数据库连接，避免频繁创建/关闭连接
 """
 
-import os
 import logging
+import os
 import threading
 from contextlib import contextmanager
 from typing import Iterator
@@ -26,7 +26,7 @@ def _env_int(name: str, default: int) -> int:
 
 
 def _create_pool() -> PooledDB:
-    from modules.config_loader import DB_HOST, DB_USER, DB_PASSWORD, DB_NAME
+    from modules.config_loader import DB_HOST, DB_NAME, DB_PASSWORD, DB_USER
 
     maxconnections = _env_int("JIETNG_DB_MAX_CONNECTIONS", 20)
     maxcached = min(_env_int("JIETNG_DB_MAX_CACHED", 8), maxconnections)
@@ -65,11 +65,12 @@ def get_connection():
 
 
 @contextmanager
-def database_cursor(*, write: bool = False) -> Iterator[tuple[object, object]]:
+def database_cursor(*, write: bool = False, stream: bool = False) -> Iterator[tuple[object, object]]:
     """Yield a pooled connection/cursor and manage its transaction lifecycle."""
     connection = get_connection()
-    cursor = connection.cursor()
+    cursor = None
     try:
+        cursor = connection.cursor(pymysql.cursors.SSCursor) if stream else connection.cursor()
         yield connection, cursor
         if write:
             connection.commit()
@@ -78,13 +79,12 @@ def database_cursor(*, write: bool = False) -> Iterator[tuple[object, object]]:
             try:
                 connection.rollback()
             except Exception:
-                logger.warning(
-                    "[DBPool] Failed to roll back database transaction", exc_info=True
-                )
+                logger.warning("[DBPool] Failed to roll back database transaction", exc_info=True)
         raise
     finally:
         try:
-            cursor.close()
+            if cursor is not None:
+                cursor.close()
         except Exception:
             logger.warning("[DBPool] Failed to close database cursor", exc_info=True)
         try:

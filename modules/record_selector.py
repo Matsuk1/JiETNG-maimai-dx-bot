@@ -35,10 +35,7 @@ def _filter_records_by_level(song_record, parts):
         if not level_values:
             return song_record, None
         value_set = {round(v, 1) for v in level_values}
-        filtered = [
-            x for x in song_record
-            if round(_record_level_value(x), 1) in value_set
-        ]
+        filtered = [x for x in song_record if round(_record_level_value(x), 1) in value_set]
         return filtered, str(parts[0])
 
     start_values = _parse_level_filter_values(parts[0])
@@ -51,10 +48,7 @@ def _filter_records_by_level(song_record, parts):
     if lv_start > lv_stop:
         lv_start, lv_stop = lv_stop, lv_start
 
-    filtered = [
-        x for x in song_record
-        if lv_start <= _record_level_value(x) <= lv_stop
-    ]
+    filtered = [x for x in song_record if lv_start <= _record_level_value(x) <= lv_stop]
     return filtered, f'{parts[0]} ~ {parts[1]}'
 
 
@@ -71,11 +65,8 @@ def _filter_numeric_range(records, values, value_for, *, exact=False):
 def select_records(song_record, type="best50", command="", ver="jp"):
     page = 1
     times = 1
-    sort_rule = lambda x: (x["ra"], float(x["score"][:-1]))
-    filter_rules = [
-        (lambda x: not x['new_song']),
-        (lambda x: x['new_song'])
-    ]
+    sort_field = "ra"
+    filter_rules = [(lambda x: not x['new_song']), (lambda x: x['new_song'])]
     details = {}
     if command:
         cmds = re.findall(r"-(\w+)(?:\s+([^-]+))?", command)
@@ -97,45 +88,54 @@ def select_records(song_record, type="best50", command="", ver="jp"):
             elif cmd in ["next", "nxt"]:
                 filter_rules = [
                     (lambda x: x['version'] != MAIMAI_VERSION[ver][-1]),
-                    (lambda x: x['version'] == MAIMAI_VERSION[ver][-1])
+                    (lambda x: x['version'] == MAIMAI_VERSION[ver][-1]),
                 ]
                 details['NextVer'] = 'ON'
             elif cmd in ["ra", "rating"]:
                 parts = cmd_num.split()
                 song_record, start, stop = _filter_numeric_range(
-                    song_record, list(map(int, parts[:2])), lambda record: record['ra'], exact=True)
+                    song_record, list(map(int, parts[:2])), lambda record: record['ra'], exact=True
+                )
                 details['RA'] = str(start) if stop is None else f'{start} ~ {stop}'
             elif cmd in ["dx", "dxscore"]:
                 parts = cmd_num.split()
                 if not parts:
-                    sort_rule = lambda x: (x["dx_percentage"], float(x["score"][:-1]))
+                    sort_field = "dx_percentage"
                     details['Sort'] = 'DX Score'
                 else:
                     values = [int(re.sub(r"\D", "", value)) for value in parts[:2]]
                     song_record, start, stop = _filter_numeric_range(
-                        song_record, values, lambda record: record['dx_percentage'] * 100)
-                    details['DxScr'] = (f'≧ {start}%' if stop is None else f'{start}% ~ {stop}%')
+                        song_record, values, lambda record: record['dx_percentage'] * 100
+                    )
+                    details['DxScr'] = f'≧ {start}%' if stop is None else f'{start}% ~ {stop}%'
             elif cmd in ["dxstar", "star"]:
                 parts = cmd_num.split()
                 values = [int(re.sub(r"\D", "", value)) for value in parts[:2]]
                 song_record, start, stop = _filter_numeric_range(
-                    song_record, values, lambda record: record['dx_star'], exact=True)
+                    song_record, values, lambda record: record['dx_star'], exact=True
+                )
                 details['Star'] = str(start) if stop is None else f'{start} ~ {stop}'
             elif cmd in ["score", "scr"]:
                 parts = cmd_num.split()
                 values = [float(re.sub(r"[^0-9.]", "", value)) for value in parts[:2]]
                 song_record, start, stop = _filter_numeric_range(
-                    song_record, values, lambda record: float(record['score'].replace("%", "")))
-                details['Scr'] = (f'≧ {start:.4f}%' if stop is None else f'{start}% ~ {stop}%')
+                    song_record, values, lambda record: float(record['score'].replace("%", ""))
+                )
+                details['Scr'] = f'≧ {start:.4f}%' if stop is None else f'{start}% ~ {stop}%'
             elif cmd in ["ver", "version"]:
-                versions = [value.replace("+", " PLUS").lower()
-                            .replace("dx", "maimaiでらっくす")
-                            .replace("deluxe", "maimaiでらっくす")
-                            for value in cmd_num.split()]
+                versions = [
+                    value.replace("+", " PLUS")
+                    .lower()
+                    .replace("dx", "maimaiでらっくす")
+                    .replace("deluxe", "maimaiでらっくす")
+                    for value in cmd_num.split()
+                ]
                 song_record = [x for x in song_record if (x.get('version') or '').lower() in versions]
                 details['Ver'] = ' '.join(
                     version.replace("maimaiでらっくす", "dx").replace("plus", "")[:3].strip()
-                    + ('+' if 'plus' in version else '') for version in versions)
+                    + ('+' if 'plus' in version else '')
+                    for version in versions
+                )
             elif cmd in ["type", "tp"]:
                 valid_types = [value for value in cmd_num.lower().split() if value in ('dx', 'std')]
                 if valid_types:
@@ -155,6 +155,9 @@ def select_records(song_record, type="best50", command="", ver="jp"):
                     details['Times'] = times
                 else:
                     times = 1
+
+    def sort_rule(record):
+        return record[sort_field], float(record["score"][:-1])
 
     up_songs = down_songs = []
 
@@ -185,7 +188,10 @@ def select_records(song_record, type="best50", command="", ver="jp"):
         "allb35": (("all", num_35, None, None),),
         "allb50": (("all", num_50, None, None),),
         "apb50": (("up", num_35, "combo_icon", {"ap", "app"}), ("down", num_15, "combo_icon", {"ap", "app"})),
-        "fdxb50": (("up", num_35, "sync_icon", {"fdx", "fdxp"}), ("down", num_15, "sync_icon", {"fdx", "fdxp"})),
+        "fdxb50": (
+            ("up", num_35, "sync_icon", {"fdx", "fdxp"}),
+            ("down", num_15, "sync_icon", {"fdx", "fdxp"}),
+        ),
     }
 
     if selection_type in selection_rules:
@@ -194,12 +200,14 @@ def select_records(song_record, type="best50", command="", ver="jp"):
         target_side = {"up": "up", "down": "down", "all": "up"}
         for source_key, count, field, allowed_values in selection_rules[selection_type]:
             source = song_sources[source_key]
-            filtered_source = source if field is None else [x for x in source if x.get(field) in allowed_values]
+            filtered_source = (
+                source if field is None else [x for x in source if x.get(field) in allowed_values]
+            )
             selected_songs[target_side[source_key]] = sorted(
                 filtered_source,
                 key=sort_rule,
                 reverse=True,
-            )[(page-1)*count : page*count]
+            )[(page - 1) * count : page * count]
         up_songs = selected_songs["up"]
         down_songs = selected_songs["down"]
 
@@ -232,7 +240,7 @@ def select_records(song_record, type="best50", command="", ver="jp"):
                 str(item[0].get("difficulty", "")),
                 str(item[0].get("type", "")),
             ),
-        )[(page-1)*num_50 : page*num_50]
+        )[(page - 1) * num_50 : page * num_50]
         sun_groups = {target: [] for _, _, target in sun_targets}
         for song, _, target in selected_sun_candidates:
             sun_groups[target].append(song)

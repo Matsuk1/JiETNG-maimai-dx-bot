@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
-
 MatchResult = str | re.Match[str]
 QueueLane = Literal["sync", "image", "web"]
 
@@ -21,9 +20,7 @@ class Exact(Matcher):
 
     def __init__(self, *keywords: str, case_sensitive=False):
         self.case_sensitive = case_sensitive
-        self.keywords = frozenset(
-            keywords if case_sensitive else map(str.lower, keywords)
-        )
+        self.keywords = frozenset(keywords if case_sensitive else map(str.lower, keywords))
 
     def match(self, text):
         candidate = text if self.case_sensitive else text.lower()
@@ -46,9 +43,7 @@ class Regex(Matcher):
     __slots__ = ("pattern",)
 
     def __init__(self, pattern: str | re.Pattern[str], flags=0):
-        self.pattern = (
-            re.compile(pattern, flags) if isinstance(pattern, str) else pattern
-        )
+        self.pattern = re.compile(pattern, flags) if isinstance(pattern, str) else pattern
 
     def match(self, text):
         return self.pattern.match(text)

@@ -262,7 +262,9 @@ def ensure_images() -> dict[str, dict[str, Path]]:
         with Image.open(path) as img:
             expected_size = PAGE_SIZE[page]
             if img.size != expected_size:
-                raise SystemExit(f"{path} must be {expected_size[0]}x{expected_size[1]}px, got {img.size[0]}x{img.size[1]}px")
+                raise SystemExit(
+                    f"{path} must be {expected_size[0]}x{expected_size[1]}px, got {img.size[0]}x{img.size[1]}px"
+                )
             if img.format not in ("PNG", "JPEG"):
                 raise SystemExit(f"{path} must be PNG or JPEG, got {img.format}")
         images[lang][page] = path
@@ -299,12 +301,17 @@ def request_json(method: str, url: str, token: str, **kwargs) -> dict:
 def menu_payload(lang: str, page: str, liff_id: str) -> dict:
     areas = []
     if page in SWITCH_PAGES:
-        for box, switch_page in zip(SWITCH_BOXES, SWITCH_PAGES):
+        for box, switch_page in zip(SWITCH_BOXES, SWITCH_PAGES, strict=False):
             x0, y0, x1, y1 = box
-            areas.append({"bounds": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}, "action": switch_action(lang, switch_page)})
+            areas.append(
+                {
+                    "bounds": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0},
+                    "action": switch_action(lang, switch_page),
+                }
+            )
 
     actions = page_actions(lang, page, liff_id)
-    for box, action in zip(content_boxes(page), actions):
+    for box, action in zip(content_boxes(page), actions, strict=False):
         x0, y0, x1, y1 = box
         areas.append({"bounds": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}, "action": action})
 
@@ -343,7 +350,13 @@ def create_or_update_alias(token: str, rich_menu_alias_id: str, rich_menu_id: st
     body = {"richMenuAliasId": rich_menu_alias_id, "richMenuId": rich_menu_id}
     headers = {"Content-Type": "application/json"}
     try:
-        request_json("POST", f"{LINE_API}/richmenu/alias", token, headers=headers, data=json.dumps(body).encode("utf-8"))
+        request_json(
+            "POST",
+            f"{LINE_API}/richmenu/alias",
+            token,
+            headers=headers,
+            data=json.dumps(body).encode("utf-8"),
+        )
         print(f"alias created: {rich_menu_alias_id}")
     except RuntimeError as e:
         error_text = str(e)
@@ -381,10 +394,7 @@ def has_complete_menu_config(config: dict) -> bool:
 
 
 def build_aliases() -> dict[str, dict[str, str]]:
-    return {
-        lang: {page: alias_id(lang, page) for page in SWITCH_PAGES}
-        for lang in LANGUAGES
-    }
+    return {lang: {page: alias_id(lang, page) for page in SWITCH_PAGES} for lang in LANGUAGES}
 
 
 def existing_menu_ids(config: dict) -> list[str]:
@@ -428,9 +438,21 @@ def update_aliases(token: str, menus: dict, aliases: dict) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="generate images and print payloads only")
-    parser.add_argument("--aliases-only", action="store_true", help="only create/update aliases from config.json; do not create menus")
-    parser.add_argument("--delete-existing", action="store_true", help="delete menu IDs currently recorded in config.json before rebuilding")
-    parser.add_argument("--force", action="store_true", help="rebuild menus; requires --delete-existing when config already has a complete set")
+    parser.add_argument(
+        "--aliases-only",
+        action="store_true",
+        help="only create/update aliases from config.json; do not create menus",
+    )
+    parser.add_argument(
+        "--delete-existing",
+        action="store_true",
+        help="delete menu IDs currently recorded in config.json before rebuilding",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="rebuild menus; requires --delete-existing when config already has a complete set",
+    )
     args = parser.parse_args()
 
     os.chdir(ROOT)
@@ -441,7 +463,11 @@ def main() -> int:
         raise SystemExit("liff.id is empty in config.json; rich menu account links require LIFF")
     domain = config.get("domain", "").rstrip("/")
     urls = config.get("urls", {})
-    support_url = (config.get("rich_menu", {}) or {}).get("support_url") or urls.get("support_page") or f"https://{domain}/"
+    support_url = (
+        (config.get("rich_menu", {}) or {}).get("support_url")
+        or urls.get("support_page")
+        or f"https://{domain}/"
+    )
 
     images = ensure_images()
     payloads = {}
@@ -476,7 +502,9 @@ def main() -> int:
         return 0
 
     if has_complete_menu_config(config) and args.force and not args.delete_existing:
-        raise SystemExit("--force would create another full set. Use --force --delete-existing to rebuild without leaving recorded old menus.")
+        raise SystemExit(
+            "--force would create another full set. Use --force --delete-existing to rebuild without leaving recorded old menus."
+        )
 
     if args.delete_existing:
         if not args.force:
@@ -486,10 +514,7 @@ def main() -> int:
         existing_menus = {}
         write_rich_menu_config(config, {}, aliases, support_url)
 
-    menus: dict[str, dict[str, str]] = {
-        lang: dict(existing_menus.get(lang, {}))
-        for lang in LANGUAGES
-    }
+    menus: dict[str, dict[str, str]] = {lang: dict(existing_menus.get(lang, {})) for lang in LANGUAGES}
     for lang, page in MENU_KEYS:
         menus.setdefault(lang, {})
         if menus[lang].get(page):

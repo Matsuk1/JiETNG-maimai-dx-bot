@@ -10,16 +10,16 @@ from modules.api.api_auth import api_error_boundary, check_user_permission, requ
 from modules.commands.command_config import RANK_COMMANDS
 from modules.config_loader import TEMP_VERSION, read_dxdata
 from modules.event_tracker import track_event
-from modules.images.skins import user_image
 from modules.images.composition import compose_generated_images
-from modules.task_runtime import check_rate_limit
-from modules.images.records import (
+from modules.images.progress import (
     build_plate_entries,
     build_progress_entries,
     generate_level_rank_progress_image,
     generate_plate_image,
-    generate_records_picture,
 )
+from modules.images.records import generate_records_picture
+from modules.images.skins import user_image
+from modules.images.songs import song_info_generate
 from modules.record_manager import (
     PLATE_RULES,
     PROGRESS_RANKS,
@@ -27,9 +27,8 @@ from modules.record_manager import (
     filter_progress_entries,
     read_record,
 )
-from modules.images.songs import song_info_generate
+from modules.task_runtime import check_rate_limit
 from modules.user_manager import get_user_timezone
-
 
 logger = logging.getLogger(__name__)
 image_api = Blueprint("image_api", __name__)
@@ -78,7 +77,10 @@ def _find_song(song_id, version):
 
 def _authorized_user(user_id, token_id, rate_key):
     if check_rate_limit(user_id, rate_key):
-        return None, (jsonify({"error": "Rate limited", "message": "Too many image requests. Please retry later."}), 429)
+        return None, (
+            jsonify({"error": "Rate limited", "message": "Too many image requests. Please retry later."}),
+            429,
+        )
     allowed, result = check_user_permission(user_id, token_id)
     if not allowed:
         return None, result
@@ -95,10 +97,12 @@ def _progress_filter():
     if mode not in PROGRESS_FILTER_MODES:
         supported = ", ".join(sorted(PROGRESS_FILTER_MODES))
         return None, (
-            jsonify({
-                "error": "Invalid parameter",
-                "message": f"Parameter 'filter' must be one of: {supported}",
-            }),
+            jsonify(
+                {
+                    "error": "Invalid parameter",
+                    "message": f"Parameter 'filter' must be one of: {supported}",
+                }
+            ),
             400,
         )
     return mode, None
@@ -110,7 +114,9 @@ def _progress_filter():
 def api_v2_song_info(song_id):
     token_info = request.token_info
     if check_rate_limit(token_info['token_id'], "api_song_info_image"):
-        return jsonify({"error": "Rate limited", "message": "Too many image requests. Please retry later."}), 429
+        return jsonify(
+            {"error": "Rate limited", "message": "Too many image requests. Please retry later."}
+        ), 429
 
     ver = request.args.get('ver', 'jp').strip().lower()
     if ver not in ('jp', 'intl'):
@@ -123,7 +129,9 @@ def api_v2_song_info(song_id):
     buf = _png_buffer(song_info_generate(matching_song, ver=ver))
     logger.debug(
         "[API] Song info generated: song_id=%s, ver=%s, token_id=%s",
-        song_id, ver, token_info["token_id"],
+        song_id,
+        ver,
+        token_info["token_id"],
     )
     track_event('image_gen', user_id=None, metadata={'command': 'song-info', 'song_id': song_id, 'ver': ver})
     return _send_image_response(buf)
@@ -149,7 +157,8 @@ def api_v2_song_record(user_id, song_id):
         return jsonify({"error": "No records found, please sync first"}), 404
 
     played_data = [
-        record for record in song_record
+        record
+        for record in song_record
         if record['cover_name'] == matching_song['cover_name'] and record['type'] == matching_song['type']
     ]
     if not played_data:
@@ -165,7 +174,9 @@ def api_v2_song_record(user_id, song_id):
     buf = _png_buffer(song_img)
     logger.debug(
         "[API] Song record generated: user_id=%s, song_id=%s, token_id=%s",
-        user_id, song_id, token_info["token_id"],
+        user_id,
+        song_id,
+        token_info["token_id"],
     )
     track_event('image_gen', user_id=user_id, metadata={'command': 'song-record'})
     return _send_image_response(buf)
@@ -184,13 +195,20 @@ def api_v2_generate_record_image(user_id):
     command = request.args.get('command', 'b50').strip().lower()
     first_word, _, rest_text = command.partition(" ")
     ver = _udata.get("version", "jp")
-    record_type = next((
-        mode for aliases, mode in RANK_COMMANDS.items()
-        if first_word in (aliases if isinstance(aliases, tuple) else (aliases,))
-    ), None)
+    record_type = next(
+        (
+            mode
+            for aliases, mode in RANK_COMMANDS.items()
+            if first_word in (aliases if isinstance(aliases, tuple) else (aliases,))
+        ),
+        None,
+    )
     if not record_type:
-        available = [alias for aliases in RANK_COMMANDS
-                     for alias in (aliases if isinstance(aliases, tuple) else (aliases,))]
+        available = [
+            alias
+            for aliases in RANK_COMMANDS
+            for alias in (aliases if isinstance(aliases, tuple) else (aliases,))
+        ]
         return jsonify({"error": f"Unknown command: {command}", "available": available}), 400
 
     song_record = read_record(
@@ -217,7 +235,9 @@ def api_v2_generate_record_image(user_id):
     buf = _png_buffer(img)
     logger.debug(
         "[API] Record image generated: user_id=%s, command=%s, token_id=%s",
-        user_id, command, token_info["token_id"],
+        user_id,
+        command,
+        token_info["token_id"],
     )
     track_event('image_gen', user_id=user_id, metadata={'command': command, 'source': 'api'})
     return _send_image_response(buf)
@@ -263,7 +283,8 @@ def api_v2_generate_plate(user_id):
         return jsonify({"error": "No version records found"}), 404
     target_type, target_icon = PLATE_RULES[plate_type]
     target_data, target_num = build_plate_entries(
-        songs, version_records, target_version, target_type, target_icon, ver)
+        songs, version_records, target_version, target_type, target_icon, ver
+    )
     target_data = filter_progress_entries(target_data, filter_mode)
     if not target_data:
         return jsonify({"error": "No matching data"}), 404
@@ -278,7 +299,9 @@ def api_v2_generate_plate(user_id):
     buf = _png_buffer(img)
     logger.debug(
         "[API] Plate generated: user_id=%s, title=%s, token_id=%s",
-        user_id, title, token_info["token_id"],
+        user_id,
+        title,
+        token_info["token_id"],
     )
     track_event('image_gen', user_id=user_id, metadata={'command': 'plate'})
     return _send_image_response(buf)
@@ -313,7 +336,8 @@ def api_v2_generate_achievement(user_id):
 
     songs, _ = read_dxdata(ver)
     target_data, stats = build_progress_entries(
-        songs, song_record, level, None, rank, ver, PROGRESS_RANKS.get(rank))
+        songs, song_record, level, None, rank, ver, PROGRESS_RANKS.get(rank)
+    )
     if not target_data:
         return jsonify({"error": "No matching data"}), 404
     target_data = filter_progress_entries(target_data, filter_mode)
@@ -337,7 +361,10 @@ def api_v2_generate_achievement(user_id):
     buf = _png_buffer(img)
     logger.debug(
         "[API] Achievement generated: user_id=%s, level=%s, rank=%s, token_id=%s",
-        user_id, level, rank, token_info["token_id"],
+        user_id,
+        level,
+        rank,
+        token_info["token_id"],
     )
     track_event('image_gen', user_id=user_id, metadata={'command': 'progress' if rank else 'level-list'})
     return _send_image_response(buf)

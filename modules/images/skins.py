@@ -3,12 +3,13 @@
 Skin IDs are local directory names, never paths supplied by callers. Missing
 skins or overrides fall back to the existing templates without changing data.
 """
+
+import json
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
 from inspect import iscoroutinefunction, signature
-import json
-import re
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parents[2] / 'templates' / 'images'
@@ -30,9 +31,14 @@ def available_skins():
                 continue
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        skins.append(dict(id=skin_id, label=label,
-                          uses_background=metadata.get('uses_background') is True,
-                          templates=sorted(p.name for p in manifest.parent.glob('*.html'))))
+        skins.append(
+            dict(
+                id=skin_id,
+                label=label,
+                uses_background=metadata.get('uses_background') is True,
+                templates=sorted(p.name for p in manifest.parent.glob('*.html')),
+            )
+        )
     return skins
 
 
@@ -66,10 +72,12 @@ def use_skin(skin=None):
 
 def skinnable(function):
     """Add an optional skin keyword to a composite image generator."""
+
     @wraps(function)
     def wrapped(*args, skin=None, **kwargs):
         with use_skin(skin):
             return function(*args, **kwargs)
+
     return wrapped
 
 
@@ -78,8 +86,10 @@ def skin_config(skin=None):
     if selected in LEGACY_USER_SKINS:
         selected = DEFAULT_USER_SKIN
     skins = available_skins()
-    return next((item for item in skins if item['id'] == selected),
-                next(item for item in skins if item['id'] == DEFAULT_USER_SKIN))
+    return next(
+        (item for item in skins if item['id'] == selected),
+        next(item for item in skins if item['id'] == DEFAULT_USER_SKIN),
+    )
 
 
 def normalize_skin(skin):
@@ -93,7 +103,12 @@ _user_skin_active = ContextVar('user_image_skin_user_skin_active', default=False
 
 def user_skin(user_id):
     from modules.user_manager import get_user
-    return normalize_skin((get_user(user_id) or {}).get('image_skin', DEFAULT_USER_SKIN)) if user_id else DEFAULT_USER_SKIN
+
+    return (
+        normalize_skin((get_user(user_id) or {}).get('image_skin', DEFAULT_USER_SKIN))
+        if user_id
+        else DEFAULT_USER_SKIN
+    )
 
 
 @contextmanager
@@ -117,13 +132,16 @@ def user_image(function):
         return sig.bind_partial(*args, **kwargs).arguments.get('user_id')
 
     if iscoroutinefunction(function):
+
         @wraps(function)
         async def wrapped(*args, **kwargs):
             with user_image_context(owner(args, kwargs)):
                 return await function(*args, **kwargs)
     else:
+
         @wraps(function)
         def wrapped(*args, **kwargs):
             with user_image_context(owner(args, kwargs)):
                 return function(*args, **kwargs)
+
     return wrapped

@@ -4,33 +4,38 @@ LINE消息发送模块
 提供smart_reply和smart_push功能,集成公告推送
 """
 
-import logging
 import functools
+import logging
 import traceback as _traceback
 from contextlib import contextmanager
+
 from linebot.v3.messaging import (
-    Configuration,
     ApiClient,
+    Configuration,
     MessagingApi,
-    ReplyMessageRequest,
     PushMessageRequest,
+    ReplyMessageRequest,
 )
-from modules.user_db import user_exists
-from modules.notification_manager import record_notification
-from modules.user_manager import (
-    has_user_read_notice,
-    record_notice_read
-)
+
+from modules.messages.notices import generate_notice_flex
 from modules.notice_manager import get_latest_published_notice
-from modules.perm_request_handler import get_pending_perm_requests
+from modules.notification_manager import record_notification
 from modules.perm_request_generator import generate_perm_request_message
-from modules.messages.service import generate_notice_flex
+from modules.perm_request_handler import get_pending_perm_requests
+from modules.user_db import user_exists
+from modules.user_manager import has_user_read_notice, record_notice_read
 
 logger = logging.getLogger(__name__)
 
 
-def smart_reply(user_id: str, reply_token: str, messages, configuration: Configuration,
-                addition: bool = True, source_type: str = "user"):
+def smart_reply(
+    user_id: str,
+    reply_token: str,
+    messages,
+    configuration: Configuration,
+    addition: bool = True,
+    source_type: str = "user",
+):
     """
     智能回复函数 - 自动附加好友申请、未读公告
 
@@ -86,12 +91,7 @@ def smart_reply(user_id: str, reply_token: str, messages, configuration: Configu
 
     with ApiClient(configuration) as api_client:
         line_bot_api = MessagingApi(api_client)
-        line_bot_api.reply_message(
-            ReplyMessageRequest(
-                reply_token=reply_token,
-                messages=messages
-            )
-        )
+        line_bot_api.reply_message(ReplyMessageRequest(reply_token=reply_token, messages=messages))
 
 
 def smart_push(user_id: str, messages, configuration: Configuration):
@@ -108,15 +108,10 @@ def smart_push(user_id: str, messages, configuration: Configuration):
 
     with ApiClient(configuration) as api_client:
         line_bot_api = MessagingApi(api_client)
-        line_bot_api.push_message(
-            PushMessageRequest(
-                to=user_id,
-                messages=messages
-            )
-        )
+        line_bot_api.push_message(PushMessageRequest(to=user_id, messages=messages))
 
 
-def notify_on_error(title: str, context: dict = None, reraise: bool = True):
+def notify_on_error(title: str, context: dict | None = None, reraise: bool = True):
     """
     装饰器 / 上下文管理器：捕获异常后自动发送错误通知邮件。
 
@@ -128,6 +123,7 @@ def notify_on_error(title: str, context: dict = None, reraise: bool = True):
         with notify_on_error("Webhook Error", context={"body": body[:200]}):
             handler.handle(body, signature)
     """
+
     def decorator(func):
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
@@ -145,10 +141,11 @@ def notify_on_error(title: str, context: dict = None, reraise: bool = True):
                     error_title=title,
                     error_details=f"{type(e).__name__}: {str(e)}\n\n{_traceback.format_exc()}",
                     context=context or {"Function": func.__name__, "Error": type(e).__name__},
-                    user_id=_uid
+                    user_id=_uid,
                 )
                 if reraise:
                     raise
+
         return wrapper
 
     # 同时支持 with 语句
@@ -160,7 +157,7 @@ def notify_on_error(title: str, context: dict = None, reraise: bool = True):
             notify_admins_error(
                 error_title=title,
                 error_details=f"{type(e).__name__}: {str(e)}\n\n{_traceback.format_exc()}",
-                context=context or {"Error": type(e).__name__}
+                context=context or {"Error": type(e).__name__},
             )
             if reraise:
                 raise
@@ -184,7 +181,7 @@ def notify_on_error(title: str, context: dict = None, reraise: bool = True):
     return _Notifier()
 
 
-def notify_admins_error(error_title: str, error_details: str, context: dict, user_id: str = None, **_):
+def notify_admins_error(error_title: str, error_details: str, context: dict, user_id: str | None = None, **_):
     """
     记录错误通知到 admin panel。
 

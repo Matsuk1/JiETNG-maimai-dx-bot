@@ -1,4 +1,5 @@
 """异步客户端 / Async client（与 sync 客户端 API 形态完全一致，方法都 async）。"""
+
 from __future__ import annotations
 
 import json
@@ -120,8 +121,10 @@ class AsyncSongsResource(_BaseAsyncResource):
     ) -> Union[bytes, dict]:
         format = _image_format(format)
         return await self._client._request(
-            "GET", f"/songs/{song_id}/image",
-            params={"ver": ver, "format": format}, binary=format != "base64",
+            "GET",
+            f"/songs/{song_id}/image",
+            params={"ver": ver, "format": format},
+            binary=format != "base64",
         )
 
 
@@ -138,21 +141,31 @@ class AsyncDxdataResource(_BaseAsyncResource):
 
 class AsyncImagesResource(_BaseAsyncResource):
     async def user_song(
-        self, user_id: str, song_id: str, format: str = "png",
+        self,
+        user_id: str,
+        song_id: str,
+        format: str = "png",
     ) -> Union[bytes, dict]:
         format = _image_format(format)
         return await self._client._request(
-            "GET", f"/users/{user_id}/songs/{song_id}/image",
-            params={"format": format}, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/songs/{song_id}/image",
+            params={"format": format},
+            binary=format != "base64",
         )
 
     async def records(
-        self, user_id: str, command: str = "b50", format: str = "png",
+        self,
+        user_id: str,
+        command: str = "b50",
+        format: str = "png",
     ) -> Union[bytes, dict]:
         format = _image_format(format)
         return await self._client._request(
-            "GET", f"/users/{user_id}/image",
-            params={"command": command, "format": format}, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/image",
+            params={"command": command, "format": format},
+            binary=format != "base64",
         )
 
     async def plate(
@@ -168,7 +181,10 @@ class AsyncImagesResource(_BaseAsyncResource):
             params["filter"] = filter_mode
         params["format"] = format
         return await self._client._request(
-            "GET", f"/users/{user_id}/plate", params=params, binary=format != "base64",
+            "GET",
+            f"/users/{user_id}/plate",
+            params=params,
+            binary=format != "base64",
         )
 
     async def achievement(
@@ -187,7 +203,9 @@ class AsyncImagesResource(_BaseAsyncResource):
             params["filter"] = filter_mode
         params["format"] = format
         return await self._client._request(
-            "GET", f"/users/{user_id}/achievement", params=params,
+            "GET",
+            f"/users/{user_id}/achievement",
+            params=params,
             binary=format != "base64",
         )
 
@@ -195,7 +213,9 @@ class AsyncImagesResource(_BaseAsyncResource):
 class AsyncExportsResource(_BaseAsyncResource):
     async def download(self, user_id: str, fmt: str = "json") -> Tuple[bytes, Optional[str]]:
         return await self._client._request_with_filename(
-            "GET", f"/users/{user_id}/export", params={"fmt": fmt},
+            "GET",
+            f"/users/{user_id}/export",
+            params={"fmt": fmt},
         )
 
     async def save(self, user_id: str, fmt: str = "json", path: Optional[str] = None) -> str:
@@ -259,6 +279,7 @@ class AsyncScoreRecognitionResource(_BaseAsyncResource):
 # 主 async client
 # ============================================================
 
+
 class AsyncjietngClient:
     """异步 JiETNG API 客户端。
 
@@ -321,7 +342,10 @@ class AsyncjietngClient:
         return _check_response(resp)
 
     async def _request_with_filename(
-        self, method: str, path: str, **kwargs: Any,
+        self,
+        method: str,
+        path: str,
+        **kwargs: Any,
     ) -> Tuple[bytes, Optional[str]]:
         resp = await self._http.request(method, path, **kwargs)
         content = _binary_response(resp)

@@ -15,7 +15,6 @@ from modules.export_manager import _build_friendly_name, build_payload, to_json_
 from modules.import_manager import ImportValidationError, import_processed_payload
 from modules.task_runtime import check_rate_limit
 
-
 logger = logging.getLogger(__name__)
 record_transfer_api = Blueprint("record_transfer_api", __name__)
 
@@ -42,10 +41,14 @@ def export_records(user_id):
     content = to_json_bytes(payload) if fmt == "json" else to_xml_bytes(payload)
     filename = _build_friendly_name(payload.get("profile"), fmt)
     track_event("record_export", user_id=user_id, metadata={"format": fmt, "source": "api"})
-    return Response(content, mimetype=f"application/{fmt}", headers={
-        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
-        "Content-Length": str(len(content)),
-    })
+    return Response(
+        content,
+        mimetype=f"application/{fmt}",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+            "Content-Length": str(len(content)),
+        },
+    )
 
 
 @record_transfer_api.route("/api/v2/import/records", methods=["POST", "OPTIONS"])
@@ -58,10 +61,14 @@ def import_records():
     token = request.import_token_info
     user_id = token["user_id"]
     if check_rate_limit(user_id, "api_import_records"):
-        return maimai_session_cors(jsonify({
-            "error": "Rate limited",
-            "message": "Too many import requests. Please retry later.",
-        })), 429
+        return maimai_session_cors(
+            jsonify(
+                {
+                    "error": "Rate limited",
+                    "message": "Too many import requests. Please retry later.",
+                }
+            )
+        ), 429
 
     try:
         result = import_processed_payload(
@@ -71,21 +78,32 @@ def import_records():
         )
         logger.info(
             "[API] Import records: user_id=%s, token_id=%s, best=%s, recent=%s",
-            user_id, token.get("token_id"), result["best_count"], result["recent_count"],
+            user_id,
+            token.get("token_id"),
+            result["best_count"],
+            result["recent_count"],
         )
-        track_event("record_import", user_id=user_id, metadata={
-            "token_id": token.get("token_id"),
-            "best_count": result["best_count"],
-            "recent_count": result["recent_count"],
-            "version": result["version"],
-        })
-        return maimai_session_cors(jsonify({
-            "success": True,
-            "user_id": user_id,
-            "best_count": result["best_count"],
-            "recent_count": result["recent_count"],
-            "version": result["version"],
-            "message": "Records imported successfully.",
-        }))
+        track_event(
+            "record_import",
+            user_id=user_id,
+            metadata={
+                "token_id": token.get("token_id"),
+                "best_count": result["best_count"],
+                "recent_count": result["recent_count"],
+                "version": result["version"],
+            },
+        )
+        return maimai_session_cors(
+            jsonify(
+                {
+                    "success": True,
+                    "user_id": user_id,
+                    "best_count": result["best_count"],
+                    "recent_count": result["recent_count"],
+                    "version": result["version"],
+                    "message": "Records imported successfully.",
+                }
+            )
+        )
     except ImportValidationError as exc:
         return maimai_session_cors(jsonify({"error": "Invalid payload", "message": str(exc)})), 400

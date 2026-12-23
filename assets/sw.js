@@ -1,5 +1,5 @@
 // JiETNG Admin Panel Service Worker
-self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 
 // 收到 Web Push 时显示系统通知

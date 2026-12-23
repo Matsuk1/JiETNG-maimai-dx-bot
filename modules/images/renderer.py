@@ -3,25 +3,34 @@
 The public boundary remains a Pillow image for upload/encoding compatibility.
 No application data is interpreted as HTML; Jinja templates autoescape by default.
 """
+
 import atexit
 import base64
-import os
-import logging
 import gc
+import logging
+import os
+import threading
+import time
 from concurrent.futures import Future
-from queue import Queue, Empty
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-import threading
-import time
+from queue import Empty, Queue
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 
+# Large user backgrounds should not occupy every entry in the shared icon cache.
+MAX_CACHED_IMAGE_BYTES = 256 * 1024
+MAX_RENDER_PIXELS = 40_000_000
+MAX_RENDER_EDGE = 32767
 ROOT = Path(__file__).resolve().parents[2]
-_ENV = Environment(loader=FileSystemLoader(ROOT / 'templates' / 'images'),
-                   autoescape=select_autoescape(['html']), trim_blocks=True, lstrip_blocks=True)
+_ENV = Environment(
+    loader=FileSystemLoader(ROOT / 'templates' / 'images'),
+    autoescape=select_autoescape(['html']),
+    trim_blocks=True,
+    lstrip_blocks=True,
+)
 _queue = Queue()
 _worker_thread = None
 _worker_lock = threading.Lock()
@@ -46,16 +55,26 @@ def file_uri(path):
         path = ROOT / path
     if not path.is_file():
         return ''
-    return _file_uri(str(path), path.stat().st_mtime_ns)
+    stat = path.stat()
+    if stat.st_size > MAX_CACHED_IMAGE_BYTES and path.suffix.lower() != ".ttf":
+        return _encode_file_uri(path)
+    return _file_uri(str(path), stat.st_mtime_ns)
 
 
 @lru_cache(maxsize=128)
 def _file_uri(path, modified):
+    return _encode_file_uri(path)
+
+
+def _encode_file_uri(path):
     import mimetypes
+
+    from modules.images.inputs import MAX_BACKGROUND_PIXELS, open_image
+
     mime = mimetypes.guess_type(path)[0] or 'application/octet-stream'
     if mime.startswith('image/'):
         try:
-            with Image.open(path) as asset:
+            with open_image(path, max_pixels=MAX_BACKGROUND_PIXELS) as asset:
                 asset.verify()
         except (OSError, ValueError):
             logging.getLogger(__name__).warning('Invalid optional image asset: %s', path)
@@ -65,6 +84,7 @@ def _file_uri(path, modified):
 
 def template(name, skin=None, **data):
     from modules.images.skins import current_skin, resolve_template
+
     skin = current_skin() if skin is None else skin
     return _ENV.get_template(resolve_template(name, skin)).render(**data)
 
@@ -87,17 +107,33 @@ def _close_browser():
 def _ensure_page(width, height):
     global _playwright, _browser, _page
     from playwright.sync_api import sync_playwright
+
     if _browser is None or not _browser.is_connected():
         _close_browser()
         _playwright = sync_playwright().start()
         _browser = _playwright.chromium.launch(headless=True)
     if _page is None or _page.is_closed():
-        _page = _browser.new_page(viewport={'width': width, 'height': height or 800},
-                                 device_scale_factor=1, reduced_motion='reduce')
+        _page = _browser.new_page(
+            viewport={'width': width, 'height': height or 800}, device_scale_factor=1, reduced_motion='reduce'
+        )
         _page.route('**/*', lambda route: route.abort())
         _page.set_default_timeout(30000)
-        _page.set_content(template('document.html', body='', width=width, height=height,
-                                   font=file_uri('assets/fonts/line_seed_jietng.ttf')))
+        _page.set_content(
+            template(
+                'document.html',
+                body='',
+                width=width,
+                height=height,
+                font=file_uri('assets/fonts/line_seed_jietng.ttf'),
+            )
+        )
+
+
+def _check_dimensions(width, height):
+    if min(width, height) < 1:
+        raise ValueError("Image dimensions must be positive")
+    if max(width, height) > MAX_RENDER_EDGE or width * height > MAX_RENDER_PIXELS:
+        raise ValueError("Image exceeds the rendering size limit")
 
 
 def _screenshot(body, width, height):
@@ -107,13 +143,16 @@ def _screenshot(body, width, height):
     ready = time.perf_counter()
     try:
         _page.set_viewport_size({'width': width, 'height': min(height or 800, 2000)})
-        _page.evaluate("""({body,width,height}) => {
+        _page.evaluate(
+            """({body,width,height}) => {
             const root = document.getElementById('image-root');
             root.style.width = width + 'px';
             root.style.height = height ? height + 'px' : 'auto';
             root.innerHTML = body;
-        }""", dict(body=body, width=width, height=height))
-        _page.evaluate("""async () => {
+        }""",
+            dict(body=body, width=width, height=height),
+        )
+        measured_height = _page.evaluate("""async () => {
             await document.fonts.ready;
             await Promise.all([...document.images].map(img => img.decode()));
             // Binary-search all overflowing labels together. Each round writes
@@ -142,14 +181,19 @@ def _screenshot(body, width, height):
                 }
                 pending = pending.filter(item => item.low < item.high);
             }
+            return Math.ceil(document.getElementById('image-root').getBoundingClientRect().height);
         }""")
+        _check_dimensions(width, measured_height)
         laid_out = time.perf_counter()
-        png = _page.locator('#image-root').screenshot(type='png', omit_background=True,
-                                                     animations='disabled')
+        png = _page.locator('#image-root').screenshot(type='png', omit_background=True, animations='disabled')
         logging.getLogger(__name__).info(
             '[Renderer] render: width=%s height=%s browser=%.3fs layout_assets=%.3fs screenshot=%.3fs png_kb=%.1f',
-            width, height or 'auto', ready-started, laid_out-ready,
-            time.perf_counter()-laid_out, len(png)/1024,
+            width,
+            height or 'auto',
+            ready - started,
+            laid_out - ready,
+            time.perf_counter() - laid_out,
+            len(png) / 1024,
         )
         return png
     except Exception:
@@ -164,8 +208,7 @@ def _screenshot(body, width, height):
 def render_html(body, width, height=None):
     width = int(width)
     height = int(height) if height is not None else None
-    if width < 1 or (height is not None and height < 1):
-        raise ValueError('Image dimensions must be positive')
+    _check_dimensions(width, height if height is not None else 1)
     if not _slots.acquire(timeout=60):
         raise TimeoutError('Image renderer is busy; retry later')
     try:
@@ -174,14 +217,15 @@ def render_html(body, width, height=None):
             if _worker_thread is None:
                 _worker_thread = threading.Thread(target=_work, name='image-renderer', daemon=True)
                 _worker_thread.start()
-        future = Future()
-        future.render_enqueued_at = time.perf_counter()
-        _queue.put((future, body, width, height))
+            # Submit under the shutdown lock so the sentinel cannot overtake this job.
+            future = Future()
+            future.render_enqueued_at = time.perf_counter()
+            _queue.put((future, body, width, height))
         png = future.result()
+        with BytesIO(png) as buffer, Image.open(buffer) as image:
+            return image.convert('RGBA')
     finally:
         _slots.release()
-    with Image.open(BytesIO(png)) as image:
-        return image.convert('RGBA')
 
 
 def render_template(name, width, height=None, **data):
@@ -210,18 +254,25 @@ def _work():
                         _ensure_page(800, 800)
                         logging.getLogger(__name__).info('[Renderer] Rebuilt idle browser')
                 except Exception:
-                    logging.getLogger(__name__).exception('[Renderer] Idle browser rebuild failed; next render will retry')
+                    logging.getLogger(__name__).exception(
+                        '[Renderer] Idle browser rebuild failed; next render will retry'
+                    )
                     try:
                         _close_browser()
                     except Exception:
-                        logging.getLogger(__name__).exception('[Renderer] Failed to close browser after rebuild error')
+                        logging.getLogger(__name__).exception(
+                            '[Renderer] Failed to close browser after rebuild error'
+                        )
                 continue
             if item is None:
+                _queue.task_done()
                 return
             future, body, width, height = item
             queued_at = getattr(future, 'render_enqueued_at', None)
             if queued_at is not None:
-                logging.getLogger(__name__).info('[Renderer] queue_wait=%.3fs', time.perf_counter()-queued_at)
+                logging.getLogger(__name__).info(
+                    '[Renderer] queue_wait=%.3fs', time.perf_counter() - queued_at
+                )
             try:
                 future.set_result(_screenshot(body, width, height))
             except Exception as exc:
@@ -230,6 +281,7 @@ def _work():
                 # A waiting worker must not retain the previous HTML or PNG
                 # through its Future, including after inference errors.
                 del item, future, body
+                _queue.task_done()
     finally:
         _close_browser()
 

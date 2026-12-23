@@ -49,8 +49,7 @@ def migrate_legacy_image_skins() -> int:
                 "UPDATE users SET data = JSON_SET(data, %s, CAST(%s AS JSON)), "
                 "updated_at = CURRENT_TIMESTAMP "
                 "WHERE JSON_UNQUOTE(JSON_EXTRACT(data, %s)) IN (%s, %s)",
-                ('$.image_skin', _encode_json('origin'), '$.image_skin',
-                 'claude', 'default'),
+                ('$.image_skin', _encode_json('origin'), '$.image_skin', 'claude', 'default'),
             )
             migrated = cursor.rowcount
         logger.info("[UserDB] Migrated %s legacy image skin selections to Origin", migrated)
@@ -71,6 +70,48 @@ def load_all_users() -> dict:
     except Exception:
         logger.exception("[UserDB] Failed to load users")
         raise
+
+
+def user_region_counts() -> tuple[int, int, int]:
+    """Return total, Japanese and international user counts without loading user documents."""
+    with database_cursor() as (_, cursor):
+        cursor.execute("""
+            SELECT COUNT(*),
+                   COUNT(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.version')) = 'jp' THEN 1 END),
+                   COUNT(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.version')) = 'intl' THEN 1 END)
+            FROM users
+        """)
+        return cursor.fetchone()
+
+
+def load_user_page(*, offset, limit, query, fallback_nickname):
+    """Keep at most one page of user documents, including during a nickname search."""
+    page = []
+    total = 0
+    with database_cursor(stream=bool(query)) as (_, cursor):
+        # Binary order matches the Python string sort used by the admin panel.
+        sql = "SELECT user_id, data FROM users ORDER BY BINARY user_id"
+        if query:
+            # Match the same derived nicknames and Unicode lowercasing as the UI.
+            cursor.execute(sql)
+        else:
+            cursor.execute("SELECT COUNT(*) FROM users")
+            total = cursor.fetchone()[0]
+            if offset >= total:
+                return page, total
+            cursor.execute(sql + " LIMIT %s OFFSET %s", (limit, offset))
+        while row := cursor.fetchone():
+            user_id, data = row
+            user = _decode_json(data)
+            nickname = user.get("nickname") or fallback_nickname(user_id)
+            if query:
+                if query not in user_id.lower() and query not in str(nickname).lower():
+                    continue
+                total += 1
+                if total <= offset or len(page) >= limit:
+                    continue
+            page.append((user_id, nickname, user))
+    return page, total
 
 
 def _save_user(cursor: Any, user_id: str, user_data: dict) -> None:

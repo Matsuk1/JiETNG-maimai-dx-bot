@@ -4,7 +4,8 @@
 生成权限请求的Flex消息，包含"承認"（同意）和"拒否"（拒绝）按钮
 """
 
-from linebot.v3.messaging import FlexMessage, FlexContainer
+from linebot.v3.messaging import FlexContainer, FlexMessage
+
 from modules.i18n import language_catalog, select_text
 from modules.messages.layout import (
     COLOR_BORDER,
@@ -24,7 +25,7 @@ def _text(key, user_id, **values):
     return text.format(**values) if values else text
 
 
-def generate_perm_request_message(requests: list, user_id: str = None) -> FlexMessage:
+def generate_perm_request_message(requests: list, user_id: str | None = None) -> FlexMessage:
     """
     生成权限请求 Flex 消息。
 
@@ -62,23 +63,23 @@ def generate_perm_request_message(requests: list, user_id: str = None) -> FlexMe
                     "size": "sm",
                     "weight": "bold",
                     "wrap": True,
-                    "maxLines": 2
+                    "maxLines": 2,
                 },
                 {
                     "type": "text",
                     "text": f"Token: {req.get('token_id', 'N/A')}",
                     "size": "xxs",
                     "color": COLOR_TEXT_PRIMARY,
-                    "margin": "xs"
+                    "margin": "xs",
                 },
                 {
                     "type": "text",
                     "text": req.get("timestamp", ""),
                     "size": "xs",
                     "color": COLOR_TEXT_MUTED,
-                    "margin": "xs"
-                }
-            ]
+                    "margin": "xs",
+                },
+            ],
         }
 
         # 按钮行
@@ -108,7 +109,7 @@ def generate_perm_request_message(requests: list, user_id: str = None) -> FlexMe
                     style="secondary",
                     color=COLOR_DANGER,
                 ),
-            ]
+            ],
         }
 
         request_rows.append(info_box)
@@ -116,11 +117,13 @@ def generate_perm_request_message(requests: list, user_id: str = None) -> FlexMe
 
         # 添加分隔线（除了最后一个）
         if idx < len(requests) - 1:
-            request_rows.append({
-                "type": "separator",
-                "margin": "md",
-                "color": COLOR_BORDER,
-            })
+            request_rows.append(
+                {
+                    "type": "separator",
+                    "margin": "md",
+                    "color": COLOR_BORDER,
+                }
+            )
 
     # 获取标题和副标题
     title = _text("perm_request_notification_title_text", user_id)
@@ -143,5 +146,5 @@ def generate_perm_request_message(requests: list, user_id: str = None) -> FlexMe
 
     return FlexMessage(
         alt_text=_text("perm_request_notification_alt_text", user_id, count=len(requests)),
-        contents=FlexContainer.from_dict(bubble)
+        contents=FlexContainer.from_dict(bubble),
     )

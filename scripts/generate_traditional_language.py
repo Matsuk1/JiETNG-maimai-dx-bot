@@ -1,16 +1,14 @@
 """Regenerate the static Traditional Chinese message catalog."""
 
+import sys
 from pathlib import Path
 from pprint import pformat
-import sys
-
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from languages.zh import MESSAGE_TEXTS  # noqa: E402
 from languages.traditional import to_traditional  # noqa: E402
-
+from languages.zh import MESSAGE_TEXTS  # noqa: E402
 
 START = "# BEGIN GENERATED MESSAGE TEXTS"
 END = "# END GENERATED MESSAGE TEXTS"

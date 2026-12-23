@@ -375,31 +375,37 @@ JiETNG/
 ├── requirements.txt           # Python 依存関係
 ├── records_db.sql             # データベーススキーマ
 ├── modules/                   # 機能モジュール
-│   ├── api/                   # Flask API Blueprint と開発者認証
+│   ├── application.py         # Flask アプリ作成・ルート登録・サービス設定
+│   ├── api/                   # Web ページ、LINE Webhook と HTTP API
 │   ├── backup_manager.py      # バックアップ管理
 │   ├── bindtoken_manager.py   # バインドトークン管理
+│   ├── catalog/               # 楽曲データの検証、レポートと修正
 │   ├── commands/              # コマンドルーティング、解析、ヘルプ、設定
 │   ├── config_loader.py       # 設定ローダー
 │   ├── dbpool_manager.py      # データベース接続プール
 │   ├── devtoken_manager.py    # 開発者トークン管理
 │   ├── dxdata_manager.py      # 楽曲データ管理
 │   ├── event_tracker.py       # ビジネスイベント追跡と指標集計
+│   ├── image_orchestrator.py  # 画像生成と検索処理
 │   ├── images/                # 画像レンダリング・スキン・キャッシュ・アップロード
-│   ├── json_encrypt.py        # 暗号化ツール
+│   ├── line_client.py         # LINE API 設定、ダウンロードと操作
 │   ├── line_messenger.py      # LINE メッセージ送信
-│   ├── maimai_manager.py      # Maimai API インターフェース
+│   ├── maimai/                # 成績、フレンド、店舗と公式楽曲リスト
+│   ├── maimai_manager.py      # ログイン、Aime 選択とタイムアウト
+│   ├── maimai_sync.py         # アカウント認証と成績同期
 │   ├── memory_manager.py      # メモリ管理とクリーンアップ
-│   ├── messages/              # 多言語メッセージ管理
+│   ├── messages/              # LINE イベント、ポストバックと多言語メッセージ
 │   ├── notice_manager.py      # お知らせシステム
 │   ├── notification_manager.py # システム通知管理（Web Push）
 │   ├── perm_request_generator.py  # 権限リクエスト生成器
 │   ├── perm_request_handler.py    # 権限リクエストハンドラー
 │   ├── record_manager.py      # データベース操作
+│   ├── runtime/               # キュー、起動・終了処理と稼働状況
 │   ├── score_recognition/     # スコア OCR ランタイムパイプラインとモデル
 │   ├── song_matcher.py        # 楽曲検索（あいまい一致対応）
 │   ├── storelist_generator.py # 設置店舗リスト生成（Flex Message）
 │   ├── system_checker.py      # システム自己診断
-│   ├── tip_ad_manager.py      # 更新後ヒント/広告管理
+│   ├── task_runtime.py        # タスク実行、タイムアウト、頻度制限と追跡
 │   └── user_manager.py        # ユーザー管理 + ニックネームキャッシュ
 ├── templates/                 # HTML テンプレート
 │   ├── admin_login.html       # 管理者ログインページ

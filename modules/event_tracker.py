@@ -11,6 +11,7 @@ import queue
 import threading
 import time
 from datetime import datetime, timedelta
+
 from modules.dbpool_manager import database_cursor
 
 # events 表保留天数（超过后由后台任务清理）
@@ -88,7 +89,10 @@ def _flush_batch(batch):
         _record_health(retried=retried, dropped=dropped, error=error)
         logger.error(
             "[EventTracker] batch insert failed: size=%s retried=%s dropped=%s error=%s",
-            len(batch), retried, dropped, error,
+            len(batch),
+            retried,
+            dropped,
+            error,
         )
         if retried:
             time.sleep(min(2 ** max(item[3] for item in batch), 8))
@@ -200,17 +204,13 @@ def purge_old_events(retention_days: int = EVENTS_RETENTION_DAYS) -> int:
                 if affected < 5000:
                     break
         if total:
-            logger.info(
-                "[EventTracker] purged %s old events (> %sd)", total, retention_days
-            )
+            logger.info("[EventTracker] purged %s old events (> %sd)", total, retention_days)
     except Exception as e:
         logger.error("[EventTracker] purge_old_events failed: %s", e)
     return total
 
 
-def track_event(
-    event_type: str, user_id: str | None = None, metadata: dict | None = None
-):
+def track_event(event_type: str, user_id: str | None = None, metadata: dict | None = None):
     """记录一个业务事件（非阻塞）。队列满或序列化失败时静默丢弃。"""
     if _stop_event.is_set():
         return
@@ -250,11 +250,7 @@ def _scalar(cursor, sql, args=()):
 def _activity_stats(cursor, date_filter, args=()):
     def count(event_type, *, distinct=False, success=False):
         field = "DISTINCT user_id" if distinct else "*"
-        success_filter = (
-            " AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.success')) = 'true'"
-            if success
-            else ""
-        )
+        success_filter = " AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.success')) = 'true'" if success else ""
         return _scalar(
             cursor,
             f"SELECT COUNT({field}) FROM events WHERE event_type=%s AND {date_filter}{success_filter}",
@@ -313,10 +309,7 @@ def _image_command_breakdown(cursor, date_filter, args=()):
         "GROUP BY cmd ORDER BY cnt DESC",
         args,
     )
-    return [
-        {"command": command or "unknown", "count": count}
-        for command, count in cursor.fetchall()
-    ]
+    return [{"command": command or "unknown", "count": count} for command, count in cursor.fetchall()]
 
 
 _stats_cache_lock = threading.Lock()
@@ -386,7 +379,6 @@ def _compute_business_stats() -> tuple[dict, bool]:
     }
     try:
         with database_cursor() as (_, cursor):
-
             # DAU / WAU / MAU（active = 产生任意事件的 distinct user_id）
             # 今日数据是部分日，昨日同一时刻才是可比的基线
             out["dau_same_time_yesterday"] = _scalar(
@@ -427,9 +419,7 @@ def _compute_business_stats() -> tuple[dict, bool]:
                 sync_success_rate=activity["sync_success_rate"],
                 today_sync_failures=activity["sync_failures"],
             )
-            out["image_command_breakdown"] = _image_command_breakdown(
-                cursor, "ts >= CURDATE()"
-            )
+            out["image_command_breakdown"] = _image_command_breakdown(cursor, "ts >= CURDATE()")
 
             # DAU 近 30 天（按日聚合，日期全部由 DB 侧生成以避免进程与 DB 时区错位）
             cursor.execute("""
@@ -506,14 +496,10 @@ def get_hourly_stats(date_str):
             date_filter = "DATE(ts) = %s"
             args = (date_str,)
             result["hourly"] = _hourly_distribution(cursor, date_filter, args)
-            result["image_command_breakdown"] = _image_command_breakdown(
-                cursor, date_filter, args
-            )
+            result["image_command_breakdown"] = _image_command_breakdown(cursor, date_filter, args)
             result.update(_activity_stats(cursor, date_filter, args))
     except Exception as e:
         result["ok"] = False
-        logger.error(
-            "[EventTracker] get_hourly_stats failed: date=%s error=%s", date_str, e
-        )
+        logger.error("[EventTracker] get_hourly_stats failed: date=%s error=%s", date_str, e)
 
     return result
