@@ -270,6 +270,9 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
                     f"https://jietng.org/{lang}/guide/getting-started"]
             assert any(n.get("clipboardText") for n in walk(card))
             assert not any(n.get("type")=="message" for n in walk(card))
+    from shared.channel_protocol import CHAT_RANKS
+    all_scores = command_help_message("best", "zh")
+    assert set(CHAT_RANKS) <= {n.get("clipboardText") for n in walk(all_scores)}
     policy = {"best50":{"prefix":"!"},"best40":{"hidden":True}}
     card = command_help_message("best","zh",policy)
     samples = [n.get("clipboardText") for n in walk(card)]

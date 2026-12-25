@@ -13,6 +13,7 @@ from modules.commands.command_help import HELP_INDEX_WORDS, detect_missing_param
 from modules.commands.mention_parser import clean_message_text
 from modules.dbpool_manager import database_cursor
 from modules.platform import store
+from shared.channel_protocol import chat_command
 
 logger = logging.getLogger(__name__)
 
@@ -20,11 +21,8 @@ logger = logging.getLogger(__name__)
 COMMANDS = {
     "help": ("使用帮助", "help"),
     "login": ("网页登录", "login"),
-    "link": ("关联账号", "link"),
     "lang": ("显示语言", "lang {arg}"),
-    "bind": ("绑定游戏", "bind"),
-    "rebind": ("更换绑定", "rebind"),
-    "unbind_prompt": ("解除绑定", "unbind"),
+    "bind": ("绑定账号", "bind"),
     "settings": ("账号设置", "settings"),
     "profile": ("玩家资料", "profile"),
     "maimai_update": ("同步成绩", "update"),
@@ -59,7 +57,7 @@ COMMANDS = {
     **{mode: (aliases[0].upper(), aliases[0] + " {arg}") for aliases, mode in RANK_COMMANDS.items()},
 }
 RANKS = {alias: mode for aliases, mode in RANK_COMMANDS.items() for alias in aliases}
-PLAYER = {"login", "link", "lang", "song", "recent", "scores", "help"}
+PLAYER = {"login", "bind", "settings", "lang", "song", "recent", "scores", "help"}
 DEFAULT = dict(
     enabled=True,
     private=True,
@@ -80,7 +78,9 @@ def active():
 
 def config(provider):
     row = store.one("SELECT revision, rules FROM channel_rules WHERE provider=%s", (provider,))
-    return (row[0], json.loads(row[1])) if row else ("", {})
+    if not row:
+        return "", {}
+    return row[0], {key: rule for key, rule in json.loads(row[1]).items() if key in COMMANDS}
 
 
 def save(provider, revision, updates):
@@ -208,7 +208,7 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
         name = "nearby"
     else:
         name, is_help = identify(
-            original.lstrip("/").strip() if player else text.removeprefix("/").strip(), player
+            chat_command((original if player else text).removeprefix("/").strip()), player
         )
         for key, rule in rules.items():
             prefix = rule["prefix"]
@@ -230,7 +230,7 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
             if custom:
                 break
             if prefix and rule["builtin"]:
-                actual, helped = identify(candidate, player)
+                actual, helped = identify(chat_command(candidate), player)
                 if actual == key:
                     name, is_help, original, custom = (
                         key,
@@ -260,7 +260,7 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
         provider in {"discord", "qq"}
         and scope != "user"
         and name
-        in {"rebind", "unbind_prompt", "export", "maimai_update"}
+        in {"settings", "bind", "export", "maimai_update"}
     ):
         from modules.platform.locale import translate
 
@@ -273,8 +273,8 @@ def help_policy(rules, private):
     """Expose only the effective public trigger, never the operator's full rule."""
     result = {}
     if not private:
-        for key in ("login", "link", "lang", "settings", "recent", "scores", "song", "refreshmenu",
-                    "rebind", "bind", "unbind_prompt", "export", "profile", "maimai_update"):
+        for key in ("login", "lang", "settings", "recent", "scores", "song", "refreshmenu",
+                    "bind", "export", "profile", "maimai_update"):
             result[key] = {"hidden": True}
     for key, rule in rules.items():
         if key in result or key not in COMMANDS:

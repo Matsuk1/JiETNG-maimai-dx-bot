@@ -267,7 +267,7 @@ def test_channels_recovery_friends(app, monkeypatch):
 
     assert c.post("/internal/v3/channels/line").status_code == 401
     assert "私聊" in msg("login", False)
-    assert "link" in msg("help")
+    assert "bind" in msg("help") and "link ·" not in msg("help")
     assert accounts.by_identity("line", sub) is None
     raw = msg("link").splitlines()[-1]
     channels.link(aid, raw)
@@ -345,7 +345,7 @@ def test_all_locales_web_and_line(app):
                 result = channels.execute("line", sub, name)
                 assert result["language"] == code
                 flex = line_ui.view(result)[0]
-                if result.get("failed") or name in ("b50", "recent", "link"):
+                if result.get("failed") or name in ("b50", "recent"):
                     assert flex["type"] == "text" and flex["text"].strip()
                     assert sub not in flex["text"]
                     continue
@@ -1967,7 +1967,8 @@ def test_web_binding_uses_current_session_and_rejects_stale_tabs(app,monkeypatch
     assert fetch.await_count==2
 
 
-def test_reusable_chat_binding_entry(app):
+def test_reusable_chat_binding_entry(app, monkeypatch):
+    monkeypatch.setenv("JIETNG_WEB_LINE_LOGIN", "1")
     subject = "U"+secrets.token_hex(16)
     first = channels.execute("line", subject, "bind")
     assert first["url"].endswith("/player/bind") and "token" not in first["url"]
@@ -2269,7 +2270,8 @@ def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
     assert c.post("/account/connect", data=dict(data, revision="old")).status_code == 400
     assert c.post("/account/connect", data=data).location == "/player/settings"
     assert accounts.by_identity("qq", sub).account_id == aid
-    assert "url" not in channels.execute("qq", sub, "link")
+    for command in ("link", "bind", "rebind", "unbind", "settings"):
+        assert channels.execute("qq", sub, command)["url"].endswith("/player/settings")
     settings = c.get("/player/settings").text
     assert "解除 QQ 机器人关联" in settings and 'href="/account/qq"' not in settings
     assert "QQ Bot" in settings.split(">客户端</h2>")[1]
@@ -2422,11 +2424,12 @@ def test_qq_help_respects_command_settings(app):
     rules = dict(best50=dict(control.DEFAULT, enabled=False),
                  login=dict(control.DEFAULT, builtin=False, aliases=["web"]))
     help_data = channels.execute("qq", sub, "help", False, rules=rules)
-    assert "b50" not in help_data["text"].splitlines()[1].split(" · ")
+    assert "b50" not in help_data["text"].split()
+    assert "ab50" in help_data["text"].split()
     assert "link ·" not in help_data["text"] and "export" not in help_data["text"]
-    assert "web ·" in help_data["text"] and "ai-rec" in help_data["text"]
+    assert "web ·" in help_data["text"] and "ai-rec" not in help_data["text"]
     assert any(item.get("login") for item in help_data["shortcuts"])
-    assert "nearby" in channels.execute("qq", sub, "help", True)["text"]
+    assert "nearby" not in channels.execute("qq", sub, "help", True)["text"]
 
 
 
@@ -2455,3 +2458,35 @@ def test_qq_group_cannot_execute_account_writes_even_without_dashboard(app, monk
         assert response.status_code == 200
         assert "私聊" in response.json["messages"][0]["text"]
     handler.assert_not_called()
+
+def test_shared_chat_help_and_policy(app, monkeypatch):
+    from modules.platform import control
+    from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, chat_command
+    from modules.commands.registry import CORE_COMMANDS
+
+    monkeypatch.setenv("JIETNG_WEB_LINE_LOGIN", "1")
+    subjects = {"line": "U" + secrets.token_hex(16), "qq": secrets.token_hex(16), "discord": "123456789012345678"}
+    assert len(CHAT_RANKS) == 12
+    menus = []
+    for provider, subject in subjects.items():
+        menu = channels.execute(provider, subject, "help")["text"]
+        menus.append(menu)
+        assert not any(word in menu.split() for word in ("link", "unbind", "rebind", "nearby"))
+        for name, key, arg, _ in CHAT_COMMANDS:
+            cmd = f"{name} {arg}".strip()
+            if key != "help":
+                assert name in menu.split()
+            data = dict(scope="user", text=cmd)
+            decision = control.match({}, data, "zh", provider=provider, player=key in control.PLAYER)
+            assert decision.name == key, (provider, cmd)
+            if key not in control.PLAYER and name != "rec":
+                expected = "b_records" if name in CHAT_RANKS else key
+                assert next(c.name for c in CORE_COMMANDS if c.try_match(chat_command(cmd)) is not None) == expected
+        for old, new in (("link", "bind"), ("rebind", "settings"), ("unbind", "settings")):
+            rules = {new: dict(control.DEFAULT, enabled=False)}
+            assert not control.match(rules, dict(scope="user", text=old), "zh", provider=provider).allowed
+            assert channels.execute(provider, subject, old)["command"] == new
+    assert len(set(menus)) == 1
+    assert chat_command("prog 14 sss -uc") == "14 sss prog -uc"
+    assert chat_command("record Song - Remix") == "Song - Remix record"
+    assert chat_command("Last Samurai record") == "Last Samurai record"

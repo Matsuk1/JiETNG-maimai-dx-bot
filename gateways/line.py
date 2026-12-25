@@ -364,10 +364,10 @@ def process(event):
         result = response.json()
         if result.get("suppressed"):
             return
-        if player in ("login", "link") and result.get("url"):
+        if player == "login" and result.get("url"):
             result["url"] = account_url("login", result["url"])
         if player in ("settings", "bind") and result.get("url"):
-            result["url"] = account_url(player, result["url"])
+            result["url"] = account_url(result.get("command", player), result["url"])
         matches = result.get("songs") or []
         if player.lower().startswith("song ") and len(matches) == 1:
             action = commands.parse_action("search-song " + matches[0]["id"])

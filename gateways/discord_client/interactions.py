@@ -6,10 +6,11 @@ import logging
 import discord
 from discord import app_commands
 
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS
+
 log = logging.getLogger("jietng.gateway")
-RANKS = "b50 b40 b35 b15 ab35 ab50 ap50 fdx50 r50 idlb50 s50 unknown".split()
 LABELS = {
-    "account": (
+    "login": (
         "Sign in with Discord on JiETNG",
         "在网页用 Discord 登录",
         "在網頁用 Discord 登入",
@@ -17,33 +18,20 @@ LABELS = {
         "Discord로 웹 로그인",
     ),
     "settings": ("Account settings", "账号设置", "帳號設定", "アカウント設定", "계정 설정"),
-    "bind": ("Link game data", "绑定游戏账号", "綁定遊戲帳號", "ゲーム連携", "게임 연동"),
-    "rebind": ("Change game account", "更换绑定", "更換綁定", "連携を変更", "연동 변경"),
-    "unbind": ("Unlink game account", "解除绑定", "解除綁定", "連携解除", "연동 해제"),
-    "profile": ("Profile", "账号详情", "帳號詳情", "アカウント詳細", "계정 정보"),
-    "sync": ("Sync scores", "同步成绩", "同步成績", "スコア同期", "기록 동기화"),
+    "bind": ("Link account", "绑定账号", "綁定帳號", "アカウント連携", "계정 연동"),
+    "update": ("Sync scores", "同步成绩", "同步成績", "スコア同期", "기록 동기화"),
     "friends": ("Friends", "好友", "好友", "フレンド", "친구"),
     "recent": ("Recent plays", "最近游玩", "最近遊玩", "プレイ履歴", "최근 플레이"),
     "help": ("Help", "帮助", "幫助", "ヘルプ", "도움말"),
-    "status": ("Service status", "服务状态", "服務狀態", "稼働状況", "서비스 상태"),
+    "random": ("Random song", "随机选曲", "隨機選曲", "ランダム選曲", "랜덤 선곡"),
     "song": ("Find songs", "查歌", "查歌", "楽曲検索", "곡 검색"),
-    "info": ("Song details", "曲目详情", "曲目詳情", "楽曲詳細", "곡 정보"),
     "record": ("Song scores", "单曲成绩", "單曲成績", "楽曲スコア", "곡 기록"),
-    "achievement": ("Progress", "达成进度", "達成進度", "達成状況", "달성 현황"),
+    "prog": ("Progress", "达成进度", "達成進度", "達成状況", "달성 현황"),
     "plate": ("Plate progress", "姓名框进度", "姓名框進度", "プレート進捗", "플레이트 진행도"),
-    "lang": ("Language", "语言", "語言", "言語", "언어"),
     "rec": ("Read a screenshot", "识别成绩截图", "辨識成績截圖", "スコア画像認識", "기록 이미지 인식"),
-    "export": ("Export scores", "导出成绩", "匯出成績", "スコア出力", "기록 내보내기"),
     "jietng": ("Run a command", "执行命令", "執行指令", "コマンド実行", "명령 실행"),
 }
-QUERIES = {
-    "song": "song {}",
-    "info": "{} info",
-    "record": "{} record",
-    "achievement": "{} prog",
-    "plate": "{} plate",
-    "lang": "lang {}",
-}
+QUERIES = {name for name, _, arg, _ in CHAT_COMMANDS if arg and name != "random"}
 
 
 class Translator(app_commands.Translator):
@@ -125,8 +113,8 @@ def install(tree, gateway):
         if name in QUERIES:
 
             async def invoke(ctx: discord.Interaction, query: str):
-                await respond(ctx, QUERIES[name].format(query.strip()))
-        elif name in RANKS:
+                await respond(ctx, f"{name} {query.strip()}")
+        elif name in CHAT_RANKS or name == "random":
 
             async def invoke(ctx: discord.Interaction, options: str = ""):
                 await respond(ctx, f"{name} {options}".strip())
@@ -135,20 +123,15 @@ def install(tree, gateway):
             async def invoke(ctx: discord.Interaction):
                 await respond(ctx, name)
 
-        tree.command(name=name, description=name.upper() if name in RANKS else description(name))(invoke)
+        tree.command(name=name, description=name.upper() if name in CHAT_RANKS else description(name))(invoke)
 
-    for name in [*RANKS, *LABELS]:
-        if name not in {"rec", "export", "jietng"}:
+    for name, *_ in CHAT_COMMANDS:
+        if name != "rec":
             add(name)
 
     @tree.command(name="rec", description=description("rec"))
     async def recognize(ctx: discord.Interaction, image: discord.Attachment):
         await respond(ctx, "rec", image)
-
-    @tree.command(name="export", description=description("export"))
-    @app_commands.choices(format=[app_commands.Choice(name=x.upper(), value=x) for x in ("json", "xml")])
-    async def download(ctx: discord.Interaction, format: str = "json"):
-        await respond(ctx, "export " + format)
 
     @tree.command(name="jietng", description=description("jietng"))
     async def custom(ctx: discord.Interaction, command: str, image: discord.Attachment | None = None):

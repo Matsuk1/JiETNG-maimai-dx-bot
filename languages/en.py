@@ -238,11 +238,7 @@ TEXTS["main"] = {
 
 # BEGIN COMMAND HELP
 TEXTS["command_help"] = {
-    'bind': '命令: bind\n'
-    '说明: Return a one-time SEGA account binding URL for first-time linking.\n'
-    '参数: No arguments: send bind as-is.\n'
-    'Restriction: private chat only; group chats receive a safety warning.\n'
-    '示例: bind',
+    'bind': 'bind\nSend bind privately to link this client. If already linked, open account settings.',
     'calc_notes': '命令: calc <tap> <hold> <slide> [touch] <break>\n'
     '说明: Calculate per-note score values from note counts.\n'
     '参数: Required: <tap> <hold> <slide> <break>; with 4 numbers, they are parsed as '
@@ -334,12 +330,6 @@ TEXTS["command_help"] = {
     'Restriction: values outside 1.0-15.0 or non-numeric input return an input error.\n'
     '示例: rc 14\n'
     'rc 13.6',
-    'rebind': '命令: rebind\n'
-    '说明: Return an account edit URL for updating an already linked SEGA account.\n'
-    '参数: No arguments: send rebind as-is.\n'
-    'Requirement: a SEGA account must already be linked.\n'
-    'Restriction: private chat only.\n'
-    '示例: rebind',
     'refreshmenu': '命令: refreshmenu\n'
     "说明: Re-link the sender's LINE Rich Menu based on current binding state.\n"
     '参数: No arguments: send refreshmenu as-is.\n'
@@ -375,12 +365,7 @@ TEXTS["command_help"] = {
     'Restriction: private chat only to prevent group spam.\n'
     '示例: designer Jack\n'
     'designer chart 2',
-    'settings': '命令: settings\n'
-    '说明: Return your settings page URL for timezone, language, background image, privacy, '
-    'and other options.\n'
-    '参数: No arguments: send settings as-is.\n'
-    'Restriction: private chat only.\n'
-    '示例: settings',
+    'settings': 'settings\nOpen account settings to manage preferences or change or remove the game link.',
     'song_info': '命令: [<song>] info\n'
     '说明: Show song details, chart data, and BPM; you can also reply to a result image '
     'with info to recognize its title.\n'
@@ -398,13 +383,6 @@ TEXTS["command_help"] = {
     '说明: Show bot service status, including uptime, task queues, and system resources.\n'
     '参数: No arguments: send status as-is.\n'
     '示例: status',
-    'unbind_prompt': '命令: unbind\n'
-    '说明: Return a one-time SEGA account unlink URL. Account data is removed only '
-    'after browser confirmation.\n'
-    '参数: No arguments: send unbind as-is.\n'
-    'Requirement: a SEGA account or Import Token account must already be linked.\n'
-    'Restriction: private chat only.\n'
-    '示例: unbind',
     'version_songs': '命令: <version> ver\n'
     '说明: Show the song list for a version.\n'
     '参数: Required: <version>, placed before ver; accepts full version names '

@@ -498,3 +498,18 @@ def test_liff_token_retry_is_bounded(client, monkeypatch, case):
             expected.append(entry + "&reauth=1")
         assert logins == expected and len(attempts) == len(expected)
         browser.close()
+
+
+def test_line_rank_aliases_and_options_reach_core(client, monkeypatch):
+    from shared.channel_protocol import RANK_COMMANDS
+
+    core = Mock(return_value=Mock(status_code=200, json=lambda: dict(messages=[])))
+    monkeypatch.setattr(line, "core", core)
+    for aliases in RANK_COMMANDS:
+        for alias in aliases:
+            for suffix in ("", " -diff master"):
+                text = alias + suffix
+                line.process(dict(source=dict(type="user", userId=UID), replyToken="token",
+                                  type="message", message=dict(type="text", text=text)))
+                assert core.call_args.args == ("channels/line/commands",)
+                assert core.call_args.kwargs["text"] == text

@@ -20,7 +20,7 @@ from modules.platform import chat_images, control
 from modules.platform.actions import issue_action
 from modules.platform.channels import authorized, preferred
 from modules.runtime.errors import notify_admins_error
-from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT
+from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT, chat_command
 
 api = Blueprint("commands", __name__, url_prefix="/internal/v3/channels")
 logger = logging.getLogger(__name__)
@@ -173,8 +173,7 @@ def invoke(provider):
         if decision.custom and decision.name in control.PLAYER and not target:
             from modules.platform.channels import execute
 
-            options = {"rules": rules} if provider == "qq" else {}
-            value = execute(provider, subject, decision.text, scope == "user", **options)
+            value = execute(provider, subject, decision.text, scope == "user", rules=rules)
             if decision.name == "help" and provider == "line":
                 items = [dict(type="help", topic="help_index", help_policy=control.help_policy(rules, scope=="user"))]
             else:
@@ -190,10 +189,11 @@ def invoke(provider):
         policy = control.match({}, data, language, provider=provider)
         if policy.reply:
             return jsonify(language=language, messages=[dict(type="text", text=policy.reply)])
-    if not account and scope == "user" and not target and text.strip().lower().lstrip("/").strip() == "bind":
+    text = chat_command(text)
+    if scope == "user" and not target and text.strip().lower().lstrip("/") in {"bind", "settings"}:
         from modules.platform.channels import execute
-        value = execute(provider, subject, "bind")
-        return jsonify(language=language, messages=[dict(type="text", text=value["text"])])
+        value = execute(provider, subject, text)
+        return jsonify(language=value["language"], messages=[dict(type="text", text=value["text"])])
     uid = (
         account.user_id
         if account

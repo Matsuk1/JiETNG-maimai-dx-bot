@@ -4,7 +4,6 @@ import asyncio
 import logging
 import re
 
-from modules.bindtoken_manager import generate_unbind_token
 from modules.clients import download_attachment
 from modules.commands.command_config import RANK_COMMANDS
 from modules.commands.command_parsers import (
@@ -59,25 +58,6 @@ def cmd_status(ctx):
 
 def cmd_profile(ctx):
     return get_user_info(ctx.user_id, ctx.source_type)
-
-
-def cmd_unbind_prompt(ctx):
-    warn = _check_private_or_warn(ctx, language_catalog("messages.unbind_group_warning_text"))
-    if warn is not None:
-        return warn
-    user_data = get_user(ctx.user_id) or {}
-    if not can_open_settings(user_data):
-        return status(
-            language_catalog("main.not_linked_title"),
-            language_catalog("messages.rebind_not_bound_text"),
-            ctx.user_id,
-            tone="warning",
-        )
-    url = account_action_url(
-        "unbind",
-        token=generate_unbind_token(ctx.user_id),
-    )
-    return account_action("unbind", url, ctx.user_id)
 
 
 def cmd_ranking(ctx):
@@ -228,21 +208,6 @@ def cmd_bind(ctx):
         )
     url = account_action_url("bind")
     return account_action("bind", url, ctx.user_id)
-
-
-def cmd_rebind(ctx):
-    warn = _check_private_or_warn(ctx, language_catalog("messages.rebind_group_warning_text"))
-    if warn is not None:
-        return warn
-    if not has_full_account(get_user(ctx.user_id) or {}):
-        return status(
-            language_catalog("main.not_linked_title"),
-            language_catalog("messages.rebind_not_bound_text"),
-            ctx.user_id,
-            tone="warning",
-        )
-    url = account_action_url("rebind")
-    return account_action("rebind", url, ctx.user_id)
 
 
 def cmd_settings(ctx):

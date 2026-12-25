@@ -42,7 +42,7 @@ def link(reply, url, label, private):
 
 
 def player(data, private):
-    text = data["text"]
+    text = data.get("text", "")
     reply = {"text": text, "images": []}
     if data.get("suppressed"):
         return {"text": "", "images": []}
@@ -56,7 +56,7 @@ def player(data, private):
             return {"text": "", "images": []}
         label = data.get("label") or labels[{"login": 0, "settings": 1, "bind": 2}.get(command, 0)]
         link(reply, url, label, private)
-        if command in ("login", "link") and private:
+        if command in ("login", "bind") and private:
             reply["heading"] = data.get("note") or label
     elif command == "help":
         rows = []

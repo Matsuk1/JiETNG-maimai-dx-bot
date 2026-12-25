@@ -83,7 +83,7 @@
       const requested = () => new URLSearchParams(location.search).get('action') || stateParams.get('action');
       let stage = 'LIFF_INIT';
       let action = requested();
-      const destination = () => ['bind','rebind'].includes(action) ? 'bind' : action === 'settings' ? 'settings' : '';
+      const destination = () => action === 'bind' ? 'bind' : ['rebind','unbind','settings'].includes(action) ? 'settings' : '';
       // Keep the retry marker across the SDK redirect, without forwarding OAuth parameters.
       const retried = new URLSearchParams(location.search).get('reauth') === '1' || stateParams.get('reauth') === '1';
       const entry = () => '/linebot/liff?action=' + encodeURIComponent(action || 'login');

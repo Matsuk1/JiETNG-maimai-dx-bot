@@ -97,7 +97,11 @@ def rules(provider):
         revision=rev,
         rules=items,
         defaults=control.DEFAULT,
-        commands=[dict(key=k, title=t, pattern=v) for k, (t, v) in control.COMMANDS.items()],
+        commands=[
+            dict(key=k, title=t, pattern=v)
+            for k, (t, v) in control.COMMANDS.items()
+            if provider == "line" or k not in {"nearby", "refreshmenu"}
+        ],
     )
 
 

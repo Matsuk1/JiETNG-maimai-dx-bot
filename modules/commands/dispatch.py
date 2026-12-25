@@ -5,7 +5,6 @@ import re
 from modules.commands.command_config import rank_command_words, require_command_access
 from modules.commands.command_help import (
     HELP_INDEX_WORDS,
-    HIDDEN_HELP_COMMAND_WORDS,
     command_help_message,
     detect_command_help_key,
     detect_missing_param_help_key,
@@ -63,7 +62,7 @@ def build_command_context(event, cleaned_text: str) -> CommandContext:
     )
 
 
-HELP_B_COMMAND_WORDS = rank_command_words(hidden=HIDDEN_HELP_COMMAND_WORDS)
+HELP_B_COMMAND_WORDS = rank_command_words()
 
 
 def _run_sync_handler(cmd, ctx, *, count_completion=True):

@@ -2,7 +2,7 @@
 
 import re
 
-from shared.channel_protocol import SONG_ID_PATTERN
+from shared.channel_protocol import ACCOUNT_ALIASES, SONG_ID_PATTERN
 
 CODES = ("zh", "zh-tw", "ja", "ko", "en")
 COPY = {
@@ -15,7 +15,6 @@ COPY = {
         "Welcome to JiETNG",
     ),
     "login": ("登录网站", "登入網站", "ログイン", "웹 로그인", "Sign in"),
-    "link": ("关联已有账号", "連結現有帳號", "アカウントを連携", "기존 계정 연결", "Link an account"),
     "copy": ("复制关联码", "複製連結碼", "コードをコピー", "코드 복사", "Copy code"),
     "recent": ("最近成绩", "最近成績", "プレイ履歴", "최근 기록", "Recent"),
     "lang": ("语言", "語言", "言語", "언어", "Language"),
@@ -32,7 +31,7 @@ COPY = {
     "more": ("更多命令", "更多指令", "コマンドを見る", "더 보기", "All commands"),
     "error": ("操作未完成", "操作未完成", "処理できません", "작업 실패", "Action incomplete"),
 }
-ACTIONS = {"scores": "b50", "language": "lang", "maimai update": "sync"}
+ACTIONS = {**ACCOUNT_ALIASES, "scores": "b50", "language": "lang", "maimai update": "sync"}
 
 
 def command(event):
@@ -50,7 +49,7 @@ def command(event):
     if text in ACTIONS:
         return ACTIONS[text]
     if re.fullmatch(
-        r"(login|link|settings|bind|help|sync|lang|b50|recent|song|lang (zh|zh-tw|ja|ko|en)|(b50|recent) [0-9]{1,2})",
+        r"(login|settings|bind|help|sync|lang|b50|recent|song|lang (zh|zh-tw|ja|ko|en)|(b50|recent) [0-9]{1,2})",
         text,
     ):
         return text
@@ -157,11 +156,11 @@ def view(data):
     elif cmd == "song":
         title = tr(cmd)
         body = [text(data["text"], wrap=True)]
-        controls = [button(tr("more"), custom=dict(type="message", label=tr("more"), text="commands"))]
+        controls = [button(tr("more"), custom=dict(type="message", label=tr("more"), text="help"))]
     elif not data.get("linked"):
         title = tr("welcome")
         body = [text(data["text"], wrap=True)]
-        controls = [button(tr("login"), "login", primary=True), button(tr("link"), "link")]
+        controls = [button(tr("login"), "login", primary=True), button(tr("bind"), "bind")]
     elif info:
         title = info["name"][:60] or tr("home")
         if cmd in ("b50", "recent"):
@@ -228,7 +227,7 @@ def view(data):
             return [dict(type="text", text=data["text"][:4700])]
     else:
         return [dict(type="text", text=data["text"][:4700])]
-    compact = cmd in {"login", "bind", "settings", "link", "lang"}
+    compact = cmd in {"login", "bind", "settings", "lang"}
     content = box(
         [
             text(title, "lg" if compact else "xl", weight="bold", wrap=True),
@@ -256,7 +255,7 @@ def group_welcome():
         [
             text("JiETNG", "xl", weight="bold"),
             text(" / ".join(COPY["help"]), wrap=True),
-            button("commands", custom=dict(type="message", label="commands", text="commands"), primary=True),
+            button("help", custom=dict(type="message", label="help", text="help"), primary=True),
         ],
         backgroundColor="#F4F1E9",
         spacing="md",

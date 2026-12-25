@@ -18,8 +18,8 @@ def test_discord_client():
         client = Gateway()
         assert not client.intents.message_content
         names = {cmd.name for cmd in client.routes.get_commands()}
-        assert {"account", "b50", "rec", "jietng", "record", "sync"} <= names
-        assert not {"login", "link"} & names
+        from shared.channel_protocol import CHAT_COMMANDS
+        assert names == {name for name, *_ in CHAT_COMMANDS} | {"jietng"}
         user = NS(id=12, display_name="m", display_avatar="https://cdn.discordapp.com/avatars/x")
         guild = NS(id=13, guild=NS(name="a", icon=None), name="b", type=discord.ChannelType.text)
         event = envelope(user, guild, 123, True)
@@ -41,6 +41,14 @@ def test_discord_client():
             assert send.await_args.kwargs["view"].children[0].url == url
             assert channel.post.await_args.args[1]["private"] is False
             assert await channel.run(dm, "link") == ("Discord", url)
+            assert channel.post.await_args.args[1]["text"] == "bind"
+            from shared.channel_protocol import RANK_COMMANDS
+            channel.post.return_value = dict(messages=[])
+            for aliases in RANK_COMMANDS:
+                for alias in aliases:
+                    for suffix in ("", " -diff master"):
+                        await channel.run(dm, "/" + alias + suffix)
+                        channel.post.assert_awaited_with("/commands", dict(dm, text=alias + suffix), None)
             channel.post.side_effect = [
                 dict(job="id"),
                 dict(language="zh", messages=[dict(type="text", text="ok")]),

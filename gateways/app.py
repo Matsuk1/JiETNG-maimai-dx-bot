@@ -7,7 +7,7 @@ import requests
 from flask import Flask, abort, jsonify, request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from shared.channel_protocol import PLAYER_COMMANDS
+from shared.channel_protocol import ACCOUNT_ALIASES, PLAYER_COMMANDS
 
 from . import commands, plain, qq, qq_ui
 from .commands import core
@@ -40,6 +40,10 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
                 "account": "login", "帮助": "help", "菜单": "help", "menu": "help",
                 "home": "help", "refreshmenu": "help", "maimai update": "sync"}.get(text.lower(), text)
         text = qq.normalize_screenshot(text)
+    if text.lower().split(" ", 1)[0] == "nearby":
+        # Discard obsolete coordinate input before it can reach conversation logs.
+        return {"text": plain.HELP, "images": []}
+    text = ACCOUNT_ALIASES.get(text.lower(), text)
     if text.lower() == "sync" and private:
         text = "update"
     cmd = text.split(" ", 1)[0].lower()
@@ -71,12 +75,6 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
             fields["image"] = image
         if target and not action:
             fields["target"] = target
-        if text.lower().startswith("nearby"):
-            match = re.fullmatch(r"nearby\s+(-?\d{1,3}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)", text, re.I)
-            if not private or not match or abs(float(match[1])) > 90 or abs(float(match[2])) > 180:
-                return {"text": "请在私聊中使用 /nearby 35.6812 139.7671", "images": []}
-            operation = "nearby"
-            fields = dict(latitude=float(match[1]), longitude=float(match[2]))
     data = commands.execute(
         core,
         provider,

@@ -22,11 +22,9 @@ from modules.commands.handlers import (
     cmd_random_song,
     cmd_ranking,
     cmd_rc,
-    cmd_rebind,
     cmd_settings,
     cmd_song_info,
     cmd_status,
-    cmd_unbind_prompt,
     cmd_version_songs,
 )
 from modules.commands.web_tasks import (
@@ -115,9 +113,7 @@ CORE_COMMANDS = (
     ),
     Command(Prefix("random"), cmd_random_song, queue=QUEUE_IMAGE, name="random_song"),
     # ============ Sync commands ============
-    Command(Exact("unbind"), cmd_unbind_prompt, self_only=True, addition=False, name="unbind_prompt"),
     Command(Exact("bind"), cmd_bind, self_only=True, addition=False, name="bind"),
-    Command(Exact("rebind"), cmd_rebind, self_only=True, addition=False, name="rebind"),
     Command(Exact("settings"), cmd_settings, self_only=True, addition=False, name="settings"),
     Command(Exact("profile", "getme"), cmd_profile, name="profile"),
     Command(Exact("status"), cmd_status, name="status"),

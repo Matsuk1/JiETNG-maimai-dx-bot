@@ -3,14 +3,11 @@
 from urllib.parse import urlencode
 
 from shared.catalog import language_catalog, select_text
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS
 
-HELP = """JiETNG
-login · link · lang
-bind · settings · rebind · unbind · update · export json
-best50 · ap50 · r50 · ranking · friends
-song · info · record · artist · designer · bpm · random
-calc · rc · plate · prog · status
-/artist -help"""
+HELP = "JiETNG\n" + "\n".join(
+    f"{name} {arg}".strip() for name, _, arg, _ in CHAT_COMMANDS if name not in CHAT_RANKS
+) + "\n\n" + " · ".join(CHAT_RANKS)
 
 
 def describe(m, lang):

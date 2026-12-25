@@ -129,7 +129,7 @@ def test_private_commands_do_not_leak(bot, monkeypatch):
     core = Mock()
     monkeypatch.setattr(app, "core", core)
     core.return_value.status_code = 200
-    core.return_value.json.return_value = {"messages": [{"type": "account"}]}
+    core.return_value.json.return_value = {"restricted": True, "text": "请在私聊中操作"}
     assert "私聊" in app.call("qq", "u", "rebind", False, "g")["text"]
     core.return_value.json.return_value = {"suppressed": True}
     assert app.call("qq", "u", "b50", False, "g") == {"text": "", "images": []}
@@ -139,7 +139,7 @@ def test_private_commands_do_not_leak(bot, monkeypatch):
 def test_login_keyboard_and_permission_fallback(bot, monkeypatch, private):
     base = "https://jietng.org"
     url = base + ("/account/qq/link?lang=zh#private-ticket" if private else "/login")
-    command = "link" if private else "login"
+    command = "bind" if private else "login"
     core = Mock()
     core.return_value.json.return_value = dict(
         text=command + "\n" + url, command=command, url=url, origin=base, language="zh"
@@ -241,10 +241,9 @@ def test_verified_mention_and_nearby(bot, monkeypatch):
     for private, cmd in [(False, "nearby 35 139"), (True, "nearby -91 1")]:
         app.call("qq", "u", cmd, private, None if private else "g")
     core.assert_not_called()
-    app.call("qq", "u", "/nearby 35.1,139.2", True)
-    assert core.call_args.kwargs["operation"] == "nearby"
-    assert core.call_args.kwargs["longitude"] == 139.2
-    assert "text" not in core.call_args.kwargs and "trigger" not in core.call_args.kwargs
+    reply = app.call("qq", "u", "/nearby 35.1,139.2", True)
+    assert "nearby" not in reply["text"] and "35.1" not in reply["text"]
+    core.assert_not_called()
 
 
 def test_typed_shortcuts_and_ocr_details():
@@ -310,9 +309,7 @@ CORE_EXAMPLES = {
     "level_rank_list": "14+ levels",
     "b_records": "b50",
     "random_song": "random 14",
-    "unbind_prompt": "unbind",
     "bind": "bind",
-    "rebind": "rebind",
     "settings": "settings",
     "profile": "profile",
     "status": "status",
@@ -448,7 +445,7 @@ def test_qq_signed_link_and_public_login_through_core(bot, monkeypatch, private)
     post = Mock()
     monkeypatch.setattr(qq, "post", post)
     kind = "C2C_MESSAGE_CREATE" if private else "GROUP_AT_MESSAGE_CREATE"
-    content = "/link" if private else "<@!123> /登录"
+    content = "/bind" if private else "<@!123> /登录"
     assert event(bot, kind=kind, content=content).status_code == 200
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)

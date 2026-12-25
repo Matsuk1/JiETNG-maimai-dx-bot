@@ -1,10 +1,12 @@
 """LINE's localized, copyable command reference. No login URLs or account data."""
 
 from shared.catalog import normalize_language
+from shared.channel_protocol import CHAT_COMMANDS
 
 from .base import flex_message
 from .layout import help_docs_footer
 
+QUICK = {key: (name, arg) for name, key, arg, _ in CHAT_COMMANDS}
 LANGS = ("zh", "zh-tw", "ja", "ko", "en")
 TITLE = "命令指南|指令指南|コマンドガイド|명령어 안내|Command guide"
 COPY = "点按示例复制，修改后发送|點選範例複製，修改後傳送|例をタップしてコピーし、編集して送信|예시를 눌러 복사한 후 수정해서 보내세요|Tap an example to copy, edit and send"
@@ -35,6 +37,7 @@ GROUPS = {
             ("fdxb50", "fdx50", "Full Sync DX|Full Sync DX|Full Sync DX|Full Sync DX|Full Sync DX"),
             ("rct50", "r50", "最近游玩|最近遊玩|プレイ履歴|최근 기록|Recent plays"),
             ("idlb50", "idlb50", "理想成绩|理想成績|理論値|이론치|Ideal scores"),
+            ("unknown", "unknown", "未知版本|未知版本|バージョン不明|버전 미상|Unknown release"),
             ("sun50", "s50", "寸止|寸止|寸止め|아쉬운 기록|Near misses"),
         ],
     ),
@@ -68,7 +71,7 @@ GROUPS = {
             ),
             (
                 "score_recognition",
-                "rec -flex",
+                "rec -details",
                 "以卡片显示|以卡片顯示|カードで表示|카드로 보기|Show as a card",
             ),
             (
@@ -102,14 +105,12 @@ GROUPS = {
         "账号与设置|帳號與設定|アカウント設定|계정 및 설정|Account & settings",
         [
             ("login", "login", "登录官网|登入官網|ウェブにログイン|웹 로그인|Sign in on the web"),
-            ("bind", "bind", "绑定游戏|綁定遊戲|ゲーム連携|게임 연동|Link game data"),
-            ("rebind", "rebind", "更换绑定|更換綁定|連携先を変更|연동 변경|Change game account"),
+            ("bind", "bind", "绑定账号|綁定帳號|アカウント連携|계정 연동|Link account"),
             ("settings", "settings", "账号设置|帳號設定|アカウント設定|계정 설정|Account settings"),
             ("lang", "lang", "切换语言|切換語言|言語を変更|언어 변경|Change language"),
             ("profile", "profile", "玩家资料|玩家資料|プレイヤー情報|플레이어 정보|Player details"),
             ("refreshmenu", "refreshmenu", "刷新菜单|重新整理選單|メニューを更新|메뉴 새로고침|Refresh menu"),
             ("status", "status", "服务状态|服務狀態|稼働状況|서비스 상태|Service status"),
-            ("unbind_prompt", "unbind", "解除绑定|解除綁定|連携解除|연동 해제|Unlink game data"),
         ],
     ),
 }
@@ -122,12 +123,11 @@ MORE = {
     "plate": ["真極 plate -uc"],
     "random_song": ["random 13+ dx"],
     "level_rank_list": ["14+ levels"],
-    "ai_score_recognition": ["ai-rec -flex"],
-    "maimai_update": ["maimai update"],
+    "ai_score_recognition": ["ai-rec -details"],
     "lang": ["lang zh", "lang zh-tw", "lang ja", "lang ko", "lang en"],
 }
 NOTES = {
-    "account": "解除游戏绑定会删除成绩，保留 JiETNG 账号。|解除遊戲綁定會刪除成績，保留 JiETNG 帳號。|連携を解除するとスコアは削除されます。JiETNG アカウントは残ります。|연동을 해제하면 기록은 삭제되고 JiETNG 계정은 유지됩니다.|Unlinking removes scores and keeps your JiETNG account.",
+    "account": "在账号设置中可更换或解除游戏绑定。|在帳號設定中可更換或解除遊戲綁定。|アカウント設定でゲーム連携の変更・解除ができます。|계정 설정에서 게임 연동을 변경하거나 해제할 수 있어요.|Change or remove your game link in account settings.",
     "tools": "回复截图发送 rec。需要校正时，编辑识别结果中的 fix-rcd 再发送。|回覆截圖傳送 rec。需要校正時，編輯辨識結果中的 fix-rcd 再傳送。|画像に rec と返信。修正するには認識結果の fix-rcd を編集して送信します。|스크린샷에 rec로 답장하세요. 수정하려면 결과의 fix-rcd를 편집해 보내세요.|Reply to a screenshot with rec. To correct a result, edit and send its fix-rcd command.",
     "lists": "在 prog 或 plate 后加 -uc，只看未达成的曲目。|在 prog 或 plate 後加 -uc，只看未達成的曲目。|prog・plate の末尾に -uc を付けると未達成の曲だけ表示します。|prog 또는 plate 뒤에 -uc를 붙이면 미달성 곡만 표시합니다.|Add -uc after prog or plate to see only unfinished songs.",
     "social": "先查好友列表，再把 1 换成好友编号。|先查好友清單，再把 1 換成好友編號。|先に一覧でフレンド番号を確認し、1 をその番号に置き換えます。|친구 목록에서 번호를 확인한 후 1을 해당 번호로 바꾸세요.|Check your friend list, then replace 1 with the friend’s number.",
@@ -158,7 +158,7 @@ def command_help_message(help_key, locale=None, policy=None):
     def tr(value):
         return value.split("|")[i]
 
-    def example(topic, value):
+    def example(topic, value, *, primary=False):
         rule = policy.get(topic, {})
         if rule.get("hidden"):
             return None
@@ -167,6 +167,9 @@ def command_help_message(help_key, locale=None, policy=None):
             value = alias.replace(
                 "{arg}", value.partition(" ")[2] if rule.get("prefix_arg", True) else value.rpartition(" ")[0]
             ).strip()
+        elif primary and topic in QUICK:
+            name, arg = QUICK[topic]
+            value = f"{name} {arg}".strip()
         return rule.get("prefix", "") + value
 
     def row(label, hint, action):
@@ -205,11 +208,16 @@ def command_help_message(help_key, locale=None, policy=None):
     for topic, (label, items) in GROUPS.items():
         if not homepage and topic != group:
             continue
-        visible = [
-            (code, tr(desc), cmd)
-            for cmd, raw, desc in items
-            if (code := example(cmd, raw)) and (homepage or key == group or cmd == key)
-        ]
+        visible = []
+        seen = set()
+        for cmd, raw, desc in items:
+            if homepage and (cmd not in QUICK or cmd in seen):
+                continue
+            if not homepage and key != group and cmd != key:
+                continue
+            if code := example(cmd, raw, primary=cmd not in seen):
+                visible.append((code, tr(desc), cmd))
+            seen.add(cmd)
         if not visible:
             continue
         if homepage:
@@ -235,18 +243,20 @@ def command_help_message(help_key, locale=None, policy=None):
                     if code := example("best50" if raw.startswith("b") else "allb50", raw):
                         rows.append(sample(code, tr("筛选示例|篩選範例|絞り込み例|필터 예시|Filter example")))
             hint = {
-                "unbind_prompt": "account",
+                "settings": "account",
                 "score_recognition": "tools",
                 "friend_rcd": "social",
                 "plate": "lists",
                 "level_rank_progress": "lists",
             }.get(key, key)
             refs = {
-                "account": ("unbind_prompt",),
+                "account": ("settings",),
                 "social": ("friend_rcd", "friend_list"),
                 "tools": ("score_recognition", "fix"),
                 "lists": ("level_rank_progress", "plate"),
             }
+            if key == "tools" and not policy.get("nearby", {}).get("hidden"):
+                rows.append(text(tr("发送位置消息即可查找附近机厅。|傳送位置訊息即可尋找附近機廳。|位置情報を送信すると近くの店舗を探せます。|위치 정보를 보내면 근처 오락실을 찾을 수 있어요.|Share your location to find nearby arcades."), "xs", GRAY))
             if hint in NOTES and not any(policy.get(k) for k in refs.get(hint, ())):
                 rows.append(text(tr(NOTES[hint]), "xs", GRAY))
             if (

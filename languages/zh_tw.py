@@ -211,11 +211,7 @@ TEXTS["main"] = {
 
 # BEGIN COMMAND HELP
 TEXTS["command_help"] = {
-    'bind': '命令: bind\n'
-    '說明: 返回一次性 SEGA 帳號綁定連結，用於首次綁定帳號。\n'
-    '參數: 無需參數: 直接發送 bind。\n'
-    '限制: 只能在私聊使用，群聊會返回安全提示。\n'
-    '示例: bind',
+    'bind': 'bind\n私訊傳送 bind 連結目前的用戶端，已連結時開啟帳號設定。',
     'calc_notes': '命令: calc <tap> <hold> <slide> [touch] <break>\n'
     '說明: 根據譜面物量計算單個 Note 分值。\n'
     '參數: 必填: <tap> <hold> <slide> <break>，當只給 4 個數字時按 TAP/HOLD/SLIDE/BREAK 解析。\n'
@@ -296,12 +292,6 @@ TEXTS["command_help"] = {
     '限制: 超出 1.0-15.0 或無法轉成數字會返回輸入錯誤。\n'
     '示例: rc 14\n'
     'rc 13.6',
-    'rebind': '命令: rebind\n'
-    '說明: 返回 SEGA 帳號編輯連結，用於更新已綁定帳號的資訊。\n'
-    '參數: 無需參數: 直接發送 rebind。\n'
-    '要求: 必須已經綁定 SEGA 帳號。\n'
-    '限制: 只能在私聊使用。\n'
-    '示例: rebind',
     'refreshmenu': '命令: refreshmenu\n'
     '說明: 根據目前綁定狀態重新關聯發送者自己的 LINE Rich Menu。\n'
     '參數: 無需參數: 直接發送 refreshmenu。\n'
@@ -333,11 +323,7 @@ TEXTS["command_help"] = {
     '限制: 僅限私聊使用，避免群聊刷屏。\n'
     '示例: designer Jack\n'
     'designer 譜面 2',
-    'settings': '命令: settings\n'
-    '說明: 返回個人設定頁面連結，用於修改時區、語言、背景圖片、隱私等選項。\n'
-    '參數: 無需參數: 直接發送 settings。\n'
-    '限制: 只能在私聊使用。\n'
-    '示例: settings',
+    'settings': 'settings\n開啟帳號設定，調整偏好、更換或解除遊戲綁定。',
     'song_info': '命令: [<曲名>] info\n'
     '說明: 查詢歌曲基本資訊、譜面資訊和 BPM；也可以回復成績圖片直接發送 info，自動識別曲名。\n'
     '參數: 文本查詢可填寫 <曲名>；省略時查詢空曲名歌曲。回復圖片時省略曲名會自動識別。\n'
@@ -350,12 +336,6 @@ TEXTS["command_help"] = {
     '匹配: 如果匹配到多首歌，會返回可選擇的候選結果。\n'
     '示例: ヒバナ record',
     'status': '命令: status\n說明: 查看機器人服務狀態，包括運行時間、任務隊列和系統資源。\n參數: 無需參數: 直接發送 status。\n示例: status',
-    'unbind_prompt': '命令: unbind\n'
-    '說明: 返回一次性 SEGA 帳號解除綁定連結，在瀏覽器內確認後才會刪除帳號資料。\n'
-    '參數: 無需參數: 直接發送 unbind。\n'
-    '要求: 必須已經綁定 SEGA 帳號或已啟用 Import Token 帳號。\n'
-    '限制: 只能在私聊使用。\n'
-    '示例: unbind',
     'version_songs': '命令: <版本名> ver\n'
     '說明: 查看指定版本歌曲列表。\n'
     '參數: 必填: <版本名>，寫在 ver 前面，支持版本完整名或可識別簡稱。\n'

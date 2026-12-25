@@ -7,7 +7,8 @@ import re
 import aiohttp
 
 from gateways.commands import parse_action
-from gateways.plain import view
+from gateways.plain import HELP, view
+from shared.channel_protocol import ACCOUNT_ALIASES
 
 
 class Channel:
@@ -35,13 +36,14 @@ class Channel:
 
     async def run(self, event, text, image=None):
         query = text.strip().removeprefix("/").strip()
+        query = ACCOUNT_ALIASES.get(query.lower(), query)
         head = query.partition(" ")[0].lower()
+        if head == "nearby":
+            return HELP, None
         if not image and (
             head
             in {
-                "account",
                 "login",
-                "link",
                 "settings",
                 "bind",
                 "language",
@@ -52,8 +54,6 @@ class Channel:
             }
             or query == "help"
         ):
-            if head in {"login", "link", "account"}:
-                query = "login"
             result = await self.post("", dict(event, text=query, private=event["scope"] == "user"))
             if result.get("suppressed"):
                 return "", None
@@ -73,4 +73,4 @@ class Channel:
             result = await self.post("/result", dict(subject=event["subject"], job=result["job"]))
         if result.get("suppressed") or not result.get("messages"):
             return "", None
-        return view(result)["text"].replace("login · link · lang", "account · lang"), None
+        return view(result)["text"], None

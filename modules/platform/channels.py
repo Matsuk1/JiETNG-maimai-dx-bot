@@ -13,7 +13,7 @@ from modules.i18n import normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
-from shared.channel_protocol import PLAYER_COMMANDS as COMMANDS
+from shared.channel_protocol import ACCOUNT_ALIASES, CHAT_COMMANDS, CHAT_RANKS, PLAYER_COMMANDS as COMMANDS
 
 channels = Blueprint("channels", __name__)
 PROVIDERS = {"line": "LINE", "wechat": "WeChat", "discord": "Discord", "qq": "QQ"}
@@ -106,7 +106,7 @@ def respond(provider, subject, text, private=True):
     return execute(provider, subject, text, private)["text"]
 
 
-def qq_help(private, rules, t):
+def chat_help(private, rules, t):
     policy = control.help_policy(rules, private)
     if not private:
         for name in ("login", "song"):
@@ -115,42 +115,24 @@ def qq_help(private, rules, t):
                 policy[name] = control.help_policy({name: dict(rule, private=True)}, True).get(name, {})
     lines = ["JiETNG"]
     shortcuts = []
-    for key, label in (
-        ("login", "登录"), ("link", "关联 QQ 机器人"), ("settings", "账号设置"),
-        ("bind", "绑定或导入"), ("rebind", "更换绑定"), ("unbind_prompt", "解除绑定"),
-        ("profile", "玩家资料"), ("maimai_update", "同步成绩"), ("lang", "Language"),
-        ("scores", "成绩摘要"),
-        ("recent", "最近"), ("song", "搜索曲名"), ("friend_list", "游戏好友"),
-        ("friend_rcd", "好友成绩"), ("ranking", "玩家排名"), ("random_song", "随机选曲"),
-        ("song_record", "单曲成绩"), ("song_info", "曲目详情"), ("level_records", "等级成绩"),
-        ("level_rank_progress", "达成进度"), ("plate", "姓名框进度"),
-        ("version_songs", "版本曲目"), ("level_rank_list", "等级列表"),
-        ("search_by_artist", "按曲师查找"), ("search_by_designer", "按谱师查找"),
-        ("search_by_bpm", "按 BPM 查找"), ("rc", "Rating 计算"), ("calc_notes", "判定计算"),
-        ("score_recognition", "截图识别"), ("ai_score_recognition", "AI 识别"),
-        ("crop", "截图裁剪"), ("fix", "手动校正"), ("export", "导出成绩"),
-        ("nearby", "附近机厅"), ("status", "服务状态"),
-    ):
-        rule = policy.get(key, {})
-        if rule.get("hidden") or (not private and key == "nearby"):
-            continue
-        pattern = rule.get("alias", control.COMMANDS[key][1] or "nearby <lat> <lon>")
-        if key in ("lang", "ranking", "recent", "score_recognition", "ai_score_recognition"):
-            pattern = pattern.replace(" {arg}", "")
-        name = rule.get("prefix", "") + pattern.replace("{arg}", "…")
-        title = t(label)
-        lines.append(f"{name} · {title}")
-        if key in ("login", "link", "settings", "maimai_update", "recent", "friend_list", "lang", "status") and "…" not in name:
-            shortcuts.append(dict(name=name, label=title, login=key == "login"))
     ranks = []
-    for aliases, mode in control.RANK_COMMANDS.items():
-        rule = policy.get(mode, {})
-        if not rule.get("hidden"):
-            name = rule.get("prefix", "") + rule.get("alias", aliases[0]).replace(" {arg}", "")
-            ranks.append(name)
+    for name, key, argument, label in CHAT_COMMANDS:
+        rule = policy.get(key, {})
+        if rule.get("hidden") or key == "help":
+            continue
+        pattern = rule.get("alias", name + " {arg}")
+        trigger = rule.get("prefix", "") + pattern.replace("{arg}", argument).strip()
+        title = t(label)
+        if name in CHAT_RANKS:
+            ranks.append(trigger)
+            if name != "b50":
+                continue
+        else:
+            lines.append(f"{trigger} · {title}")
+        if not argument and name != "rec":
+            shortcuts.append(dict(name=trigger, label=title, login=key == "login"))
     if ranks:
-        lines.insert(1, " · ".join(ranks))
-        shortcuts.insert(1, dict(name=ranks[0], label=ranks[0].upper()))
+        lines.extend(["", " · ".join(ranks)])
     return "\n".join(lines), shortcuts
 
 
@@ -158,10 +140,12 @@ def execute(provider, subject, text, private=True, *, rules=None):
     if provider not in PROVIDERS or not accounts.valid_subject(provider, subject):
         raise Invalid("平台身份无效")
     cmd, _, arg = text.strip().lstrip("/").partition(" ")
-    cmd = cmd.lower()
+    cmd = ACCOUNT_ALIASES.get(cmd.lower(), cmd.lower())
     if cmd not in COMMANDS:
         cmd = "help"
     account = accounts.by_identity(provider, subject) if private else None
+    if account and cmd == "bind":
+        cmd = "settings"
     lang = preferred(provider, subject, account)
     if cmd in ("language", "lang") and private and arg.lower() in locale.OPTIONS:
         lang = arg.lower()
@@ -195,28 +179,9 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 return output(
                     "\n".join("lang " + code + " · " + name for code, name in locale.OPTIONS.items())
                 )
-        if cmd == "help" and provider == "qq":
-            message, shortcuts = qq_help(private, rules or {}, t)
-            return output(message, shortcuts=shortcuts)
         if cmd == "help":
-            return output(
-                "JiETNG\n"
-                + "\n".join(
-                    f"{key} · {t(label)}"
-                    for key, label in [
-                        *([("account", "用 Discord 登录")] if provider == "discord" else
-                          [("login", "登录")] if provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1" else
-                          [("login", "登录"), ("link", "添加登录方式")]),
-                        ("b50", "最佳"),
-                        ("recent", "最近"),
-                        ("sync", "同步成绩"),
-                        ("song", "搜索曲名"),
-                        ("bind", "绑定或导入"),
-                        ("settings", "设置"),
-                    ]
-                )
-                + "\nlang · Language"
-            )
+            message, shortcuts = chat_help(private, rules or {}, t)
+            return output(message, shortcuts=shortcuts)
         if cmd == "song":
             if not arg.strip():
                 return output(t("请输入 song 和歌名"))
@@ -227,7 +192,7 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 or t("未找到曲目"),
                 songs=matches,
             )
-        if provider == "discord" and cmd in ("login", "link", "bind", "settings"):
+        if provider == "discord" and cmd in ("login", "bind", "settings"):
             url = service.base_url() + "/account/discord"
             if cmd in ("bind", "settings"):
                 url += "?to=" + cmd
@@ -239,11 +204,11 @@ def execute(provider, subject, text, private=True, *, rules=None):
             return output(t("登录") + "\n" + url, url=url, note=t("登录"))
         if not private:
             return output(t("请在私聊中操作"), restricted=True)
-        if provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1" and cmd in ("login", "link"):
+        if provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1" and cmd == "login":
             url = service.base_url() + "/linebot/liff?action=login"
             note = t("用 LINE 登录")
             return output(note + "\n" + url, url=url, note=note)
-        if cmd in ("login", "link"):
+        if cmd in ("login", "bind"):
             store.limit("ticket:" + provider + ":" + subject, 5, 120)
         if cmd == "login":
             token = login_ticket(provider, subject, account)
@@ -255,33 +220,31 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 + token
             )
             note = t("本人登录，2 分钟内有效，请勿转发。") + (
-                " " + t("继续会创建新账号，已有账号请改用 link。") if not account else ""
+                " " + t("继续会创建新账号，已有账号请改用 bind。") if not account else ""
             )
             return output(note + "\n" + url, url=url, note=note)
-        if cmd == "link" and provider == "qq":
-            if account:
-                return output(t("QQ 机器人已关联，若需更换，请先在官网账号设置中解除关联。"))
+        if cmd == "bind" and provider == "qq":
             ticket = store.ticket("qq-link", {"subject": subject}, 900)
             url = service.base_url() + "/account/qq/link?lang=" + lang + "#" + ticket
             note = t("仅限本人打开，请勿转发。")
             label = t("关联 QQ 机器人")
             return output(label + "\n" + note + "\n" + url, url=url, note=note, label=label)
-        if cmd == "link":
-            if account:
-                return output(t("已关联账号，请发送 login 登录"))
+        if cmd == "bind" and (
+            provider == "wechat" or (provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") != "1")
+        ):
             code = store.ticket("link", dict(provider=provider, subject=subject))
             note = t("请在 3 分钟内到本人账号的「账号设置 → 添加登录方式」输入关联码。请勿转发。")
             return output(note + "\n" + code, code=code, note=note)
-        if cmd in ("bind","settings"):
-            url=service.base_url()+"/player/"+cmd
-            note=t("账号设置" if cmd=="settings" else "更换绑定" if account and service.summary(store.profile(account.account_id))["syncable"] else "绑定或导入")
-            return output(note+"\n"+url,url=url,note=note)
+        if cmd in ("bind", "settings"):
+            url = service.base_url() + "/player/" + cmd
+            note = t("账号设置" if cmd == "settings" else "绑定账号")
+            return output(note + "\n" + url, url=url, note=note)
         if not account:
             if provider in ("line", "discord"):
                 return execute(provider, subject, "login")
             if provider == "qq":
-                return output(t("关联 QQ 机器人") + " · /link")
-            return output(t("已有 JiETNG 账号请发送 link，首次使用请发送 login"))
+                return output(t("关联 QQ 机器人") + " · /bind")
+            return output(t("已有 JiETNG 账号请发送 bind，首次使用请发送 login"))
         aid = account.account_id
         p = store.profile(aid)
         info = service.sync(p) if cmd == "sync" else service.summary(p)
@@ -360,7 +323,7 @@ def message(provider):
                 control.record(provider, dict(body, text=decision.reply), decision.name, out=True)
                 return jsonify(language=language, text=decision.reply)
             text = "lang" if decision.name == "refreshmenu" else decision.text
-        options = {"rules": rules} if provider == "qq" and dashboard else {}
+        options = {"rules": rules} if dashboard else {}
         reply = execute(provider, body["subject"], text, body.get("private") is True, **options)
         if dashboard:
             if provider == "line" and reply.get("command") == "help":

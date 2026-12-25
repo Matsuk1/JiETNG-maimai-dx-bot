@@ -98,7 +98,7 @@
     <summary class="setting">{{glyph('plus')}}<span>{{t('添加登录方式')}}</span>{{glyph('arrow')}}</summary>
     <form class="stack" action="/player/action" method="post" data-confirm="{{t('确认关联本人控制的平台账号？')}}">
       {{fields('link')}}
-      <p>{{t('在 {providers} 私聊 JiETNG 发送 link。请在 3 分钟内粘贴你本人收到的关联码。').format(providers=available_logins|join(' / '))}}</p>
+      <p>{{t('在 {providers} 私聊 JiETNG 发送 bind。请在 3 分钟内粘贴你本人收到的关联码。').format(providers=available_logins|join(' / '))}}</p>
       {{field('code','一次性关联码')}}<button>{{t('关联')}}</button>
     </form>
   </details>

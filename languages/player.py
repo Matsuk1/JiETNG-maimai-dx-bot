@@ -418,14 +418,14 @@ STRINGS = {
         'Save this key now to recover your account. Your old recovery key has expired.',
     ),
     '已保存，继续': ('已儲存，繼續', '保存して続ける', '저장 후 계속', 'I saved it'),
-    '仅在你刚刚向 JiETNG 申请了登录链接时继续。首次使用这个平台会创建新账号。已有其他平台账号请返回私聊发送 link。': (
-        '僅在你剛才要求登入時繼續。首次使用此平台會建立新帳號。已有其他平台帳號請回到私訊傳送 link。',
+    '仅在你刚刚向 JiETNG 申请了登录链接时继续。首次使用这个平台会创建新账号。已有其他平台账号请返回私聊发送 bind。': (
+        '僅在你剛才要求登入時繼續。首次使用此平台會建立新帳號。已有其他平台帳號請回到私訊傳送 bind。',
         'ご自身でログインをリクエストした場合のみお進みください。連携済みの方は、これまでのデータを引き継いでログインできます。'
-        '未連携の場合は新しいアカウントが作成されます。既存のアカウントと連携するには、個人チャットで link と送信してください。',
+        '未連携の場合は新しいアカウントが作成されます。既存のアカウントと連携するには、個人チャットで bind と送信してください。',
         '직접 로그인 링크를 요청한 경우에만 계속하세요. 처음 사용하면 새 계정이 생성됩니다. 기존 계정이 있다면 개인 채팅에서 '
-        'link를 보내세요.',
+        'bind를 보내세요.',
         'Continue only if you requested this link. First use creates an '
-        'account. To connect an existing account, send link in a private chat '
+        'account. To connect an existing account, send bind in a private chat '
         'instead.',
     ),
     '用此平台身份登录': (
@@ -543,11 +543,11 @@ STRINGS = {
     '添加登录方式': ('新增登入方式', 'ログイン方法を追加', '로그인 방법 추가', 'Add a sign-in method'),
     '已添加登录方式': ('已新增登入方式', 'ログイン方法を追加しました', '로그인 방법이 추가되었습니다', 'Sign-in method added'),
     '解除 {provider} 登录': ('解除 {provider} 登入', '{provider} ログインを解除', '{provider} 로그인 연결 해제', 'Unlink {provider} sign-in'),
-    '在 {providers} 私聊 JiETNG 发送 link。请在 3 分钟内粘贴你本人收到的关联码。': (
-        '在 {providers} 私訊 JiETNG 傳送 link。請在 3 分鐘內貼上你本人收到的連結碼。',
-        '{providers} で JiETNG に個別チャットで link と送り、ご自身が受け取った連携コードを 3 分以内に貼り付けてください。',
-        '{providers}에서 JiETNG에 개인 메시지로 link를 보내고 본인이 받은 연결 코드를 3분 안에 붙여 넣으세요.',
-        'Send link to JiETNG in a private chat on {providers}. Paste your own code here within 3 minutes.',
+    '在 {providers} 私聊 JiETNG 发送 bind。请在 3 分钟内粘贴你本人收到的关联码。': (
+        '在 {providers} 私訊 JiETNG 傳送 bind。請在 3 分鐘內貼上你本人收到的連結碼。',
+        '{providers} で JiETNG に個別チャットで bind と送り、ご自身が受け取った連携コードを 3 分以内に貼り付けてください。',
+        '{providers}에서 JiETNG에 개인 메시지로 bind를 보내고 본인이 받은 연결 코드를 3분 안에 붙여 넣으세요.',
+        'Send bind to JiETNG in a private chat on {providers}. Paste your own code here within 3 minutes.',
     ),
     '确认关联本人控制的平台账号？': (
         '確認連結你本人控制的平台帳號？',
@@ -893,11 +893,11 @@ STRINGS = {
         '개인 채팅에서 사용하세요',
         'Use a private chat',
     ),
-    '已有 JiETNG 账号请发送 link，首次使用请发送 login': (
-        '已有帳號請傳送 link，首次使用請傳送 login',
-        '既存アカウントは link、初めての方は login を送信してください',
-        '기존 계정은 link, 처음이면 login을 보내세요',
-        'Send link for an existing account or login to get started',
+    '已有 JiETNG 账号请发送 bind，首次使用请发送 login': (
+        '已有帳號請傳送 bind，首次使用請傳送 login',
+        '既存アカウントは bind、初めての方は login を送信してください',
+        '기존 계정은 bind, 처음이면 login을 보내세요',
+        'Send bind for an existing account or login to get started',
     ),
     '账号关联已改变，请重新登录': (
         '帳號連結已變更，請重新登入',
@@ -967,10 +967,10 @@ STRINGS = {
         '2분 이내에 로그인하세요. 공유하지 마세요.',
         'Sign in within 2 minutes. Do not share.',
     ),
-    '继续会创建新账号，已有账号请改用 link。': (
-        '繼續會建立新帳號，已有帳號請改用 link。',
-        '新規アカウントが作成されます。既存のアカウントと連携するには link と送信してください。',
-        '새 계정이 만들어집니다. 기존 계정은 link를 사용하세요.',
-        'This creates an account. Use link if you already have one.',
+    '继续会创建新账号，已有账号请改用 bind。': (
+        '繼續會建立新帳號，已有帳號請改用 bind。',
+        '新規アカウントが作成されます。既存のアカウントと連携するには bind と送信してください。',
+        '새 계정이 만들어집니다. 기존 계정은 bind를 사용하세요.',
+        'This creates an account. Use bind if you already have one.',
     ),
 }

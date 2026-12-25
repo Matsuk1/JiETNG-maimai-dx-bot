@@ -5,7 +5,7 @@
 ## 身份与授权
 
 - 每个旧用户建立随机 UUID v4。游戏数据沿用原存储键，保留旧记录、背景文件和个人导入令牌。每个 JiETNG 账号只有一份游戏数据，profile_id 与 account_id 相同。映射写入数据库后保持稳定。不同演练数据库分配的 UUID 不会带到生产环境。
-- accounts 与 account_identities 分别保存统一账号和已验证的平台身份。每个平台身份只绑定一个账号。只有存量 LINE 格式且未由开发者代建的账号自动关联。通过原 LINE 私聊发送 login 即可访问原档案。跨平台使用 link，登录后在「账号与安全」输入一次性关联码。不会按昵称合并。
+- accounts 与 account_identities 分别保存统一账号和已验证的平台身份。每个平台身份只绑定一个账号。只有存量 LINE 格式且未由开发者代建的账号自动关联。通过原 LINE 私聊发送 login 即可访问原档案。跨平台请私聊发送 bind，在官网确认关联。详见[三端命令表](CHAT_COMMANDS.md)。不会按昵称合并。
 - v2 仅保留个人导入，使用开发者令牌的客户端需迁移。新应用按 oauth-v3.md 重新申请授权。连接新平台可访问整个账号，OAuth 应用只能访问玩家授权的档案及权限。
 - 新建的表随原数据库一起备份。不要单独丢弃 accounts、account_identities、game_profiles、player_logins、player_tickets、channel_locales、player_limits、player_history、player_friends、oauth_apps、oauth_sessions 和 oauth_used_refresh。
 - 取消关注保留账号。保留网页登录或第三方授权的账号受到删除保护。解除游戏绑定只移除当前档案的登录信息、导入令牌和 OAuth 权限。

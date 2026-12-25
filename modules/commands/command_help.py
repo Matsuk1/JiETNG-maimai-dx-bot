@@ -7,9 +7,10 @@ EXACT_HELP_ALIASES = {
     "update": "maimai_update",
     "friend list": "friend_list",
     "friends": "friend_list",
-    "unbind": "unbind_prompt",
+    "unbind": "settings",
+    "link": "bind",
     "bind": "bind",
-    "rebind": "rebind",
+    "rebind": "settings",
     "settings": "settings",
     "profile": "profile",
     "getme": "profile",
@@ -43,7 +44,6 @@ SUFFIX_HELP_ALIASES = {
 }
 
 REQUIRED_PARAM_HELP_WORDS = set(FIRST_WORD_HELP_ALIASES) | (set(SUFFIX_HELP_ALIASES) - {"info", "record"})
-HIDDEN_HELP_COMMAND_WORDS = {"unknown"}
 HELP_INDEX_WORDS = {"help", "commands", "command", "帮助", "幫助", "ヘルプ", "コマンド"}
 
 
