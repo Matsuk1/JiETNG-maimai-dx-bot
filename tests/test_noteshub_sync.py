@@ -9,17 +9,35 @@ from modules.catalog.noteshub import browse, chart_metadata, cover_path
 from scripts.sync_noteshub import MANIFEST, sync
 
 
-def sample(title="First", alias="Synonym"):
+def sample(title="First", alias="Synonym", *, regional=None):
     data = {}
     level = dict(chartType="DX", difficulty="MASTER", level="13", constant=13.2)
     song = dict(id="012345", title=title, artist="Artist", levels=[level], cover="/covers/002345.webp")
     chart = dict(difficulty="MASTER", maxNotes=800, notes="unpublished")
+    index = {"songs": [song], "count": 1}
+    entries = {
+        "data/index.json": index,
+        "data/charts/012345.json": dict(id="012345", title=title, charts=[chart]),
+    }
+    if regional is not None:
+        extra = dict(song, id="000854", title="Regional", scoreRegions=["intl"], version="Limited")
+        row = dict(position=0, song=extra)
+        index["regionalSongs"] = [row]
+        if regional == "duplicate":
+            extra["id"] = song["id"]
+        elif regional == "position":
+            row["position"] = 2
+        elif regional == "unrestricted":
+            del extra["scoreRegions"]
+        elif regional == "invalid_region":
+            extra["scoreRegions"] = "intl"
+        elif regional == "orphan":
+            index["regionalSongs"] = []
+        key = "000855" if regional == "wrong_id" else "000854"
+        entries[f"data/charts/{key}.json"] = dict(id=key, title=extra["title"], charts=[chart])
     packed = b""
     files = {}
-    for path, content in [
-        ("data/index.json", {"songs": [song]}),
-        ("data/charts/012345.json", dict(id="012345", title=title, charts=[chart])),
-    ]:
+    for path, content in entries.items():
         block = json.dumps(content).encode()
         files[path] = dict(offset=len(packed), length=len(block))
         packed += block
@@ -112,6 +130,33 @@ def test_keep_current_on_failure(tmp_path, problem):
         sync(tmp_path, fetch=broken)
     assert (tmp_path / "current").resolve() == first
     assert not list(tmp_path.glob(".staging-*"))
+
+
+def test_regional_pack_order_and_visibility(tmp_path, monkeypatch):
+    from modules.catalog import noteshub
+
+    monkeypatch.setenv("JIETNG_NOTESHUB_DATA", str(tmp_path))
+    data = sample(regional="intl")
+    assert sync(tmp_path, fetch=lambda path, limit: data[path])
+    assert [s["id"] for s in browse("intl")[0]] == ["000854", "012345"]
+    assert browse("intl", sid="000854")[1][0]["levels"][0]["maxNotes"] == 800
+    assert [s["id"] for s in browse("jp")[0]] == ["012345"]
+    assert browse("jp", "Regional", sid="000854") == ([], [])
+    assert not noteshub.record_songs("jp", "Regional", "dx")
+    assert noteshub.record_songs("intl", "Regional", "dx")[0]["id"] == "000854"
+
+
+@pytest.mark.parametrize(
+    "problem", ["duplicate", "position", "unrestricted", "invalid_region", "orphan", "wrong_id"]
+)
+def test_bad_regional_pack_keeps_current(tmp_path, problem):
+    data = sample()
+    assert sync(tmp_path, fetch=lambda path, limit: data[path])
+    original = (tmp_path / "current").resolve()
+    data = sample(regional=problem)
+    with pytest.raises(ValueError):
+        sync(tmp_path, fetch=lambda path, limit: data[path])
+    assert (tmp_path / "current").resolve() == original
 
 
 def test_pin_release_through_detail_read(tmp_path, monkeypatch):

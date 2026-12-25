@@ -25,7 +25,17 @@ def export_catalog(index, read_chart, copy_cover, destination):
             raise ValueError(f"Index mismatch for {key}")
         entry = {
             field: song[field]
-            for field in ("id", "title", "artist", "bpm", "aliases", "genre", "version", "releaseDate")
+            for field in (
+                "id",
+                "title",
+                "artist",
+                "bpm",
+                "aliases",
+                "genre",
+                "version",
+                "releaseDate",
+                "scoreRegions",
+            )
             if field in song
         }
         entry["levels"] = [

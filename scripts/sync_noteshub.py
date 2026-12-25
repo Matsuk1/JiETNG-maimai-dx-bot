@@ -80,6 +80,29 @@ def release(fetch):
     return manifest, extras, fingerprint
 
 
+def merged_songs(index):
+    """Restore NotesHub's full order from the backward-compatible mobile index."""
+    common = index["songs"]
+    regional = index.get("regionalSongs", [])
+    require(isinstance(common, list) and isinstance(regional, list), "Invalid song lists")
+    songs = common.copy()
+    previous = -1
+    for entry in regional:
+        position, song = entry["position"], entry["song"]
+        require(type(position) is int and previous < position <= len(songs), "Invalid regional position")
+        require("scoreRegions" in song, "Missing regional restriction")
+        songs.insert(position, song)
+        previous = position
+    for song in songs:
+        if "scoreRegions" in song:
+            regions = song["scoreRegions"]
+            require(
+                isinstance(regions, list) and regions and all(r in ("jp", "intl", "cn") for r in regions),
+                "Invalid score regions",
+            )
+    return songs
+
+
 def catalog_reader(manifest, payload):
     require(
         len(payload) == manifest["bytes"] and hashlib.sha256(payload).hexdigest() == manifest["sha256"],
@@ -100,10 +123,11 @@ def catalog_reader(manifest, payload):
         start = span["offset"]
         return json.loads(payload[start : start + span["length"]])
 
-    index = read("data/index.json")
-    songs = index["songs"]
+    songs = merged_songs(read("data/index.json"))
     ids = {s["id"] for s in songs}
-    require(songs and len(ids) == len(songs) == len(files) - 1, "Empty or duplicate catalog")
+    require(songs and len(ids) == len(songs), "Empty or duplicate catalog")
+    expected = {f"data/charts/{key}.json" for key in ids}
+    require(expected == files.keys() - {"data/index.json"}, "Chart files do not match catalog IDs")
     for song in songs:
         require(
             isinstance(song["title"], str)
@@ -137,7 +161,7 @@ def catalog_reader(manifest, payload):
         )
         return detail
 
-    return index, chart
+    return {"songs": songs}, chart
 
 
 def verify_cover(data):

@@ -76,7 +76,9 @@ python3 scripts/package_noteshub.py ../NotesHub/web/public/data /tmp/jietng-cata
 
 ### NotesHub 曲库
 
-生产环境由宿主机的 `jietng-noteshub-sync.timer` 每小时检查一次 NotesHub 发布清单，整点后随机延迟不超过两分钟，错过的任务在开机后补跑。更新器使用独立的动态系统用户，只访问 NotesHub 的公开曲库。内核只读挂载整个版本目录。更新不需要重启 Docker、LINE 网关或数据库。
+生产环境由宿主机的 `jietng-noteshub-sync.timer` 每周检查一次 NotesHub 发布清单，按服务器本地时间在周一零点触发，随机延迟不超过两分钟，错过的任务在开机后补跑。控制台仍可手动更新。更新器使用独立的动态系统用户，只访问 NotesHub 的公开曲库。内核只读挂载整个版本目录。更新不需要重启 Docker、LINE 网关或数据库。
+
+同步时将 `regionalSongs` 按原位置合并到 `songs`，再逐一核对谱面文件与曲目 ID。区域限定曲只在 `scoreRegions` 指定的服务器中显示。
 
 在宿主机源码目录安装时，确保 `/usr/bin/python3` 能导入 requests 和支持 WebP 的 Pillow。首次运行可以把已有的 `index.json` 和 `covers/` 复制到 `/opt/jietng-noteshub/seed/` 复用封面。同步脚本按文件名复用已有封面，新增的封面会从发布站下载并解码校验。
 
@@ -87,7 +89,8 @@ install -m 0644 deploy/jietng-noteshub-sync.service deploy/jietng-noteshub-sync.
 systemctl daemon-reload
 systemctl start jietng-noteshub-sync.service
 cat /var/lib/jietng-noteshub/current/release.json
-systemctl enable --now jietng-noteshub-sync.timer
+systemctl enable jietng-noteshub-sync.timer
+systemctl restart jietng-noteshub-sync.timer
 ```
 
 在 Compose 项目的环境文件中保留 `JIETNG_NOTESHUB_ROOT=/var/lib/jietng-noteshub`，容器内保持 `JIETNG_NOTESHUB_DATA=/opt/noteshub`。挂载父目录，避免 Docker 固定到某一版的实际路径。每次读取先解析 `current`，同一次查询的索引和详情使用同一份数据。

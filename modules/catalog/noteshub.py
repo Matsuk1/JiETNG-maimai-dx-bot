@@ -26,12 +26,14 @@ def _key(text):
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
-@lru_cache(maxsize=2)
-def _catalog(root, revision):
+@lru_cache(maxsize=6)
+def _catalog(root, revision, region=None):
     songs = json.loads((root / "index.json").read_text(encoding="utf-8"))["songs"]
     by_title = defaultdict(list)
     ordered = {}
     for song in songs:
+        if region and "scoreRegions" in song and region not in song["scoreRegions"]:
+            continue
         if not re.fullmatch(r"[0-9]{6}(?:_[LR])?", song["id"]):
             continue
         types = {level["chartType"].lower() for level in song["levels"]}
@@ -135,7 +137,7 @@ def _optional(root, name, field):
 
 @lru_cache(maxsize=4)
 def _library(root, revision, region):
-    ordered, index = _catalog(root, revision[0])
+    ordered, index = _catalog(root, revision[0], region)
     aliases = _optional(root, "aliases.json", "byTitleType")
     overrides = {}
     if region == "intl":
@@ -520,7 +522,7 @@ def jp_version_lists():
         raise ValueError("NotesHub catalog unavailable")
     root, revision = source
     groups = defaultdict(list)
-    for kind, song in _catalog(root, revision[0])[0].values():
+    for kind, song in _catalog(root, revision[0], "jp")[0].values():
         if kind not in ("std", "dx") or not any(
             row["difficulty"] == "MASTER" and row["chartType"].lower() == kind for row in song["levels"]
         ):
