@@ -2,7 +2,8 @@
 
 from shared.catalog import normalize_language
 from shared.channel_protocol import CHAT_COMMANDS, short_name
-from shared.chat_guide import LANGS, command_link, label as guide_label
+from shared.chat_guide import LANGS, command_link
+from shared.chat_guide import label as guide_label
 from shared.command_reference import GROUPS
 from shared.filter_guide import CHARTS, PROGRESS
 from shared.filter_guide import rows as option_rows
@@ -23,7 +24,7 @@ MORE = {
 }
 NOTES = {
     "account": "在账号设置中可更换或解除游戏绑定。|在帳號設定中可更換或解除遊戲綁定。|アカウント設定でゲーム連携の変更・解除ができます。|계정 설정에서 게임 연동을 변경하거나 해제할 수 있어요.|Change or remove your game link in account settings.",
-    "tools": "发送截图后 30 秒内发送 ocr，或回复截图发送 ocr。|傳送截圖後 30 秒內傳送 ocr，或回覆截圖傳送 ocr。|画像の送信後 30 秒以内に ocr を送るか、画像に ocr と返信してください。|이미지를 보낸 후 30초 안에 ocr을 보내거나 이미지에 ocr로 답장하세요.|Send ocr within 30 seconds of the screenshot, or reply to it with ocr.",
+    "tools": "在发送 ocr 前后各 30 秒内发送成绩截图，或直接回复截图发送 ocr。|在傳送 ocr 前後各 30 秒內傳送成績截圖，或直接回覆截圖傳送 ocr。|ocr の送信前後 30 秒以内にリザルト画像を送るか、画像に ocr と返信してください。|ocr 명령 전후 30초 이내에 결과 이미지를 보내거나 이미지에 ocr로 답장하세요.|Send a score screenshot up to 30 seconds before or after ocr, or reply to the screenshot with ocr.",
     "social": "点击好友即可填入 fr 和好友码。|點選好友即可填入 fr 和好友碼。|フレンドを選ぶと fr とフレンドコードが入力されます。|친구를 선택하면 fr과 친구 코드가 입력됩니다.|Select a friend to fill in fr and their friend code.",
 }
 INDEX = {topic: key for key, (_, items) in GROUPS.items() for topic, *_ in items}

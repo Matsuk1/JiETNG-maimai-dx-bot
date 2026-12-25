@@ -193,7 +193,9 @@ TEXTS["main"] = {
     'query_failed_title': '検索に失敗しました',
     'recognition_failed_body': 'スコアを読み取れませんでした。リザルト画面全体が鮮明に写った画像でお試しください。',
     'recognition_failed_title': '認識に失敗しました',
-    'ocr_image_required_body': 'リザルト画像を送信し、30 秒以内に {command_text} を送ってください。',
+    'ocr_image_required_title': 'リザルト画像を待っています',
+    'ocr_image_required_body': '30 秒以内にリザルト画像を送ってください。{command_text} の再送は不要です。画像を先に送り、30 秒以内に {command_text} を送っても認識できます。',
+    'ocr_image_group_body': '30 秒以内にボットをメンションしてリザルト画像を送ってください。{command_text} の再送は不要です。先にボット宛てに画像を送り、30 秒以内に {command_text} を送っても認識できます。',
     'score_image_required_body': 'リザルト画像に返信して {command_text} を送信してください。',
     'score_image_required_title': 'リザルト画像が必要です',
     'sega_id_immutable': 'SEGA ID を変更することはできません。',
@@ -281,7 +283,7 @@ TEXTS["command_help"] = {
     '参数: 引数なし: refreshmenu をそのまま送信します。\n'
     '制限: 送信者本人の Rich Menu のみに影響します。\n'
     '示例: refreshmenu',
-    'score_recognition': 'ocr [-details]\nリザルト画像に ocr と返信してください。-details を付けると判定の内訳を表示します。検証に失敗した場合は fix-ocr の内容を修正して送信してください。',
+    'score_recognition': 'ocr [-details]\nocr の送信前後 30 秒以内にリザルト画像を送るか、画像に ocr と返信してください。-details を付けると判定の内訳を表示します。検証に失敗した場合は fix-ocr の内容を修正して送信してください。',
     'search_by_artist': '命令: artist <キーワード> [ページ]\n'
     '说明: アーティスト名で楽曲を検索します。\n'
     '参数: 必須: <キーワード>。artist 後の文字列をアーティスト名に部分一致で検索します。\n'

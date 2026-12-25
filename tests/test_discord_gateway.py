@@ -378,3 +378,34 @@ def test_discord_sync_actions_and_ranking_embed():
         assert "15000" in send.await_args.kwargs["embed"].description
 
     asyncio.run(scenario())
+
+
+def test_discord_ocr_waits_for_own_photo_and_replies_privately():
+    async def scenario():
+        client = Gateway()
+        client._connection.user = NS(id=99)
+        client.channel = NS(run=AsyncMock(return_value=("ok", None)), post=AsyncMock(), http=NS(close=AsyncMock()))
+        try:
+            ctx = interaction()
+            ctx.channel.send = AsyncMock()
+            await client.routes.get_command("ocr").callback(ctx)
+            image = NS(content_type="image/png", size=5, read=AsyncMock(return_value=b"photo"))
+            async def photo(uid, mid):
+                author = NS(id=uid, bot=False, display_name="sender", display_avatar="")
+                await client.on_message(NS(content="<@99>", webhook_id=None, author=author,
+                    guild=ctx.guild, channel=ctx.channel, id=mid, attachments=[image], stickers=[]))
+
+            await photo(13, 52)
+            assert client.channel.run.await_count == 1
+            await photo(12, 53)
+            assert client.channel.run.await_args.args[1:] == ("ocr", b"photo")
+            assert client.channel.run.await_args.args[0]["message_id"] == "53"
+            assert ctx.followup.send.await_count == 2
+            assert all(call.kwargs["ephemeral"] for call in ctx.followup.send.await_args_list)
+            await photo(12, 54)
+            assert client.channel.run.await_count == 2
+            ctx.channel.send.assert_not_awaited()
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())

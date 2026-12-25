@@ -13,7 +13,7 @@ from modules.commands.tasks import enqueue_command_task
 from modules.i18n import format_catalog, language_catalog
 from modules.image_orchestrator import get_user_bg_filter
 from modules.images.recognition import generate_score_recognition_picture
-from modules.images.skins import user_skin
+from modules.images.skins import DEFAULT_USER_SKIN, user_skin
 from modules.images.upload import upload_generated_image
 from modules.messages.replies import smart_reply
 from modules.messages.results import image_message, recognition, status
@@ -34,12 +34,13 @@ logger = logging.getLogger(__name__)
 
 
 def _score_image_message(result, user_id, ver):
+    guest = user_id.startswith("guest:")
     image = generate_score_recognition_picture(
         result,
-        skin=user_skin(user_id),
+        skin=DEFAULT_USER_SKIN if guest else user_skin(user_id),
         ver=ver,
-        timezone_offset=get_user_timezone(user_id),
-        bg_filter=get_user_bg_filter(user_id),
+        timezone_offset=9 if guest else get_user_timezone(user_id),
+        bg_filter=None if guest else get_user_bg_filter(user_id),
     )
     original_url, preview_url = asyncio.run(upload_generated_image(image, user_id))
     if not original_url or not preview_url:
@@ -138,7 +139,7 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
                 time.perf_counter() - request_started_at,
             )
         else:
-            ver = get_user_field(user_id, "version", "jp") or "jp"
+            ver = "jp" if user_id.startswith("guest:") else get_user_field(user_id, "version", "jp") or "jp"
             result = recognize_score_image_bytes(image_bytes, ver=ver)
             result = validate_recognized_judgement(result, ver=ver, image_bytes=image_bytes)
             result_variants = expand_score_recognition_calc_variants(result)
@@ -221,18 +222,23 @@ def handle_recognize_command(event, cleaned_text: str) -> bool:
     quoted_message_id = getattr(event, 'quoted_message_id', None)
 
     if not quoted_message_id:
+        waiting = command == "ocr"
+        body = "main.score_image_required_body"
+        if waiting:
+            mention = getattr(event, "provider", "") in {"qq", "discord"} and getattr(event, "conversation", None)
+            body = "main.ocr_image_group_body" if mention else "main.ocr_image_required_body"
+        prompt = status(
+            language_catalog("main.ocr_image_required_title" if waiting else "main.score_image_required_title"),
+            format_catalog(body, command_text=command_text),
+            user_id,
+            tone="info" if waiting else "warning",
+        )
+        if waiting:
+            prompt["ocr_waiting"] = True
         smart_reply(
             user_id,
             event.reply_token,
-            status(
-                language_catalog("main.score_image_required_title"),
-                format_catalog(
-                    "main.ocr_image_required_body" if command == "ocr" else "main.score_image_required_body",
-                    command_text=command_text,
-                ),
-                user_id,
-                tone="warning",
-            ),
+            prompt,
             addition=False,
             source_type=source_type,
         )

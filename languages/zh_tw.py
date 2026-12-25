@@ -196,7 +196,9 @@ TEXTS["main"] = {
     'query_failed_title': '查詢失敗',
     'recognition_failed_body': '無法辨識成績。請使用清晰、完整的成績截圖再試。',
     'recognition_failed_title': '識別失敗',
-    'ocr_image_required_body': '請先傳送成績截圖，再於 30 秒內傳送 {command_text}。',
+    'ocr_image_required_title': '等待成績截圖',
+    'ocr_image_required_body': '請在 30 秒內傳送成績截圖，不必再傳送 {command_text}。也可以先傳圖，30 秒內再傳送 {command_text}。',
+    'ocr_image_group_body': '請在 30 秒內傳送成績截圖並 @機器人，不必再傳送 {command_text}。也可以先 @機器人傳圖，30 秒內再傳送 {command_text}。',
     'score_image_required_body': '請回復一張成績圖并發送 {command_text}。',
     'score_image_required_title': '缺少成績圖',
     'sega_id_immutable': '無法更改 SEGA ID。',
@@ -282,7 +284,7 @@ TEXTS["command_help"] = {
     '參數: 無需參數: 直接發送 refreshmenu。\n'
     '限制: 僅影響發送者自己的 Rich Menu。\n'
     '示例: refreshmenu',
-    'score_recognition': 'ocr [-details]\n引用成績截圖傳送 ocr，辨識並驗證判定。加入 -details 查看詳情。驗證失敗時可編輯 fix-ocr 範本後重新傳送。',
+    'score_recognition': 'ocr [-details]\n在傳送 ocr 前後各 30 秒內傳送成績截圖，或直接回覆截圖傳送 ocr。加入 -details 查看詳情。驗證失敗時可編輯 fix-ocr 範本後重新傳送。',
     'search_by_artist': '命令: artist <關鍵詞> [頁碼]\n'
     '說明: 按藝術家名搜索歌曲。\n'
     '參數: 必填: <關鍵詞>，artist 後面的文本會作為藝術家名進行不區分大小寫的包含匹配。\n'

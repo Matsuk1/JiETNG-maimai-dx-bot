@@ -24,7 +24,7 @@ COPY = {
     "support": "支持|支持|賛成|찬성|Support",
     "oppose": "反对|反對|反対|반대|Oppose",
     "open": "查看详情|檢視詳情|詳細を見る|자세히 보기|View details",
-    "ocr": "回复成绩截图|回覆成績截圖|リザルト画像に返信|기록 이미지에 답장|Reply to a score image",
+    "ocr": "在发送 ocr 前后各 30 秒内发送成绩截图，或直接回复截图发送 ocr。|在傳送 ocr 前後各 30 秒內傳送成績截圖，或直接回覆截圖傳送 ocr。|ocr の送信前後 30 秒以内にリザルト画像を送るか、画像に ocr と返信してください。|ocr 명령 전후 30초 이내에 결과 이미지를 보내거나 이미지에 ocr로 답장하세요.|Send a score screenshot up to 30 seconds before or after ocr, or reply to the screenshot with ocr.",
     "attach": "附上成绩截图|附上成績截圖|リザルト画像を添付|기록 이미지 첨부|Attach a score image",
     "location": "附近机厅|附近機廳|近くの店舗|주변 매장|Nearby arcades",
     "location_hint": "发送位置消息即可查找附近机厅。|傳送位置訊息即可尋找附近機廳。|位置情報を送信して近くの店舗を探せます。|위치를 보내 주변 매장을 찾아보세요.|Share your location to find nearby arcades.",

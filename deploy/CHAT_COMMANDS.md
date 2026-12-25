@@ -10,13 +10,13 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | `settings` | 打开账号设置，调整偏好、更换绑定、解绑或管理客户端 |
 | `sync` | 同步本人已绑定的游戏成绩。支持私聊和群聊，群聊仅显示同步状态 |
 | `recent` | 最近游玩，发 `recent 2` 查看第 2 页 |
-| `song L9` | 按曲名搜索 |
+| `song L9` | 按曲名搜索，群聊无需注册 |
 | `rcd Last Samurai` | 查自己的单曲成绩 |
 | `rand 14+` | 随机选一首 14+ 级谱面，也可只发 `rand` |
 | `prog 14 sss` | 查 14 级 SSS 达成进度 |
 | `plate 真極` | 查姓名框进度 |
 | `friends` | 查游戏好友 |
-| `ocr` | 识别成绩截图。LINE、QQ 回复自己的截图，Discord 使用 `/ocr` 附图 |
+| `ocr` | 群聊无需注册。优先识别同一会话中你在命令前 30 秒内发的最后一张图。没有图片时，自动识别你在命令后 30 秒内发的第一张图。QQ 群和 Discord 频道发图时请 @机器人。Discord 也可直接在 /ocr 中附图。 |
 | `notice` | 查看最新公告。开启投票时可通过按钮或输入 `vote 公告ID support`、`vote 公告ID oppose` 投票 |
 | `help` | 打开官网命令列表 |
 

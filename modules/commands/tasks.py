@@ -3,7 +3,7 @@
 import logging
 import queue
 
-from modules.clients import resolve_nickname, show_loading
+from modules.clients import fallback_nickname, resolve_nickname, show_loading
 from modules.i18n import language_catalog
 from modules.maimai.transport import MaimaiServiceTimeout
 from modules.messages.replies import smart_reply
@@ -60,7 +60,8 @@ def enqueue_command_task(lane: workers.TaskLane, event, name: str, func, args: t
             lane=lane.name,
             name=name,
             user_id=user_id,
-            nickname=resolve_nickname(user_id, use_cache=True),
+            nickname=(fallback_nickname(user_id) if user_id.startswith("guest:")
+                      else resolve_nickname(user_id, use_cache=True)),
             tracking=workers.task_tracking,
             lock=workers.task_tracking_lock,
             on_error=_handle_task_error,

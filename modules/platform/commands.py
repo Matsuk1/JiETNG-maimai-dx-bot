@@ -168,7 +168,9 @@ def invoke(provider):
         language = preferred(provider, subject, account)
         rules = control.config(provider)[1]
         decision = control.match(rules, data, language, provider=provider)
-        event_id = control.record(provider, data, decision.name)
+        # A LINE photo fulfilling a pending OCR was already recorded by /event.
+        received_photo = provider == "line" and quote and quote == data.get("message_id")
+        event_id = None if received_photo else control.record(provider, data, decision.name)
         if not decision.allowed:
             return jsonify(language=language, messages=[], suppressed=True)
         if decision.reply:

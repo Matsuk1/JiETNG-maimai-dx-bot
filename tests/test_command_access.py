@@ -188,10 +188,15 @@ def test_invalid_fix_rows_and_non_commands():
 
 def test_prefix_grammar_and_screenshot_name():
     import re
+
     from gateways.commands import parse_action
-    from modules.commands.command_parsers import command_argument, parse_plate_query, parse_level_records_query
+    from modules.commands.command_parsers import (
+        command_argument,
+        parse_level_records_query,
+        parse_plate_query,
+    )
     from modules.commands.registry import CORE_COMMANDS
-    from shared.channel_protocol import chat_command, SCREENSHOT_COMMAND
+    from shared.channel_protocol import SCREENSHOT_COMMAND, chat_command
 
     for old in ("L9 record", "L9 info", "13 records", "14 levels", "真極 plate", "PRiSM ver", "14 sss prog"):
         assert not any(c.try_match(old) is not None for c in CORE_COMMANDS)
@@ -223,6 +228,7 @@ def test_level_list_and_scores_are_separate(monkeypatch):
 @pytest.mark.parametrize("text", ["sync", "update", "maimai update"])
 def test_public_sync_is_sender_only(monkeypatch, provider, text):
     from unittest.mock import AsyncMock
+
     from modules.commands import web_tasks
     from modules.commands.registry import CORE_COMMANDS
     from modules.platform import control
@@ -250,3 +256,16 @@ def test_public_sync_is_sender_only(monkeypatch, provider, text):
     sync.assert_awaited_once_with("sender", "intl")
     image.assert_not_awaited()
     assert reply.call_args.args[2] == [{"type": "sync"}]
+
+
+@pytest.mark.parametrize("provider,room", [("line", None), ("qq", "group"), ("discord", "channel")])
+def test_ocr_prompt_explains_next_photo_and_mentions(recognize, monkeypatch, provider, room):
+    event = SimpleNamespace(provider=provider, conversation=room, user_id="sender",
+                            source_type="user", reply_token="reply")
+    monkeypatch.setattr("modules.messages.results.select_text", lambda value, _: value["zh"])
+    assert recognize.handle_recognize_command(event, "ocr")
+    prompt = recognize.smart_reply.call_args.args[2]
+    assert prompt["ocr_waiting"] and prompt["tone"] == "info"
+    assert prompt["text"].count("30 秒") == 2 and "{command_text}" not in prompt["text"]
+    assert ("@机器人" in prompt["text"]) == bool(room)
+    recognize.enqueue_command_task.assert_not_called()

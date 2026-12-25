@@ -80,6 +80,7 @@ def test_qq_secret_isolated_and_invalid_input_does_not_create_files(tmp_path, mo
 
 def test_discord_secret_isolated_in_unified_deployment(tmp_path, monkeypatch):
     import pytest
+
     from deploy.configure import configure
 
     monkeypatch.chdir(tmp_path)
@@ -99,3 +100,22 @@ def test_discord_secret_isolated_in_unified_deployment(tmp_path, monkeypatch):
             assert "discord-fixture-token" not in path.read_text()
     key = next(line.split("=", 1)[1] for line in gateway.splitlines() if line.startswith("CHANNEL_KEY="))
     assert "JIETNG_DISCORD_KEY=" + key in (private / "core.env").read_text()
+
+
+def test_verify_channel_routes_both_directions():
+    import pytest
+
+    from deploy.check_channels import check
+
+    services = {
+        "core": {"command": ["-b", "127.0.0.1:5000"], "environment": {"JIETNG_LINE_GATEWAY_URL": "http://127.0.0.1:5010"}},
+        "line": {"command": ["-b", "127.0.0.1:5010"], "environment": {"CORE_URL": "http://127.0.0.1:5000"}},
+    }
+    check(services)
+    services["line"]["command"][-1] = "127.0.0.1:5011"
+    with pytest.raises(ValueError, match="JIETNG_LINE_GATEWAY_URL"):
+        check(services)
+    services["line"]["command"][-1] = "127.0.0.1:5010"
+    services["core"]["command"][-1] = "127.0.0.1:5001"
+    with pytest.raises(ValueError, match="CORE_URL"):
+        check(services)

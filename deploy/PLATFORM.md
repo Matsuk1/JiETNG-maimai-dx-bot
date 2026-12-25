@@ -24,9 +24,11 @@ sha256sum -c SHA256SUMS
 docker load -i platform-amd64.tar.gz
 tar -xzf noteshub.tar.gz
 python3 configure.py --origin https://jietng.org --api-origin https://endpoint.jietng.org --site --enable line qq discord
-docker compose --profile line --profile qq --profile discord config --quiet
+docker compose --profile line --profile qq --profile discord config --format json | python3 check_channels.py
 docker compose --profile line --profile qq --profile discord up -d
 ```
+
+切换端口前先执行上面的配置检查，确保所有网关都指向新内核，且内核的 JIETNG_LINE_GATEWAY_URL 指向同一版本的 LINE 网关。检查失败时停止切换。Compose 展开后的配置含有密钥，只通过管道传给检查脚本。
 
 核心会在接收请求前补齐映射。重复执行不会给已有账号重新编号。检查以下查询，另核对成绩、角色权限、LINE 旧入口、LIFF、网站登录、同步和导入。若在开放写入前失败，停止新服务并恢复旧服务。开放写入后必须先核对新账号和新增写入，不能直接覆盖数据库。
 

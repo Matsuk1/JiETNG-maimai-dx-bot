@@ -10,7 +10,7 @@ from discord import app_commands
 from shared.channel_protocol import discord_public
 
 from ..recent_images import RecentImages, is_ocr
-from .interactions import Translator, deliver, envelope, install, private_prompt
+from .interactions import Translator, deliver, envelope, install, private_prompt, sent_time
 from .transport import Channel
 
 log = logging.getLogger("jietng.gateway")
@@ -78,7 +78,14 @@ class Gateway(discord.Client):
         command = text.strip()
         attachment = next(iter(message.attachments), None)
         if attachment and attachment.content_type in {"image/jpeg", "image/png", "image/webp"}:
-            self.screenshots.remember(message.channel.id, message.author.id, message.id, attachment)
+            pending = self.screenshots.remember(
+                message.channel.id, message.author.id, message.id, attachment,
+                sent_at=sent_time(message), match=not command,
+            )
+            if pending:
+                command, follow_up = pending
+                if follow_up:
+                    return await follow_up(event, attachment)
         if not command and (message.attachments or message.stickers):
             kind = "sticker" if message.stickers else "file"
             image = None
@@ -102,11 +109,20 @@ class Gateway(discord.Client):
                         and source.channel.id == message.channel.id):
                     attachment = next(iter(source.attachments), None)
             else:
-                attachment = self.screenshots.latest(message.channel.id, message.author.id)
+                attachment = self.screenshots.latest(message.channel.id, message.author.id, sent_at=sent_time(message))
+        if is_ocr(command):
+            if attachment:
+                self.screenshots.cancel(message.channel.id, message.author.id)
+            elif event["scope"] == "user":
+                self.screenshots.wait_for_image(
+                    message.channel.id, message.author.id, message.id, (command, None), sent_at=sent_time(message)
+                )
         if event["scope"] != "user":
             if attachment or not discord_public(command or "help"):
                 locale = getattr(message.guild, "preferred_locale", None)
-                await message.channel.send(view=private_prompt(self.channel, event, command, attachment, locale))
+                await message.channel.send(view=private_prompt(
+                    self.channel, event, command, attachment, locale, screenshots=self.screenshots
+                ))
                 return
             event["public_only"] = True
         async with message.channel.typing():

@@ -193,7 +193,9 @@ TEXTS["main"] = {
     'query_failed_title': '查询失败',
     'recognition_failed_body': '未能识别成绩。请使用清晰、完整的成绩截图重试。',
     'recognition_failed_title': '识别失败',
-    'ocr_image_required_body': '请先发送成绩截图，再于 30 秒内发送 {command_text}。',
+    'ocr_image_required_title': '等待成绩截图',
+    'ocr_image_required_body': '请在 30 秒内发送成绩截图，无需再发 {command_text}。也可以先发图，30 秒内再发 {command_text}。',
+    'ocr_image_group_body': '请在 30 秒内发送成绩截图并 @机器人，无需再发 {command_text}。也可以先 @机器人发图，30 秒内再发 {command_text}。',
     'score_image_required_body': '请回复一张成绩图并发送 {command_text}。',
     'score_image_required_title': '缺少成绩图',
     'sega_id_immutable': '无法更改 SEGA ID。',
@@ -279,7 +281,7 @@ TEXTS["command_help"] = {
     '参数: 无需参数: 直接发送 refreshmenu。\n'
     '限制: 仅影响发送者自己的 Rich Menu。\n'
     '示例: refreshmenu',
-    'score_recognition': 'ocr [-details]\n引用成绩截图发送 ocr，识别并校验判定。添加 -details 查看详情。校验失败时可编辑 fix-ocr 模板后重新发送。',
+    'score_recognition': 'ocr [-details]\n在发送 ocr 前后各 30 秒内发送成绩截图，或直接回复截图发送 ocr。添加 -details 查看详情。校验失败时可编辑 fix-ocr 模板后重新发送。',
     'search_by_artist': '命令: artist <关键词> [页码]\n'
     '说明: 按艺术家名搜索歌曲。\n'
     '参数: 必填: <关键词>，artist 后面的文本会作为艺术家名进行不区分大小写的包含匹配。\n'

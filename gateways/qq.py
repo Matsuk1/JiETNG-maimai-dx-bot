@@ -7,6 +7,7 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from urllib.parse import quote, urlsplit
 
 import requests
@@ -15,7 +16,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from flask import abort, jsonify, request
 
 from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT
-from .recent_images import OCR_WINDOW, is_ocr
+
+from .recent_images import OCR_WINDOW, RecentImages, is_ocr
 
 log = logging.getLogger(__name__)
 API = "https://api.sgroup.qq.com/v2/"
@@ -161,6 +163,7 @@ IMAGE_HOSTS = {
 }
 IMAGE_LIMIT = SCREENSHOT_LIMIT
 _recent_images = OrderedDict()
+_screenshots = RecentImages()
 _QUOTE_TTL = 180
 _IMAGE_COMMAND = re.compile(SCREENSHOT_COMMAND, re.I)
 
@@ -192,6 +195,16 @@ def normalize_screenshot(command):
     return re.sub(r"^(ocr)\s+-flex$", r"\1 -details", command, flags=re.I)
 
 
+def event_time(data):
+    value = data.get("timestamp")
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value).timestamp()
+        except (ValueError, OSError, OverflowError):
+            pass
+    return None
+
+
 def attachment(d, identity, mid, command):
     """Store only short-lived references supplied by signed events, scoped to sender and chat."""
     command = normalize_screenshot(command)
@@ -213,7 +226,7 @@ def attachment(d, identity, mid, command):
             key = (*identity, mid)
             if key in _recent_images:
                 return _recent_images[key][1] if not command or _IMAGE_COMMAND.fullmatch(command) else None
-            _recent_images[key] = (now + _QUOTE_TTL, url)
+            _recent_images[key] = (now + _QUOTE_TTL, url, event_time(d))
             _recent_images.move_to_end(key)
             if len(_recent_images) > 128:
                 _recent_images.popitem(last=False)
@@ -222,10 +235,11 @@ def attachment(d, identity, mid, command):
             return _recent_images.get((*identity, quoted), (0, None))[1]
         # Explicit replies retain their existing three-minute window.
         if not ref and not files and is_ocr(command):
-            for key, (expiry, url) in reversed(_recent_images.items()):
+            sent_at = event_time(d)
+            for key, (expiry, url, when) in reversed(_recent_images.items()):
                 if now - (expiry - _QUOTE_TTL) > OCR_WINDOW:
                     break
-                if key[:-1] == identity:
+                if key[:-1] == identity and (when is None or sent_at is None or 0 <= sent_at - when <= OCR_WINDOW):
                     return url
     return None
 
@@ -259,8 +273,8 @@ def process(call, event, private):
         _slots.release()
 
 
-def enqueue(call, event, private):
-    _, chat, mid, *_ = event
+def enqueue(call, event, private, *, sent_at=None):
+    subject, chat, mid, text, display, *meta = event
     ident = (private, chat, mid)
     with _lock:
         now = time.monotonic()
@@ -270,6 +284,15 @@ def enqueue(call, event, private):
             return True
         if len(_seen) >= 10000 or not _slots.acquire(blocking=False):
             return False
+        room = (private, chat)
+        if meta and "attachment" in meta[0]:
+            if not text:
+                pending = _screenshots.remember(room, subject, mid, mid, sent_at=sent_at)
+                event = (subject, chat, mid, pending or "ocr", display, *meta)
+            elif is_ocr(text):
+                _screenshots.cancel(room, subject)
+        elif is_ocr(text):
+            _screenshots.wait_for_image(room, subject, mid, text, sent_at=sent_at)
         try:
             _lanes[hash(chat) % len(_lanes)].submit(process, call, event, private)
         except RuntimeError:
@@ -343,7 +366,6 @@ def webhook(call):
         image = attachment(d, (private, chat, subject), mid, text.lstrip("/").strip())
         if image:
             extras["attachment"] = image
-            text = text or "ocr"
         mentions = d.get("mentions")
         if not private and not image and isinstance(mentions, list):
             targets = {
@@ -360,6 +382,9 @@ def webhook(call):
                     extras["target"] = extra
                     text = re.sub(r"<@!?" + re.escape(extra) + ">", "", text).strip()
         event = (subject, chat, mid, text, display)
-        if 0 < len(text) <= 5000 and not enqueue(call, (*event, extras) if extras else event, private):
+        timing = dict(sent_at=event_time(d)) if image or is_ocr(text) else {}
+        if (text or image) and len(text) <= 5000 and not enqueue(
+            call, (*event, extras) if extras else event, private, **timing
+        ):
             abort(503)
     return jsonify(op=12, d=0)

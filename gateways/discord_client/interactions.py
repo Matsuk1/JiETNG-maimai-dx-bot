@@ -7,7 +7,7 @@ import discord
 from discord import app_commands
 
 from gateways import plain
-from gateways.recent_images import is_ocr
+from gateways.recent_images import OCR_WINDOW, is_ocr
 from shared.catalog import select_text
 from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, discord_public, short_name
 from shared.chat_guide import command_link, label
@@ -40,7 +40,13 @@ LABELS = {
     "record": ("Song scores", "单曲成绩", "單曲成績", "楽曲スコア", "곡 기록"),
     "prog": ("Progress", "达成进度", "達成進度", "達成状況", "달성 현황"),
     "plate": ("Plate progress", "姓名框进度", "姓名框進度", "プレート進捗", "플레이트 진행도"),
-    "ocr": ("Read a screenshot", "识别成绩截图", "辨識成績截圖", "スコア画像認識", "기록 이미지 인식"),
+    "ocr": (
+        "Attach a screenshot or send one within 30 seconds before or after /ocr. Mention the bot in channels.",
+        "附上成绩截图，或在命令前后 30 秒内发图。频道内发图请 @机器人。",
+        "附上成績截圖，或在指令前後 30 秒內傳圖。頻道內傳圖請 @機器人。",
+        "画像を添付するか、コマンドの前後 30 秒以内に送信してください。チャンネルではボットをメンションしてください。",
+        "이미지를 첨부하거나 명령 전후 30초 안에 보내세요. 채널에서는 봇을 멘션하세요.",
+    ),
     "jietng": ("Run a command", "执行命令", "執行指令", "コマンド実行", "명령 실행"),
 }
 QUERIES = {name for name, _, arg, _ in CHAT_COMMANDS if arg and name != "random"}
@@ -409,7 +415,38 @@ async def interaction_reply(ctx, channel, event, command, attachment, *, ephemer
         await ctx.delete_original_response()
 
 
-def private_prompt(channel, event, command, attachment, locale=None):
+def sent_time(message):
+    created = getattr(message, "created_at", None)
+    return created.timestamp() if created else None
+
+
+async def private_command(ctx, channel, event, command, attachment, screenshots):
+    if screenshots is None or not is_ocr(command):
+        return await private_reply(ctx, channel, event, command, attachment)
+    room, sender = ctx.channel.id, ctx.user.id
+    when = sent_time(ctx)
+    if attachment is None:
+        attachment = screenshots.latest(room, sender, sent_at=when)
+    if attachment is not None:
+        screenshots.cancel(room, sender)
+        return await private_reply(ctx, channel, event, command, attachment)
+
+    # Follow up on the original private interaction, never in the public channel.
+    ready = asyncio.Event()
+
+    async def follow_up(image_event, image):
+        await ready.wait()
+        await private_reply(ctx, channel, image_event, command, image)
+
+    screenshots.wait_for_image(room, sender, ctx.id, (command, follow_up), sent_at=when)
+    asyncio.get_running_loop().call_later(OCR_WINDOW + 1, screenshots.forget, room, ctx.id)
+    try:
+        await private_reply(ctx, channel, event, command, None)
+    finally:
+        ready.set()
+
+
+def private_prompt(channel, event, command, attachment, locale=None, *, screenshots=None):
     """Regular mentions have no interaction token. Reveal no query or result until the owner clicks."""
     lang = {"zh-CN": "zh", "zh-TW": "zh-tw", "ja": "ja", "ko": "ko"}.get(str(locale), "en")
     view = discord.ui.View(timeout=900)
@@ -418,7 +455,7 @@ def private_prompt(channel, event, command, attachment, locale=None):
     async def reveal(ctx):
         if await authorized(ctx, event["subject"], lang):
             await ctx.response.defer(ephemeral=True, thinking=True)
-            await private_reply(ctx, channel, interaction_event(ctx), command, attachment)
+            await private_command(ctx, channel, interaction_event(ctx), command, attachment, screenshots)
 
     button.callback = reveal
     view.add_item(button)
@@ -435,9 +472,7 @@ def install(tree, gateway):
         if public:
             return await interaction_reply(ctx, gateway.channel, dict(event, public_only=True),
                                            command, None, ephemeral=False)
-        if attachment is None and is_ocr(command):
-            attachment = gateway.screenshots.latest(ctx.channel.id, ctx.user.id)
-        await private_reply(ctx, gateway.channel, event, command, attachment)
+        await private_command(ctx, gateway.channel, event, command, attachment, gateway.screenshots)
 
     def description(name):
         return app_commands.locale_str(LABELS[name][0], command=name)

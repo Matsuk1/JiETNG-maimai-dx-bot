@@ -231,12 +231,6 @@ def process(event):
         value = (event.get("postback") or {}).get("data", "")
         if value == "draft:fr" or value.startswith("richmenu="):
             return
-    if scope == "user" and USER.fullmatch(subject or "") and kind in ("message", "postback", "follow"):
-        media = kind == "message" and msg.get("type", "text") not in ("text", "location")
-        try:
-            send("chat/loading/start", chatId=subject, loadingSeconds=5 if media else 20)
-        except requests.RequestException:
-            log.debug("LINE loading indicator unavailable")
     if msg.get("markAsReadToken"):
         try:
             send("chat/markAsRead", markAsReadToken=msg["markAsReadToken"])
@@ -247,6 +241,14 @@ def process(event):
         return
     if not USER.fullmatch(subject or ""):
         return
+
+    def loading():
+        if scope == "user" and token:
+            try:
+                send("chat/loading/start", chatId=subject, loadingSeconds=20)
+            except requests.RequestException:
+                log.debug("LINE loading indicator unavailable")
+
     payload = dict(subject=subject, scope=scope)
     if scope != "user":
         payload["conversation"] = src.get("groupId") or src.get("roomId")
@@ -255,10 +257,11 @@ def process(event):
     sent_at = timestamp / 1000 if isinstance(timestamp, int) else None
     if kind == "unsend":
         _screenshots.forget(chat, (event.get("unsend") or {}).get("messageId"))
+    pending = None
     if kind == "message" and msg.get("type") == "image" and chat[1]:
         mid = msg.get("id")
         if isinstance(mid, str) and re.fullmatch(r"[0-9]{1,64}", mid):
-            _screenshots.remember(chat, subject, mid, mid, sent_at=sent_at)
+            pending = _screenshots.remember(chat, subject, mid, mid, sent_at=sent_at)
     extra = {}
     if os.getenv("JIETNG_DASHBOARD") == "1":
         if kind == "unsend":
@@ -281,13 +284,20 @@ def process(event):
                     media=msg.get("type"),
                     text=msg.get("text") or "[" + msg.get("type", "message") + "]",
                 )
-                return
+                if not pending:
+                    return
     player = None
     if kind == "follow" and scope == "user":
         player = "refreshmenu"
         operation = "command"
     elif kind == "unfollow" and scope == "user":
         operation = "disconnect"
+    elif pending:
+        command, mentioned = pending
+        payload.update(text=command, quote=mid)
+        if extra:
+            payload["mentioned"] = mentioned
+        operation = "command"
     elif kind == "message" and msg.get("type", "text") == "text":
         fields = parse_text(msg)
         if not fields or not fields["text"]:
@@ -296,12 +306,15 @@ def process(event):
             fields["text"] = re.sub(r"-flex$", "-details", fields["text"].lstrip("/"), flags=re.I)
             if not fields["quote"] and not fields["target"]:
                 fields["quote"] = _screenshots.latest(chat, subject, sent_at=sent_at)
+            if fields["quote"]:
+                _screenshots.cancel(chat, subject)
         if (
             not fields["target"]
             and not fields["quote"]
             and fields["text"].lower().lstrip("/").strip() in ("refreshmenu", "home", "menu")
         ):
             if scope == "user":
+                loading()
                 core(
                     "channels/line",
                     subject=subject,
@@ -314,7 +327,7 @@ def process(event):
         payload.update(fields)
         operation = "command"
         if not fields["target"] and not fields["quote"] and fields["text"].lower().lstrip("/") != "b50":
-            player = line_ui.command(event)
+            player = line_ui.command(dict(event, message=dict(msg, text=fields["text"])))
     elif kind == "message" and msg.get("type") == "location":
         lat, lng = msg.get("latitude"), msg.get("longitude")
         if (
@@ -347,6 +360,7 @@ def process(event):
     ):
         from .cards.help import command_help_message
 
+        loading()
         response = core(
             "channels/line",
             subject=subject,
@@ -365,6 +379,13 @@ def process(event):
         card = command_help_message("refreshmenu", response.json().get("language", "en"))
         send("message/reply", replyToken=token, messages=[card])
         return
+    # Gateway actions are known now. For free text, wait for the core to
+    # accept a job or return a reply, including custom aliases and plugins.
+    text = payload.get("text", "")
+    recognized = (player or pending or operation in ("action", "nearby")
+                  or text.lower().lstrip("/") in commands.HELP_NAMES or is_ocr(text))
+    if recognized:
+        loading()
     if player == "sync":
         # Use the shared asynchronous sync queue so rendering a rating change cannot block ingress.
         player = None
@@ -374,7 +395,8 @@ def process(event):
             payload["conversation"] = src.get("groupId") or src.get("roomId")
     if not token and operation != "disconnect":
         return
-    if player and (scope == "user" or player == "settings") and len(player) <= 512:
+    song_query = player and player.lower().split(maxsplit=1)[0] == "song"
+    if player and (scope == "user" or player == "settings" or song_query) and len(player) <= 512:
         response = core(
             "channels/line",
             subject=subject,
@@ -395,7 +417,9 @@ def process(event):
             action = commands.parse_action("search-song " + matches[0]["id"])
             if action:
                 detail = commands.execute(
-                    core, "line", operation="action", subject=subject, scope=scope, action=action
+                    core, "line", operation="action", subject=subject, scope=scope, action=action,
+                    **(dict(conversation=payload["conversation"], mentioned=payload.get("mentioned", False))
+                       if scope != "user" else {}),
                 )
                 if detail.get("messages"):
                     send("message/reply", replyToken=token, messages=messages(detail))
@@ -419,8 +443,13 @@ def process(event):
     if operation == "disconnect":
         core("channels/line/disconnect", subject=subject).raise_for_status()
         return
-    response = commands.execute(core, "line", operation=operation, **payload)
+    feedback = dict(on_accepted=loading) if not recognized and scope == "user" else {}
+    response = commands.execute(core, "line", operation=operation, **feedback, **payload)
     if response.get("messages"):
+        if chat[1] and any(item.get("ocr_waiting") for item in response["messages"]):
+            _screenshots.wait_for_image(chat, subject, msg.get("id"), (
+                payload["text"], payload.get("mentioned", False)
+            ), sent_at=sent_at)
         send("message/reply", replyToken=token, messages=messages(response))
 
 

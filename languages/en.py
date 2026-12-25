@@ -221,7 +221,9 @@ TEXTS["main"] = {
     'query_failed_title': 'Query Failed',
     'recognition_failed_body': 'Couldn’t read the score. Try again with a clear screenshot of the full results screen.',
     'recognition_failed_title': 'Recognition Failed',
-    'ocr_image_required_body': 'Send a score screenshot, then send {command_text} within 30 seconds.',
+    'ocr_image_required_title': 'Waiting for a score screenshot',
+    'ocr_image_required_body': 'Send your score screenshot within 30 seconds. No need to repeat {command_text}. You can also send the screenshot first, then {command_text} within 30 seconds.',
+    'ocr_image_group_body': 'Mention the bot with your screenshot within 30 seconds. No need to repeat {command_text}. You can also mention the bot with the screenshot first, then send {command_text} within 30 seconds.',
     'score_image_required_body': 'Reply to a score image with {command_text}.',
     'score_image_required_title': 'Score Image Required',
     'sega_id_immutable': 'You cannot change the SEGA ID.',
@@ -314,7 +316,7 @@ TEXTS["command_help"] = {
     '参数: No arguments: send refreshmenu as-is.\n'
     "Restriction: only affects the sender's Rich Menu.\n"
     '示例: refreshmenu',
-    'score_recognition': 'ocr [-details]\nReply to a score screenshot with ocr. Add -details for the judgement breakdown. If validation fails, edit and send the fix-ocr template.',
+    'score_recognition': 'ocr [-details]\nSend a score screenshot up to 30 seconds before or after ocr, or reply to the screenshot with ocr. Add -details for the judgement breakdown. If validation fails, edit and send the fix-ocr template.',
     'search_by_artist': '命令: artist <keyword> [page]\n'
     '说明: Search songs by artist name.\n'
     '参数: Required: <keyword>; text after artist is matched against artist names, '

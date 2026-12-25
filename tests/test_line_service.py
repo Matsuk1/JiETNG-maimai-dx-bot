@@ -526,6 +526,7 @@ def test_line_loading_fails_open_and_drafts_stay_silent(client, monkeypatch):
 
     def execute(*args, **payload):
         calls.append("core")
+        payload["on_accepted"]()
         return dict(messages=[dict(type="text", text="OK")])
 
     monkeypatch.setattr(line, "send", deliver)
@@ -535,7 +536,7 @@ def test_line_loading_fails_open_and_drafts_stay_silent(client, monkeypatch):
         line.process(dict(event, type="postback", postback=dict(data=value)))
     assert not calls
     line.process(dict(event, type="message", message=dict(text="rand -help")))
-    assert calls == ["chat/loading/start", "core", "message/reply"]
+    assert calls == ["core", "chat/loading/start", "message/reply"]
 
 
 def test_line_ocr_context_and_unsend(client, monkeypatch):
@@ -572,3 +573,31 @@ def test_line_group_settings_is_a_reusable_liff_action(client, monkeypatch):
     assert not call.call_args.kwargs["private"] and call.call_args.kwargs["conversation"] == "A"
     result = str(line.send.call_args.kwargs["messages"])
     assert "https://liff.line.me/test-id/?action=settings" in result and UID not in result
+
+
+def test_pending_ocr_is_scoped_expires_and_cancels_on_unsend(monkeypatch):
+    cache = line.RecentImages()
+    now = 100
+    monkeypatch.setattr("gateways.recent_images.time.monotonic", lambda: now)
+    cache.wait_for_image("room", "me", "cmd", "ocr")
+    assert cache.remember("room", "other", 1, 1) is None
+    assert cache.remember("other", "me", 2, 2) is None
+    cache.forget("room", "cmd")
+    assert cache.remember("room", "me", 3, 3) is None
+    cache.wait_for_image("room", "me", "cmd2", "ocr")
+    now += 30.01
+    assert cache.remember("room", "me", 4, 4) is None
+
+
+def test_line_group_song_preserves_group_on_detail(client, monkeypatch):
+    result = dict(language="zh", command="song", songs=[dict(id="abc123", title="Flare", type="dx")])
+    monkeypatch.setattr(line, "core", Mock(return_value=Mock(status_code=200, json=lambda: result)))
+    detail = Mock(return_value=dict(language="zh", messages=[dict(type="text", text="Flare")]))
+    monkeypatch.setattr(line.commands, "execute", detail)
+    line.process(dict(type="message", replyToken="token", message=dict(text="song Flare"),
+                      source=dict(type="group", userId=UID, groupId="room")))
+    assert line.core.call_args.kwargs["private"] is False
+    assert line.core.call_args.kwargs["conversation"] == "room"
+    assert detail.call_args.kwargs["scope"] == "group" and detail.call_args.kwargs["conversation"] == "room"
+    assert detail.call_args.kwargs["action"] == {"name": "song", "song_id": "abc123"}
+    assert [c.args[0] for c in line.send.call_args_list] == ["message/reply"]

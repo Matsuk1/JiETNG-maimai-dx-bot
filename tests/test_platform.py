@@ -486,6 +486,52 @@ def test_channel_command_contract_and_async_isolation(app, monkeypatch):
     commands.notify_admins_error.assert_not_called()
 
 
+@pytest.mark.parametrize("provider", ["line", "qq", "discord"])
+def test_unregistered_group_song_and_ocr(app, monkeypatch, provider):
+    import io
+    import json
+    import queue
+    from unittest.mock import Mock
+
+    from PIL import Image
+
+    from modules.commands import recognition
+    from modules.platform import channels, commands
+    from modules.runtime import workers
+
+    key = secrets.token_hex(24)
+    monkeypatch.setenv("JIETNG_" + provider.upper() + "_KEY", key)
+    monkeypatch.setenv("JIETNG_DASHBOARD", "1")
+    monkeypatch.setattr(commands, "track_event", Mock())
+    monkeypatch.setattr(commands.control, "config", lambda *_: ("", {}))
+    monkeypatch.setattr(commands.control, "record", Mock(return_value=None))
+    monkeypatch.setattr(channels.service, "songs", lambda *args: [dict(id="000008", type="std", title="Test")])
+    monkeypatch.setattr(workers.image_queries, "queue", queue.Queue(maxsize=1))
+    monkeypatch.setattr(workers, "task_tracking", dict(queued=[], running=[], completed=[]))
+    monkeypatch.setattr(recognition, "recognize_score_image_bytes", lambda *a, **kw: {"parsed": {"title": "Test"}})
+    monkeypatch.setattr(recognition, "validate_recognized_judgement", lambda data, **kw: data)
+    c = create_app().test_client()
+    base = "/internal/v3/channels/" + provider
+    headers = {"Authorization": "Bearer " + key}
+    subject = "U" + secrets.token_hex(16)
+    data = dict(subject=subject, scope="group", conversation="room", mentioned=True)
+    song = c.post(base, headers=headers, json=dict(data, text="song Test", private=False))
+    assert song.json["songs"][0]["title"] == "Test"
+    buf = io.BytesIO()
+    Image.new("RGB", (3, 3)).save(buf, format="PNG")
+    payload = dict(data, text="ocr -details", ephemeral=provider == "discord")
+    job = c.post(base + "/commands", headers=headers, data={
+        "request": json.dumps(payload), "image": (io.BytesIO(buf.getvalue()), "score.png")
+    })
+    assert job.status_code == 202
+    lane = workers.image_queries
+    lane.run_item(lane.queue.get_nowait())
+    lane.queue.task_done()
+    result = c.post(base + "/result", headers=headers, json=dict(subject=subject, job=job.json["job"]))
+    assert result.json["messages"][0]["type"] == "recognition"
+    assert accounts.by_identity(provider, subject) is None
+
+
 @pytest.mark.parametrize("language", ("zh", "zh-tw", "ja", "ko", "en"))
 def test_first_line_login_over_https(app, monkeypatch, language):
     from modules.platform import locale
@@ -1110,6 +1156,7 @@ def test_record_sheet_paired_charts_open_distinct_sides():
 ])
 def test_attendance_rolling_year(monkeypatch, end, start, length):
     from datetime import date
+
     from modules.platform import attendance
 
     first, last = date.fromisoformat(start), date.fromisoformat(end)
@@ -2264,6 +2311,7 @@ def test_dashboard_discord_room_refresh(app, monkeypatch):
 @pytest.mark.parametrize("linked", [False, True])
 def test_unbound_user_gets_bind_action(app, monkeypatch, command, linked):
     import queue
+
     from modules.platform.commands import api
     from modules.runtime import workers
 
@@ -2536,9 +2584,9 @@ def test_qq_group_cannot_execute_account_writes_even_without_dashboard(app, monk
     handler.assert_not_called()
 
 def test_shared_chat_help_and_policy(app, monkeypatch):
+    from modules.commands.registry import CORE_COMMANDS
     from modules.platform import control
     from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, chat_command, short_name
-    from modules.commands.registry import CORE_COMMANDS
 
     monkeypatch.setenv("JIETNG_WEB_LINE_LOGIN", "1")
     subjects = {"line": "U" + secrets.token_hex(16), "qq": secrets.token_hex(16), "discord": "123456789012345678"}
@@ -2669,6 +2717,7 @@ def test_qq_group_link_requires_same_sender_and_group(app, monkeypatch, dashboar
 def test_chat_friend_page_reuses_roster_and_preserves_game_code(app, monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
+
     from modules.commands import web_tasks
     from modules.user_db import update_user_field
     from shared.channel_protocol import chat_command

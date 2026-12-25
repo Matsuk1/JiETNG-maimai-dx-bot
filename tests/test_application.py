@@ -162,7 +162,7 @@ def test_line_ocr_immediately_after_photo(app, monkeypatch):
     _, args, _, _ = workers.image_queries.queue.get_nowait()
     workers.image_queries.queue.task_done()
     assert args[1:] == ("ocr", "456", True)
-    assert [call.args[0] for call in line.send.call_args_list] == ["chat/loading/start"] * 2
+    assert [call.args[0] for call in line.send.call_args_list] == ["chat/loading/start"]
 
 
 def test_plugin_session_precedes_slash_commands(app, monkeypatch):
@@ -382,7 +382,8 @@ def test_line_location_limits_results_and_marks_read(app, monkeypatch):
             },
         },
     )
-    line.send.assert_called_with("chat/markAsRead", markAsReadToken="read")
+    assert [call.args[0] for call in line.send.call_args_list] == ["chat/markAsRead", "chat/loading/start"]
+    assert line.send.call_args_list[0].kwargs == {"markAsReadToken": "read"}
     events.nearby.assert_called_once_with("Ufixture", "nearby", list(range(35)))
     assert events.smart_reply.call_args.args[2] == "stores"
 
@@ -437,7 +438,7 @@ def test_default_handler_marks_other_messages_read(app):
             },
         },
     )
-    line.send.assert_called_with("chat/markAsRead", markAsReadToken="read")
+    line.send.assert_called_once_with("chat/markAsRead", markAsReadToken="read")
     assert not workers.task_tracking["queued"]
 
 
@@ -536,3 +537,43 @@ def test_liff_import_only_access(app, monkeypatch, action, expected):
         assert response.json["redirect"] == ("/player/settings" if action=="settings" else "/account/unbind?token=test")
     else:
         assert response.json["code"] == "NOT_BOUND"
+
+
+@pytest.mark.parametrize("elapsed,queued", [(30000, True), (30001, False)])
+def test_line_ocr_before_photo(app, monkeypatch, elapsed, queued):
+    monkeypatch.setattr(line, "_screenshots", line.RecentImages())
+    webhook(app, text_message("ocr -details"))
+    prompt = str(line.send.call_args_list)
+    assert "30" in prompt and "ocr -details" in prompt
+    photo = dict(type="message", message=dict(type="image", id="456"), timestamp=1640000000000 + elapsed)
+    webhook(app, dict(photo, source=dict(type="user", userId="Uother")))
+    assert workers.image_queries.queue.empty()
+    webhook(app, photo)
+    if queued:
+        _, args, _, _ = workers.image_queries.queue.get_nowait()
+        workers.image_queries.queue.task_done()
+        assert args[1:] == ("ocr", "456", True)
+        webhook(app, dict(photo, message=dict(type="image", id="457")))
+    assert workers.image_queries.queue.empty()
+
+
+def test_line_unmatched_text_and_media_do_not_start_loading(app, monkeypatch):
+    monkeypatch.setattr(line, "_screenshots", line.RecentImages())
+    webhook(app, text_message("hello there"))
+    for kind in ("image", "sticker", "audio", "video"):
+        webhook(app, dict(type="message", message=dict(type=kind, id="234")))
+    line.send.assert_not_called()
+
+
+def test_unregistered_group_ocr_without_account(app, monkeypatch):
+    monkeypatch.setattr(line, "_screenshots", line.RecentImages())
+    monkeypatch.setattr(operations.accounts, "by_identity", lambda *_: None)
+    monkeypatch.setattr(operations.accounts, "verified_account", Mock(side_effect=AssertionError("registration")))
+    src = dict(type="group", groupId="room", userId="Ufixture")
+    webhook(app, dict(text_message("ocr"), source=src))
+    webhook(app, dict(type="message", source=src, message=dict(type="image", id="333")))
+    _, args, _, _ = workers.image_queries.queue.get_nowait()
+    workers.image_queries.queue.task_done()
+    assert args[0].user_id.startswith("guest:") and args[0].source_type == "group"
+    assert args[1:] == ("ocr", "333", False)
+    assert not any(c.args[0] == "chat/loading/start" for c in line.send.call_args_list)

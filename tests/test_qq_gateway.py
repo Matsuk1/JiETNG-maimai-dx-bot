@@ -18,6 +18,7 @@ def bot(monkeypatch):
     monkeypatch.setenv("QQ_APP_ID", "123")
     monkeypatch.setenv("QQ_SECRET", "example")
     monkeypatch.setattr(qq, "_seen", OrderedDict())
+    monkeypatch.setattr(qq, "_screenshots", qq.RecentImages())
     monkeypatch.setattr(qq, "_slots", threading.BoundedSemaphore(1))
     monkeypatch.setattr(qq, "_lanes", [Mock()])
     monkeypatch.setattr(qq, "_token", "")
@@ -511,7 +512,7 @@ def test_qq_help_one_public_link_and_friends_drafts(monkeypatch, lang):
         rows = first.kwargs["keyboard"]["content"]["rows"]
         assert len(rows) <= 5 and len(rows) == len(item["items"]) + 1
         bubble = render(item, lang)["contents"]
-        for row, target, line_row in zip(rows, item["items"], bubble["body"]["contents"][::2]):
+        for row, target, line_row in zip(rows, item["items"], bubble["body"]["contents"][::2], strict=False):
             [control] = row["buttons"]
             draft = "fr " + target["friend_id"]
             assert control["action"]["data"] == draft
@@ -550,3 +551,20 @@ def test_qq_public_settings_never_expose_a_ticket():
     action = reply["buttons"][0][0]["action"]
     assert action["data"] == data["url"] and action["permission"]["specify_user_ids"] == ["requester"]
     assert "ticket" not in str(qq_ui.player(dict(data, url=data["url"]+"?ticket=private"), False, "requester"))
+
+
+def test_qq_ocr_before_photo_preserves_details(bot, monkeypatch):
+    monkeypatch.setattr(qq, "_recent_images", OrderedDict())
+    monkeypatch.setattr(qq, "_slots", threading.BoundedSemaphore(5))
+    now = 10
+    monkeypatch.setattr(qq.time, "monotonic", lambda: now)
+    assert event(bot, "command", content="<@123> /ocr -details").status_code == 200
+    def photo(mid, room):
+        image = dict(content_type="image/png", url="https://multimedia.nt.qq.com.cn/download?x=1")
+        assert event(bot, mid, content="<@123>", group_openid=room, attachments=[image]).status_code == 200
+        return qq._lanes[0].submit.call_args.args[2][3]
+
+    now += 30
+    assert photo("other", "elsewhere") == "ocr"
+    assert photo("mine", "room") == "/ocr -details"
+    assert photo("next", "room") == "ocr"
