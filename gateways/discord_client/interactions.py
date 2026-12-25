@@ -310,14 +310,14 @@ async def send_cards(send, channel, data, subject):
         elif kind == "ranking":
             title = caption("rank", lang) + " · " + item["region"].upper()
             embed = discord.Embed(title=title, colour=ACCENT)
-            groups = []
-            for rows in (item["leaders"], item["nearby"]):
-                if rows:
-                    groups.append("\n".join(
-                        f'`{r["rank"]:>2}`  {discord.utils.escape_markdown(r["name"][:80])}  **{r["rating"]}**'
-                        for r in rows
-                    ))
-            embed.description = "\n\n".join(groups)
+
+            def format_rank(row):
+                name = discord.utils.escape_markdown(row["name"][:80])
+                if row.get("is_user"):
+                    name = f"**{name}**"
+                return f'`{row["rank"]:>2}`  {name}  **{row["rating"]}**'
+
+            embed.description = "\n".join(plain.ranking_lines(item, format_rank))
         if embed:
             try:
                 if view and view.children:

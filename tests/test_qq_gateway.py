@@ -568,3 +568,24 @@ def test_qq_ocr_before_photo_preserves_details(bot, monkeypatch):
     assert photo("other", "elsewhere") == "ocr"
     assert photo("mine", "room") == "/ocr -details"
     assert photo("next", "room") == "ocr"
+
+
+@pytest.mark.parametrize("private", [False, True])
+def test_qq_ranking_separates_leaders_from_nearby(private):
+    from gateways.qq_ui import results
+
+    def row(rank):
+        return dict(rank=rank, name=f"Player{rank}", rating=16000 - rank)
+
+    item = dict(type="ranking", region="jp", leaders=[row(n) for n in range(1, 6)], nearby=[])
+    data = dict(language="zh", messages=[item])
+    top = results(data, private)["text"].splitlines()
+    assert len(top) == 6 and top[-1].startswith("#5 ")
+    item["nearby"] = [row(42), dict(row(43), is_user=True)]
+    lines = results(data, private)["text"].splitlines()
+    assert lines[:6] == top and lines[6] == "· · · · · · · · · · · ·"
+    assert lines[7].startswith("#42 ") and lines[8].startswith("▶ #43 ")
+    item["leaders"] = []
+    assert results(data, private)["text"].splitlines() == [top[0], *lines[7:]]
+    item.update(leaders=[dict(row(1), is_user=True), row(2)], nearby=[])
+    assert results(data, private)["text"].splitlines() == ["JP", "▶ #1 Player1 · 15999", "#2 Player2 · 15998"]

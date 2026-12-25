@@ -31,6 +31,15 @@ def notice_action(notice, lang):
     return select_text(action.get("label") or "", language=lang) or label("open", lang), value
 
 
+def ranking_lines(item, format_row):
+    """Separate the same two sections as LINE, with a narrow mobile divider."""
+    for index, group in enumerate((item["leaders"], item["nearby"])):
+        if index and group and item["leaders"]:
+            yield "· · · · · · · · · · · ·"
+        for row in group:
+            yield ("▶ " if row.get("is_user") else "") + format_row(row)
+
+
 def describe(m, lang):
     kind = m["type"]
 
@@ -78,11 +87,8 @@ def describe(m, lang):
         failures = [name for name, ok in m["func_status"].items() if not ok]
         return "\n".join([title + " · " + str(m["update_time"]), *("× " + name for name in failures)])
     if kind == "ranking":
-        return (
-            m["region"].upper()
-            + "\n"
-            + "\n".join(f'#{r["rank"]} {r["name"]} · {r["rating"]}' for r in m["leaders"] + m["nearby"])
-        )
+        rows = ranking_lines(m, lambda r: f'#{r["rank"]} {r["name"]} · {r["rating"]}')
+        return "\n".join([m["region"].upper(), *rows])
     if kind == "friends":
         page, pages = m.get("page", 1), m.get("pages", 1)
         rows = [f"{m['title']} · {page}/{pages}"]

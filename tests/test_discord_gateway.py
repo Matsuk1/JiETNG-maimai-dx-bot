@@ -375,7 +375,16 @@ def test_discord_sync_actions_and_ranking_embed():
         ranking = dict(type="ranking", region="jp", leaders=[dict(name="P", rank=1, rating=15000)], nearby=[])
         await send_cards(send, channel, dict(language="zh", messages=[ranking]), "12")
         assert "view" not in send.await_args.kwargs
-        assert "15000" in send.await_args.kwargs["embed"].description
+        description = send.await_args.kwargs["embed"].description
+        assert "15000" in description and "▶" not in description and "· · ·" not in description
+        ranking["nearby"] = [dict(name="Me", rank=44, rating=15000, is_user=True)]
+        await send_cards(send, channel, dict(language="zh", messages=[ranking]), "12")
+        lines = send.await_args.kwargs["embed"].description.splitlines()
+        assert lines[0] == description and lines[1].startswith("· · ·")
+        assert lines[2] == "▶ `44`  **Me**  **15000**"
+        ranking.update(leaders=ranking["nearby"], nearby=[])
+        await send_cards(send, channel, dict(language="zh", messages=[ranking]), "12")
+        assert send.await_args.kwargs["embed"].description == lines[2]
 
     asyncio.run(scenario())
 
