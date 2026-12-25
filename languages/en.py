@@ -256,17 +256,11 @@ TEXTS["command_help"] = {
     'export xml',
     'friend_list': '命令: friends\n'
     '说明: Show your saved friend list from maimai NET.\n'
-    '参数: No arguments: send friend list or friends as-is.\n'
-    'Related: use friend-rcd <friend number or name> [score image type] [filters] for friend score images.\n'
+    '参数: No arguments: send friends as-is.\n'
+    'Related: use fr <friend number or name> [score image type] [filters] for friend score images.\n'
     '示例: friends',
-    'level_rank_list': '命令: <level or constant> levels\n'
-    '说明: Show songs for a level or constant.\n'
-    '参数: Required: <level or constant>; supports 13, 13+, 14, 13.6, and similar '
-    'formats.\n'
-    'Matching: integer/+ values match level; decimals match exact constant.\n'
-    '示例: 13.6 levels\n'
-    '14+ levels',
-    'level_rank_progress': '命令: <level or category><rank> prog [-uc|-up|-c]\n'
+    'level_rank_list': 'List charts by level or category\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
+    'level_rank_progress': '命令: prog <level or category> <rank> [-uc|-up|-c]\n'
     '说明: Show rank-target status at a level or song category.\n'
     '参数: Required: <level or category>; levels support 11-15; categories '
     'support vocaloid, touhou, popani, gekichu, game, and maimai.\n'
@@ -274,48 +268,40 @@ TEXTS["command_help"] = {
     'ss+, sss, sss+, fc, fc+, ap, ap+, fdx, fdx+.\n'
     'Optional: -uc shows unfinished target charts, -up shows unplayed charts, '
     '-c shows completed target charts.\n'
-    'Format: levels may be joined directly, for example 14sss+ prog; put a '
-    'space after category names, for example vocaloid sss+ prog.\n'
-    '示例: 14sss+ prog\n'
-    '13ap prog -uc\n'
-    'vocaloid sss+ prog\n'
-    'popani ss+ prog -up',
-    'level_records': '命令: <level or constant> records [page]\n'
+    'Format: levels may be joined directly, for example prog 14 sss+; put a '
+    'space after category names, for example prog vocaloid sss+.\n'
+    '示例: prog 14 sss+\n'
+    'prog 13 ap -uc\n'
+    'prog vocaloid sss+\n'
+    'prog popani ss+ -up',
+    'level_records': '命令: rcds <level or constant> [page]\n'
     '说明: Show a record list for a level or constant.\n'
     '参数: Required: <level or constant>; supports 13, 13+, 14, 13.6, and similar '
     'formats.\n'
     'Optional: [page], positive integer starting from 1; defaults to page 1.\n'
     'Matching: integer/+ values match level; decimals match exact constant.\n'
-    '示例: 13.6 records\n'
-    '14 records 2',
-    'maimai_update': '命令: maimai update\n'
+    '示例: rcds 13.6\n'
+    'rcds 14 2',
+    'maimai_update': '命令: sync\n'
     '说明: Sync played song records from maimai NET.\n'
-    '参数: No arguments: send maimai update or update as-is.\n'
-    '示例: maimai update\n'
+    '参数: No arguments: send sync as-is.\n'
+    '示例: sync\n'
     '注意: A linked SEGA account is required.',
-    'plate': '命令: <plate title> plate [-uc|-up|-c]\n'
+    'plate': '命令: plate <plate title> [-uc|-up|-c]\n'
     '说明: Show completion status for plate/title goals.\n'
-    '参数: Required: <plate title>, placed before plate, such as 真極 or 檄将.\n'
+    '参数: Required: <plate title>, placed after plate, such as 真極 or 檄将.\n'
     'Optional: -uc shows unfinished items, -up shows unplayed items, -c shows completed '
     'items.\n'
     'Format: put the filter at the end; omit it to show full completion.\n'
-    '示例: 真極 plate\n'
-    '真極 plate -uc',
+    '示例: plate 真極\n'
+    'plate 真極 -uc',
     'profile': '命令: profile\n'
     '说明: Show your JiETNG account profile, including binding status, server, and language '
     'settings.\n'
     '参数: No arguments: send profile as-is.\n'
     'Restriction: private chat only to avoid exposing personal information.\n'
     '示例: profile',
-    'random_song': '命令: random [condition]\n'
-    '说明: Recommend a random song.\n'
-    '参数: Optional: [condition], such as level, constant, chart type, or difficulty '
-    'keywords.\n'
-    'Format: separate multiple conditions with spaces; omit conditions to randomize '
-    'from all songs.\n'
-    '示例: random\n'
-    'random 13+ dx\n'
-    'random 14 mas',
+    'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '说明: Show the global DX Rating ranking.\n'
     '参数: Optional: [server], supports jp and intl; omitted value uses your linked server.\n'
@@ -335,8 +321,8 @@ TEXTS["command_help"] = {
     '参数: No arguments: send refreshmenu as-is.\n'
     "Restriction: only affects the sender's Rich Menu.\n"
     '示例: refreshmenu',
-    'score_recognition': '命令: rec [-flex]\n说明: Uses local OCR to recognize scores. Returns a result image after validation, or the original OCR data and a copyable correction command if correction fails. Never calls AI automatically; use ai-rec for AI recognition.\n参数: Reply to a score image. Optional: -flex to return a Flex card.\n示例: rec\nrec -flex',
-    'ai_score_recognition': '命令: ai-rec [-flex]\n说明: Uses Codex AI to recognize the original score image and returns a result image after validation.\n参数: Reply to a score image. Optional: -flex to return a Flex card.\nRestriction: requires AI recognition access. Regular rec does not call AI.\n示例: ai-rec\nai-rec -flex',
+    'score_recognition': '命令: ocr [-details]\n说明: Uses local OCR to recognize scores. Returns a result image after validation, or the original OCR data and a copyable correction command if correction fails. Never calls AI automatically; use ai-rec for AI recognition.\n参数: Reply to a score image. Optional: -details to return a Flex card.\n示例: ocr\nocr -details',
+    'ai_score_recognition': '命令: ai-rec [-details]\n说明: Uses Codex AI to recognize the original score image and returns a result image after validation.\n参数: Reply to a score image. Optional: -details to return a Flex card.\nRestriction: requires AI recognition access. Regular ocr does not call AI.\n示例: ai-rec\nai-rec -details',
     'search_by_artist': '命令: artist <keyword> [page]\n'
     '说明: Search songs by artist name.\n'
     '参数: Required: <keyword>; text after artist is matched against artist names, '
@@ -366,31 +352,37 @@ TEXTS["command_help"] = {
     '示例: designer Jack\n'
     'designer chart 2',
     'settings': 'settings\nOpen account settings to manage preferences or change or remove the game link.',
-    'song_info': '命令: [<song>] info\n'
+    'song_info': '命令: info [<song>]\n'
     '说明: Show song details, chart data, and BPM; you can also reply to a result image '
     'with info to recognize its title.\n'
     '参数: The title is optional; omit it to query the blank-title song. When replying '
     'to an image, omitting it recognizes the title automatically.\n'
     'Matching: if multiple songs match, the bot returns selectable candidates.\n'
-    '示例: ヒバナ info\n'
+    '示例: info ヒバナ\n'
     '(reply to image) info',
-    'song_record': '命令: [<song>] record\n'
+    'song_record': '命令: rcd [<song>]\n'
     '说明: Look up your record by title or alias.\n'
-    '参数: Optional: <song>, placed before record; omit it to query the blank-title song.\n'
+    '参数: Optional: <song>, placed after rcd; omit it to query the blank-title song.\n'
     'Matching: if multiple songs match, the bot returns selectable candidates.\n'
-    '示例: ヒバナ record',
+    '示例: rcd ヒバナ',
+    'recent': 'recent\nRecent plays',
+    'song': 'song L9\nSearch by title',
+    'friend_rcd': 'fr 1 b50\nFriend scores',
+    'login': 'login\nSign in on the web',
+    'lang': 'lang\nChange language',
+    'notice': 'notice\nLatest notice',
     'status': '命令: status\n'
     '说明: Show bot service status, including uptime, task queues, and system resources.\n'
     '参数: No arguments: send status as-is.\n'
     '示例: status',
-    'version_songs': '命令: <version> ver\n'
+    'version_songs': '命令: ver <version>\n'
     '说明: Show the song list for a version.\n'
-    '参数: Required: <version>, placed before ver; accepts full version names '
+    '参数: Required: <version>, placed after ver; accepts full version names '
     'or recognizable aliases.\n'
-    'Format: version names may contain spaces; all text before ver is used '
+    'Format: version names may contain spaces; all text after ver is used '
     'as the query.\n'
-    '示例: BUDDiES ver\n'
-    'PRiSM PLUS ver',
+    '示例: ver BUDDiES\n'
+    'ver PRiSM PLUS',
 }
 # END COMMAND HELP
 

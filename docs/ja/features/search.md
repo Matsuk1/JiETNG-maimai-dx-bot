@@ -28,7 +28,7 @@ designer Jack
 bpm 180
 bpm 0-120
 bpm 120-180
-ヒバナ info
+info ヒバナ
 ```
 
 - `artist` はアーティスト名検索。
@@ -40,7 +40,7 @@ bpm 120-180
 ## 楽曲レコード
 
 ```text
-ヒバナ record
+record ヒバナ
 ```
 
 `record` は曲名または別名で個人成績を検索します。

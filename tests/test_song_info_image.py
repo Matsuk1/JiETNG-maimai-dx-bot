@@ -28,7 +28,7 @@ class SongInfoImageTests(unittest.TestCase):
 
     def test_song_info_route_accepts_bare_command(self):
         route = next(cmd for cmd in CORE_COMMANDS if cmd.name == "song_info")
-        for text in ('info', 'INFO', '白ゆき info', '白ゆきってどんな曲'):
+        for text in ('info', 'INFO', 'info 白ゆき'):
             self.assertIsNotNone(route.try_match(text), text)
         self.assertIsNone(route.try_match('userinfo'))
 
@@ -45,7 +45,7 @@ class SongInfoImageTests(unittest.TestCase):
                 self.search.assert_awaited_once_with('user', '白ゆき', 'jp')
 
     def test_text_search_and_bare_command(self):
-        self.assertEqual(handlers.cmd_song_info(self.context('白ゆき info', None)), 'song-result')
+        self.assertEqual(handlers.cmd_song_info(self.context('info 白ゆき', None)), 'song-result')
         self.download.assert_not_called()
         self.search.assert_awaited_once_with('user', '白ゆき', 'jp')
         self.search.reset_mock()

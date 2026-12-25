@@ -72,7 +72,7 @@ def test_core_has_no_public_line_entry_points_even_with_delivery(client, monkeyp
     )
     assert (
         api.post(
-            "/internal/v3/channels/line/commands", headers=AUTH, json=dict(data, text="rec", quote="../123")
+            "/internal/v3/channels/line/commands", headers=AUTH, json=dict(data, text="ocr", quote="../123")
         ).status_code
         == 400
     )

@@ -40,7 +40,7 @@ def test_special_command_policy(monkeypatch, user, allowed, expected):
 
 def test_regular_commands_unaffected(monkeypatch):
     monkeypatch.setenv('JIETNG_AI_REC_ALLOWED_USERS', '')
-    assert access.can_use_command('user', 'rec')
+    assert access.can_use_command('user', 'ocr')
     assert access.can_use_command('user', 'crop')
 
 
@@ -74,7 +74,7 @@ def recognize(monkeypatch):
     [
         ('ai-rec', 'ai-rec', False),
         ('AI-REC -details', 'ai-rec', True),
-        ('rec', 'rec', False),
+        ('ocr', 'ocr', False),
         ('crop', 'crop', False),
     ],
 )
@@ -112,10 +112,10 @@ def test_denied_ai_request_does_not_enter_queue(monkeypatch, recognize):
     [
         ('HELP', 'help_index'),
         ('maimai   update', 'maimai_update'),
-        ('song info', 'song_info'),
-        ('song record', 'song_record'),
-        ('13+ records 2', 'level_records'),
-        ('舞神 plate -uc', 'plate'),
+        ('info song', 'song_info'),
+        ('record song', 'song_record'),
+        ('records 13+ 2', 'level_records'),
+        ('plate 舞神 -uc', 'plate'),
         ('artist', 'search_by_artist'),
         ('not-a-command', None),
     ],
@@ -132,7 +132,7 @@ def test_bare_blank_title_commands_are_not_treated_as_missing_parameters():
 def test_song_record_route_and_handler_accept_bare_command(monkeypatch):
     route = next(cmd for cmd in CORE_COMMANDS if cmd.name == "song_record")
     assert route.try_match("record")
-    assert route.try_match("白ゆき record")
+    assert route.try_match("record 白ゆき")
     get_song_record = AsyncMock(return_value="song-record")
     monkeypatch.setattr(web_tasks, "get_song_record", get_song_record)
     monkeypatch.setattr(web_tasks, "track_event", Mock())
@@ -155,7 +155,7 @@ def test_help_messages_and_unknown_key():
         from gateways.cards.render import render
         message=render(message,"en")
         assert message["altText"]
-        assert message["contents"]['type'] == 'bubble'
+        assert message["contents"]["type"] == ("carousel" if key in ("help_index", "b_records") else "bubble")
     assert command_help_message('not-a-command') is None
 
 
@@ -190,3 +190,37 @@ def test_invalid_fix_rows_and_non_commands():
     command = '\n'.join(['fix-rcd Alpha', '100%', '1/2/3/4', *(['0/0/0/0/0'] * 4)])
     with pytest.raises(ValueError, match='slash-separated integers'):
         parse_fix_record_command(command)
+
+
+def test_prefix_grammar_and_screenshot_name():
+    import re
+    from gateways.commands import parse_action
+    from modules.commands.command_parsers import command_argument, parse_plate_query, parse_level_records_query
+    from modules.commands.registry import CORE_COMMANDS
+    from shared.channel_protocol import chat_command, SCREENSHOT_COMMAND
+
+    for old in ("L9 record", "L9 info", "13 records", "14 levels", "真極 plate", "PRiSM ver", "14 sss prog"):
+        assert not any(c.try_match(old) is not None for c in CORE_COMMANDS)
+    assert not re.fullmatch(SCREENSHOT_COMMAND, "rec")
+    assert re.fullmatch(SCREENSHOT_COMMAND, "ocr -details")
+    assert command_argument(chat_command("rcd Last Samurai")) == "Last Samurai"
+    assert parse_level_records_query(chat_command("rcds 14+ 2")) == ("14+", 2)
+    assert parse_plate_query("plate 真極 -uc") == ("真極", "uncleared")
+    for name, key in [("ocr", "score_recognition"), ("rcd", "song_record"), ("rcds", "level_records"),
+                      ("info", "song_info"), ("prog", "level_rank_progress")]:
+        assert parse_action("help " + name)["topic"] == key
+
+
+def test_level_list_and_scores_are_separate(monkeypatch):
+    from modules.commands import handlers
+    from shared.channel_protocol import chat_command
+
+    listing, records = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(handlers, "generate_level_rank_progress", listing)
+    monkeypatch.setattr(handlers, "generate_level_records", records)
+    for text, key in [("lv 13+", "level_rank_list"), ("records 13.6", "level_records")]:
+        route = next(c for c in CORE_COMMANDS if c.try_match(chat_command(text)) is not None)
+        assert route.name == key
+        route.handler(SimpleNamespace(user_id="self", id_use="self", mai_ver="jp", mai_ver_use="jp", text=text))
+    listing.assert_awaited_once_with("self", "self", "13+", ver="jp")
+    records.assert_awaited_once_with("self", "self", "13.6", "jp", 1)

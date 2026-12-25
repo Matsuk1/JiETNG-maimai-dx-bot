@@ -111,7 +111,7 @@ def body_row(desc):
     }
 
 
-def help_docs_footer(locale=None):
+def help_docs_footer(locale=None, *, commands=False):
     from shared.catalog import normalize_language
 
     lang = normalize_language(locale)
@@ -122,29 +122,26 @@ def help_docs_footer(locale=None):
         "ko": "사용 가이드",
         "en": "User guide",
     }.get(lang, "User guide")
+    if commands:
+        label = {"zh":"命令介绍", "zh-tw":"指令介紹", "ja":"コマンド一覧", "ko":"명령어 안내"}.get(lang, "Command reference")
     return {
         "type": "box",
-        "layout": "horizontal",
+        "layout": "vertical",
         "paddingAll": "16px",
         "paddingTop": "0px",
         "contents": [
             {
                 "type": "box",
-                "layout": "horizontal",
-                "alignItems": "center",
+                "layout": "vertical",
                 "backgroundColor": "#FAF0EB",
-                "cornerRadius": "9px",
+                "cornerRadius": "10px",
                 "paddingAll": "12px",
-                "flex": 1,
-                "spacing": "sm",
                 "contents": [
-                    dict(
-                        type="text", text=label, flex=1, weight="bold", color="#A35535", size="sm", wrap=True
-                    ),
-                    dict(type="text", text="jietng.org ↗", color="#A35535", flex=0, size="sm"),
+                    dict(type="text", text=f"{label}  ↗", align="center", weight="bold",
+                         color="#A35535", size="sm", wrap=False),
                 ],
                 "action": dict(
-                    type="uri", label=label, uri=f"https://jietng.org/{lang}/guide/getting-started"
+                    type="uri", label=label, uri=f"https://jietng.org/{lang}/guide/commands" if commands else f"https://jietng.org/{lang}/guide/getting-started"
                 ),
             }
         ],

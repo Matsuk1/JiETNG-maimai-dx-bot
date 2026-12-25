@@ -48,6 +48,7 @@ PAGES = {
     "api": "API 文档",
     "developer": "申请成为开发者",
     "guide": "使用指南",
+    "commands": "命令介绍",
     "bookmarklet": "书签工具",
 }
 AUTH = {"login": "登录", "register": "创建账号", "recover": "找回账号", "enter": "确认登录"}
@@ -573,6 +574,8 @@ def openapi():
     return json_document(spec, "jietng-openapi.json")
 
 
+@web.get("/guide/commands")
+@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/guide/commands")
 @web.get("/guide/getting-started")
 @web.get("/bookmarklet")
 @web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/guide/getting-started")
@@ -584,6 +587,8 @@ def guide(lang=None):
     preferred = current()
     if lang and not (lang == "zh" and preferred == "zh-tw") and not (lang == "en" and preferred == "ko"):
         g.player_locale = lang
+    if request.path.endswith("/commands"):
+        return portal("commands")
     return portal("bookmarklet" if request.path.endswith("/bookmarklet") else "guide")
 
 
@@ -595,6 +600,12 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
     aid = service.require_session()
     developer = review.developer(aid) if aid else None
     developer_title = "开发者中心" if developer else "申请成为开发者"
+    if page == "commands":
+        from modules.platform.command_docs import reference
+        from modules.platform.locale import current
+        return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
+                               fragment=partial(), developer_title=developer_title,
+                               reference=reference(current(), api_spec(current_app.static_folder)))
     if page in ("guide", "bookmarklet"):
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title)

@@ -62,7 +62,7 @@ def configure(root, url, enable, api_origin=None, site=False):
     if site:
         core["JIETNG_SITE_ENABLED"] = "1"
     channels = {}
-    for provider in ("line", "qq", "wechat"):
+    for provider in ("line", "qq", "wechat", "discord"):
         channels[provider] = {}
         if provider not in enable:
             continue
@@ -85,6 +85,15 @@ def configure(root, url, enable, api_origin=None, site=False):
                 )
             if add_url := config.get("urls", {}).get("line_adding"):
                 settings["LINE_ADDING_URL"] = add_url
+        elif provider == "discord":
+            token = os.environ.get("DISCORD_BOT_TOKEN", "")
+            if not token or any(c.isspace() or c == "'" for c in token):
+                raise ValueError("Missing or unsupported value for DISCORD_BOT_TOKEN")
+            settings["DISCORD_BOT_TOKEN"] = token
+            if guild := os.getenv("JIETNG_DISCORD_GUILD_ID"):
+                if not guild.isascii() or not guild.isdigit():
+                    raise ValueError("Invalid JIETNG_DISCORD_GUILD_ID")
+                settings["JIETNG_DISCORD_GUILD_ID"] = guild
         else:
             prefix = "WX" if provider == "wechat" else "QQ"
             for suffix in ("_SECRET", "_APP_ID"):
@@ -109,6 +118,6 @@ if __name__ == "__main__":
     parser.add_argument("--origin", required=True)
     parser.add_argument("--api-origin")
     parser.add_argument("--site", action="store_true", help="Serve the integrated site with nginx.site.conf")
-    parser.add_argument("--enable", nargs="*", choices=("line", "qq", "wechat"), default=["line"])
+    parser.add_argument("--enable", nargs="*", choices=("line", "qq", "wechat", "discord"), default=["line"])
     args = parser.parse_args()
     configure(args.root, args.origin, args.enable, args.api_origin, args.site)

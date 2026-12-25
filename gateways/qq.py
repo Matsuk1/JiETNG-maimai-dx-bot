@@ -181,7 +181,7 @@ def download_image(url):
 
 
 def normalize_screenshot(command):
-    return re.sub(r"^(ai-rec|rec)\s+-flex$", r"\1 -details", command, flags=re.I)
+    return re.sub(r"^(ai-rec|ocr)\s+-flex$", r"\1 -details", command, flags=re.I)
 
 
 def attachment(d, identity, mid, command):
@@ -326,7 +326,7 @@ def webhook(call):
         image = attachment(d, (private, chat, subject), mid, text.lstrip("/").strip())
         if image:
             extras["attachment"] = image
-            text = text or "rec"
+            text = text or "ocr"
         mentions = d.get("mentions")
         if not private and not image and isinstance(mentions, list):
             targets = {

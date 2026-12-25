@@ -349,8 +349,8 @@ def test_all_locales_web_and_line(app):
                     assert flex["type"] == "text" and flex["text"].strip()
                     assert sub not in flex["text"]
                     continue
-                assert len(json.dumps(flex["contents"], ensure_ascii=False).encode()) < 30000
-                assert flex["type"] == "flex" and flex["contents"]["type"] == "bubble"
+                assert len(json.dumps(flex["contents"], ensure_ascii=False).encode()) < (50000 if name=="help" else 30000)
+                assert flex["type"] == "flex" and flex["contents"]["type"] == ("carousel" if name=="help" else "bubble")
                 assert sub not in flex["altText"]
     assert channels.execute("line", sub, "lang ko")["language"] == "ko"
     assert '<html lang="ko">' in c.get("/").text
@@ -427,9 +427,14 @@ def test_channel_command_contract_and_async_isolation(app, monkeypatch):
         ).status_code
         == 400
     )
-    assert send("qq", text="rec", quote="1234").status_code == 400
-    assert send("qq", text="rec", image=b"invalid").status_code == 415
+    assert send("qq", text="ocr", quote="1234").status_code == 400
+    assert send("qq", text="ocr", image=b"invalid").status_code == 415
+    from modules import notice_manager
+    news = dict(id="news", content={"ko": "공지"}, date="2026-12-24", status="published")
+    monkeypatch.setattr(notice_manager, "get_latest_published_notice", lambda: news)
+    monkeypatch.setattr(replies, "record_notice_read", Mock())
     for kind, fields in [
+        ("notice", dict(text="notice")),
         ("help", dict(text="commands")),
         ("help", dict(operation="action", action=dict(name="help", topic="calc_notes"))),
         ("calculation", dict(text="calc 100 10 20 30 5")),
@@ -468,7 +473,7 @@ def test_channel_command_contract_and_async_isolation(app, monkeypatch):
     recognize = Mock(return_value={"parsed": {"title": "Song", "achievement": "99.1"}})
     monkeypatch.setattr(recognition, "recognize_score_image_bytes", recognize)
     monkeypatch.setattr(recognition, "validate_recognized_judgement", lambda data, **kw: data)
-    job = send("wechat", text="rec -details", image=buf.getvalue())
+    job = send("wechat", text="ocr -details", image=buf.getvalue())
     assert job.status_code == 202
     run(workers.image_queries)
     result = send("wechat", "result", job=job.json["job"])
@@ -1670,10 +1675,13 @@ def test_player_guide_and_installer_share_navigation(app, monkeypatch):
         doc = c.get(f"/{code}/guide/getting-started")
         assert doc.status_code == 200 and 'class="guest-links"' in doc.text
         assert 'id="desk-menu"' in doc.text and 'href="/player/bookmarklet"' in doc.text
-        assert "/commands" not in doc.text and "public-nav" not in doc.text
+        assert 'href="/player/commands"' in doc.text and "public-nav" not in doc.text
+        reference = c.get(f"/{code}/guide/commands")
+        assert reference.status_code == 200 and 'class="guest-links"' in reference.text
+        assert all(word in reference.text for word in ("prog 14 sss -uc", "plate 真極 -up", "rcds 13.6", "-tm", "fdx50", "data-copy"))
         assert 'id="jietng-copy-bookmarklet"' in c.get(f"/{code}/bookmarklet").text
     register(c)
-    for url in ("/guide/getting-started", "/player/guide", "/bookmarklet", "/player/bookmarklet"):
+    for url in ("/guide/getting-started", "/player/guide", "/bookmarklet", "/player/bookmarklet", "/player/commands"):
         doc = c.get(url)
         assert 'class="links"' in doc.text and 'href="/player/friends"' in doc.text
         assert 'class="guest-links"' not in doc.text
@@ -1765,7 +1773,7 @@ def test_console_policy_and_private_inbox(app, monkeypatch):
         rules=control.config("qq")[1]
         assert not control.match(rules,dict(text="!成绩",scope="group"),"zh").allowed
         assert control.match(rules,dict(text="!成绩",scope="group",mentioned=True),"zh").text=="b50"
-        assert control.match(rules,dict(text="查询 song",scope="user"),"zh").text=="song info"
+        assert control.match(rules,dict(text="查询 song",scope="user"),"zh").text=="info song"
         assert not control.match(rules,dict(text="/b50",scope="user"),"zh").allowed
         assert control.match(rules,dict(text="!b50-help",scope="user"),"zh").reply=="查分帮助"
         assert control.match({},dict(text="profile",scope="user"),"zh").allowed
@@ -2461,7 +2469,7 @@ def test_qq_group_cannot_execute_account_writes_even_without_dashboard(app, monk
 
 def test_shared_chat_help_and_policy(app, monkeypatch):
     from modules.platform import control
-    from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, chat_command
+    from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, chat_command, short_name
     from modules.commands.registry import CORE_COMMANDS
 
     monkeypatch.setenv("JIETNG_WEB_LINE_LOGIN", "1")
@@ -2475,11 +2483,14 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
         for name, key, arg, _ in CHAT_COMMANDS:
             cmd = f"{name} {arg}".strip()
             if key != "help":
-                assert name in menu.split()
+                assert short_name(name) in menu.split()
+                if short_name(name) != name:
+                    assert name not in menu.split()
+                    assert chat_command(f"{short_name(name)} {arg}".strip()) == cmd
             data = dict(scope="user", text=cmd)
             decision = control.match({}, data, "zh", provider=provider, player=key in control.PLAYER)
             assert decision.name == key, (provider, cmd)
-            if key not in control.PLAYER and name != "rec":
+            if key not in control.PLAYER and name != "ocr":
                 expected = "b_records" if name in CHAT_RANKS else key
                 assert next(c.name for c in CORE_COMMANDS if c.try_match(chat_command(cmd)) is not None) == expected
         for old, new in (("link", "bind"), ("rebind", "settings"), ("unbind", "settings")):
@@ -2487,6 +2498,6 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
             assert not control.match(rules, dict(scope="user", text=old), "zh", provider=provider).allowed
             assert channels.execute(provider, subject, old)["command"] == new
     assert len(set(menus)) == 1
-    assert chat_command("prog 14 sss -uc") == "14 sss prog -uc"
-    assert chat_command("record Song - Remix") == "Song - Remix record"
-    assert chat_command("Last Samurai record") == "Last Samurai record"
+    assert chat_command("prog 14 sss -uc") == "prog 14 sss -uc"
+    assert chat_command("record Song - Remix") == "record Song - Remix"
+    assert chat_command("rcd Last Samurai") == "record Last Samurai"

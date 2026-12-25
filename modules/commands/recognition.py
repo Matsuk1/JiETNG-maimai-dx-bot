@@ -216,12 +216,12 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
 
 def handle_recognize_command(event, cleaned_text: str) -> bool:
     command_text = cleaned_text.strip().lower()
-    command_match = re.fullmatch(r"(?P<command>ai-rec|rec|crop)(?:\s+(?P<suffix>-details))?", command_text)
+    command_match = re.fullmatch(r"(?P<command>ai-rec|ocr|crop)(?:\s+(?P<suffix>-details))?", command_text)
     if not command_match:
         return False
     command = command_match.group("command")
     details = bool(command_match.group("suffix"))
-    if details and command not in {"rec", "ai-rec"}:
+    if details and command not in {"ocr", "ai-rec"}:
         return False
 
     user_id = event.user_id

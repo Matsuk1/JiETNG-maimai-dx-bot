@@ -224,59 +224,48 @@ TEXTS["command_help"] = {
     '示例: export json',
     'friend_list': '命令: friends\n'
     '说明: maimai NET から登録済みフレンド一覧を表示します。\n'
-    '参数: 引数なし: friend list または friends をそのまま送信します。\n'
-    '関連: friend-rcd <フレンド番号または名前> [成績画像タイプ] [フィルター] でフレンド成績画像を表示できます。\n'
+    '参数: 引数なし: friends をそのまま送信します。\n'
+    '関連: fr <フレンド番号または名前> [成績画像タイプ] [フィルター] でフレンド成績画像を表示できます。\n'
     '示例: friends',
-    'level_rank_list': '命令: <レベルまたは定数> levels\n'
-    '说明: 指定レベルまたは定数の楽曲一覧を表示します。\n'
-    '参数: 必須: <レベルまたは定数>。13、13+、14、13.6 などに対応します。\n'
-    '検索: 整数/+ はレベル、小数は定数の完全一致です。\n'
-    '示例: 13.6 levels\n'
-    '14+ levels',
-    'level_rank_progress': '命令: <レベルまたはカテゴリ><評価> prog [-uc|-up|-c]\n'
+    'level_rank_list': 'レベル・カテゴリ別の譜面一覧\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
+    'level_rank_progress': '命令: prog <レベルまたはカテゴリ> <評価> [-uc|-up|-c]\n'
     '说明: 指定レベルまたはカテゴリ内の評価目標達成状況を表示します。\n'
     '参数: 必須: <レベルまたはカテゴリ>。レベルは 11-15、カテゴリは '
     'vocaloid、touhou、popani、gekichu、game、maimai に対応します。\n'
     '必須: <評価>。レベル/カテゴリの後に書きます。s、s+、ss、ss+、sss、sss+、fc、fc+、ap、ap+、fdx、fdx+ '
     'に対応します。\n'
     '任意: -uc は目標未達成のみ、-up は未プレイのみ、-c は目標達成済みのみを表示します。\n'
-    '形式: レベルは 14sss+ prog のように連結できます。カテゴリは vocaloid sss+ prog '
+    '形式: レベルは prog 14 sss+ のように連結できます。カテゴリは prog vocaloid sss+ '
     'のように空白区切りを推奨します。\n'
-    '示例: 14sss+ prog\n'
-    '13ap prog -uc\n'
-    'vocaloid sss+ prog\n'
-    'popani ss+ prog -up',
-    'level_records': '命令: <レベルまたは定数> records [ページ]\n'
+    '示例: prog 14 sss+\n'
+    'prog 13 ap -uc\n'
+    'prog vocaloid sss+\n'
+    'prog popani ss+ -up',
+    'level_records': '命令: rcds <レベルまたは定数> [ページ]\n'
     '说明: 指定レベルまたは定数の成績リストを表示します。\n'
     '参数: 必須: <レベルまたは定数>。13、13+、14、13.6 などに対応します。\n'
     '任意: [ページ]。1 から始まる正整数。省略時は 1 ページ目です。\n'
     '検索: 整数/+ はレベル、小数は定数の完全一致です。\n'
-    '示例: 13.6 records\n'
-    '14 records 2',
-    'maimai_update': '命令: maimai update\n'
+    '示例: rcds 13.6\n'
+    'rcds 14 2',
+    'maimai_update': '命令: sync\n'
     '说明: maimai NET からプレイ済み楽曲成績を同期します。\n'
-    '参数: 引数なし: maimai update または update をそのまま送信します。\n'
-    '示例: maimai update\n'
+    '参数: 引数なし: sync をそのまま送信します。\n'
+    '示例: sync\n'
     '注意: SEGA アカウント連携が必要です。',
-    'plate': '命令: <プレート名> plate [-uc|-up|-c]\n'
+    'plate': '命令: plate <プレート名> [-uc|-up|-c]\n'
     '说明: プレートや称号系目標の達成状況を表示します。\n'
-    '参数: 必須: <プレート名>。plate の前に置きます。例: 真極、檄将。\n'
+    '参数: 必須: <プレート名>。plate の後に置きます。例: 真極、檄将。\n'
     '任意: -uc は未完成項目のみ、-up は未プレイ項目のみ、-c は達成済み項目のみを表示します。\n'
     '形式: フィルターは末尾に置きます。省略時は全体の達成状況です。\n'
-    '示例: 真極 plate\n'
-    '真極 plate -uc',
+    '示例: plate 真極\n'
+    'plate 真極 -uc',
     'profile': '命令: profile\n'
     '说明: 連携状態、サーバー、言語設定などの JiETNG アカウント情報を表示します。\n'
     '参数: 引数なし: profile をそのまま送信します。\n'
     '制限: 個人情報保護のため個人チャット専用です。\n'
     '示例: profile',
-    'random_song': '命令: random [条件]\n'
-    '说明: ランダムに 1 曲おすすめします。\n'
-    '参数: 任意: [条件]。レベル、定数、譜面種別、難易度などのキーワードを指定できます。\n'
-    '形式: 複数条件は空白で区切ります。省略時は全曲からランダムです。\n'
-    '示例: random\n'
-    'random 13+ dx\n'
-    'random 14 mas',
+    'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '说明: DX Rating の総合ランキングを表示します。\n'
     '参数: 任意: [サーバー]。jp、intl に対応。省略時はユーザーの連携サーバーを使います。\n'
@@ -296,8 +285,8 @@ TEXTS["command_help"] = {
     '参数: 引数なし: refreshmenu をそのまま送信します。\n'
     '制限: 送信者本人の Rich Menu のみに影響します。\n'
     '示例: refreshmenu',
-    'score_recognition': '命令: rec [-flex]\n说明: ローカル OCR でリザルトを認識します。検証に成功すると結果画像を返し、補正に失敗すると元の認識データとコピー可能な修正コマンドを表示します。AI は自動で呼び出しません。AI 認識には ai-rec を使用してください。\n参数: リザルト画像への返信が必須です。-flex を付けると Flex カードで表示します。\n示例: rec\nrec -flex',
-    'ai_score_recognition': '命令: ai-rec [-flex]\n说明: Codex AI で元のリザルト画像を認識し、検証に成功すると結果画像を返します。\n参数: リザルト画像への返信が必須です。-flex を付けると Flex カードで表示します。\n制限: AI 認識の利用権限が必要です。通常の rec は AI を呼び出しません。\n示例: ai-rec\nai-rec -flex',
+    'score_recognition': '命令: ocr [-details]\n说明: ローカル OCR でリザルトを認識します。検証に成功すると結果画像を返し、補正に失敗すると元の認識データとコピー可能な修正コマンドを表示します。AI は自動で呼び出しません。AI 認識には ai-rec を使用してください。\n参数: リザルト画像への返信が必須です。-details を付けると Flex カードで表示します。\n示例: ocr\nocr -details',
+    'ai_score_recognition': '命令: ai-rec [-details]\n说明: Codex AI で元のリザルト画像を認識し、検証に成功すると結果画像を返します。\n参数: リザルト画像への返信が必須です。-details を付けると Flex カードで表示します。\n制限: AI 認識の利用権限が必要です。通常の ocr は AI を呼び出しません。\n示例: ai-rec\nai-rec -details',
     'search_by_artist': '命令: artist <キーワード> [ページ]\n'
     '说明: アーティスト名で楽曲を検索します。\n'
     '参数: 必須: <キーワード>。artist 後の文字列をアーティスト名に部分一致で検索します。\n'
@@ -323,27 +312,33 @@ TEXTS["command_help"] = {
     '示例: designer Jack\n'
     'designer 譜面 2',
     'settings': 'settings\nアカウント設定で環境設定やゲーム連携の変更・解除ができます。',
-    'song_info': '命令: [<曲名>] info\n'
+    'song_info': '命令: info [<曲名>]\n'
     '说明: 楽曲情報、譜面情報、BPM を表示します。リザルト画像に返信して info を送ると、曲名を自動認識できます。\n'
     '参数: 曲名は省略可能です。省略時は空タイトルの楽曲を検索し、画像への返信時は曲名を自動認識します。\n'
     '検索: 複数候補がある場合は選択候補を返します。\n'
-    '示例: ヒバナ info\n'
+    '示例: info ヒバナ\n'
     '（画像に返信）info',
-    'song_record': '命令: [<曲名>] record\n'
+    'song_record': '命令: rcd [<曲名>]\n'
     '说明: 曲名または別名で自分の単曲成績を検索します。\n'
     '参数: 任意: <曲名>。省略時は空タイトルの楽曲を検索します。\n'
     '検索: 複数候補がある場合は選択候補を返します。\n'
-    '示例: ヒバナ record',
+    '示例: rcd ヒバナ',
+    'recent': 'recent\nプレイ履歴',
+    'song': 'song L9\n曲名で検索',
+    'friend_rcd': 'fr 1 b50\nフレンドのスコア',
+    'login': 'login\nウェブにログイン',
+    'lang': 'lang\n言語を変更',
+    'notice': 'notice\n最新のお知らせ',
     'status': '命令: status\n'
     '说明: 稼働時間、キュー、システムリソースなど Bot の状態を表示します。\n'
     '参数: 引数なし: status をそのまま送信します。\n'
     '示例: status',
-    'version_songs': '命令: <バージョン名> ver\n'
+    'version_songs': '命令: ver <バージョン名>\n'
     '说明: 指定バージョンの楽曲一覧を表示します。\n'
-    '参数: 必須: <バージョン名>。ver の前に置き、正式名または認識可能な略称を指定します。\n'
-    '形式: バージョン名に空白を含められます。ver より前の全体を検索語として扱います。\n'
-    '示例: BUDDiES ver\n'
-    'PRiSM PLUS ver',
+    '参数: 必須: <バージョン名>。ver の後に置き、正式名または認識可能な略称を指定します。\n'
+    '形式: バージョン名に空白を含められます。ver より後の全体を検索語として扱います。\n'
+    '示例: ver BUDDiES\n'
+    'ver PRiSM PLUS',
 }
 # END COMMAND HELP
 

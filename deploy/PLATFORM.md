@@ -12,6 +12,8 @@
 
 ## 运行
 
+内核、LINE、QQ 和 Discord 使用同一镜像，分别在独立容器中运行。Discord 主动连接网关，无需开放额外端口。全新安装时将 DISCORD_BOT_TOKEN 提供给 configure.py，在 --enable 后列出 line qq discord。已有安装保留 private/discord.env 和内核中对应的独立密钥。启动 Discord 容器前停止同一机器人的宿主机进程。出现 Discord gateway ready 并核实命令数量后再停用旧进程自启。
+
 1. 确认 Docker Engine 和 Compose 可用。将独立域名指向候选反向代理，双域部署按 [官网与玩家中心](SITE.md) 分流，单域部署参考 nginx.platform.conf。网关监听 5010、5011、5012，分别用于 LINE、QQ 和微信，内核监听 5000。全部只绑定本机。代理须覆盖客户端转发头并拒绝外部访问 /internal/。配置 HTTPS，关闭含凭据路径的访问日志。
 2. 在发布目录核对校验和、加载本地镜像并解包曲库。web/base.css 挂载到内核，简中首选苹方。管理密钥和私有配置必须与程序分开保存。
 3. 在原服务器运行 configure.py。origin 填入实际公开服务的 HTTPS 根地址。默认从已有 config.json 读 LINE 凭据。生成的 private 目录权限为 0700，程序不会覆盖已存在的目录。使用不同项目根路径时要同时设置 JIETNG_ROOT 和 --root。
@@ -21,9 +23,9 @@
 sha256sum -c SHA256SUMS
 docker load -i platform-amd64.tar.gz
 tar -xzf noteshub.tar.gz
-python3 configure.py --origin https://jietng.org --api-origin https://endpoint.jietng.org --site --enable line
-docker compose --profile line config --quiet
-docker compose --profile line up -d
+python3 configure.py --origin https://jietng.org --api-origin https://endpoint.jietng.org --site --enable line qq discord
+docker compose --profile line --profile qq --profile discord config --quiet
+docker compose --profile line --profile qq --profile discord up -d
 ```
 
 核心会在接收请求前补齐映射。重复执行不会给已有账号重新编号。检查以下查询，另核对成绩、角色权限、LINE 旧入口、LIFF、网站登录、同步和导入。若在开放写入前失败，停止新服务并恢复旧服务。开放写入后必须先核对新账号和新增写入，不能直接覆盖数据库。
@@ -44,7 +46,7 @@ LINE 网关独占 Webhook、LIFF、加好友入口及 LINE API。内核镜像不
 
 - 网关验签后逐条分发。私聊玩家中心、登录、关联、语言、档案、成绩和搜索使用 /internal/v3/channels/line。首次关注可选择登录或关联已有账号。
 - 文字、操作和位置统一调用 /internal/v3/channels/line/commands。取消关注使用 disconnect，LIFF 换取临时链接使用 access。入群欢迎和已读由网关本地处理。
-- scores 打开可翻页的 Best 50。直接发送 b50 或 best50 获取整张成绩图。update、maimai update 和同步按钮统一进入网络任务队列。回复图片发送 rec、rec -flex、crop 或 info 使用引用图。
+- scores 打开可翻页的 Best 50。直接发送 b50 或 best50 获取整张成绩图。update、maimai update 和同步按钮统一进入网络任务队列。回复图片发送 ocr、ocr -details、crop 或 info 使用引用图。
 - 内核按绑定关系解析当前档案，处理命令、插件、权限和队列。网关从 result 一次性领取后台结果，用本地回复令牌发送消息。Flex、快捷回复和菜单选择都在网关完成。内核通过 /internal/line/ 下的 push、content、loading、profile、account、disconnect 回调获取素材或通知状态。双向接口只接受当前渠道的内部密钥，公网反代须屏蔽 /internal/。
 - LINE 网关保持单个 Gunicorn worker。内存最多保留 10,000 个事件 ID，去重窗口一小时。在途事件会随网关重启丢失。升级前先暂停接入、等待任务完成。网关队列满时返回 503。LINE 侧应启用失败重投。
 - LIFF ID Token 只交给网关验证。已有 LIFF URL 中的 token 不用于授权，网关按当前登录用户重新申请操作链接。绑定页、设置页、导出与图片地址仍由内核处理。
@@ -68,9 +70,8 @@ QQ 和微信按需启用。首次配置前通过安全环境提供 QQ_APP_ID、Q
 在源码目录执行以下命令。新发布目录还需复制 deploy/compose.platform.yaml 为 compose.yaml，复制 configure.py、nginx.platform.conf 和 assets/noteshub/base.css 至对应路径，后者位于 web/base.css。若要重新生成菜单，先用 `python -m playwright install chromium` 安装矢量图标渲染所需的浏览器，再在有苹方字体的 macOS 上运行 `python scripts/generate_rich_menu_assets.py`。其余语言使用仓库中的 NotesHub Sans。
 
 ```sh
-docker buildx build --platform linux/amd64 --load --provenance=false -t jietng:channels-20261224 .
-docker buildx build --platform linux/amd64 --load --provenance=false -t jietng-gateway:channels-20261224 -f gateways/Dockerfile .
-docker save jietng:channels-20261224 jietng-gateway:channels-20261224 | gzip -1 > platform-amd64.tar.gz
+docker buildx build --platform linux/amd64 --load --provenance=false -t jietng:channels-20261225 .
+docker save jietng:channels-20261225 | gzip -1 > platform-amd64.tar.gz
 python3 scripts/package_noteshub.py ../NotesHub/web/public/data /tmp/jietng-catalog/noteshub
 ```
 

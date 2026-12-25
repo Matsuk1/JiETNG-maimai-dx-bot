@@ -7,6 +7,7 @@ import re
 from modules.clients import download_attachment
 from modules.commands.command_config import RANK_COMMANDS
 from modules.commands.command_parsers import (
+    command_argument,
     parse_bpm_query,
     parse_filter_mode,
     parse_level_records_query,
@@ -52,6 +53,19 @@ def _check_private_or_warn(ctx, warn_text_dict):
     return _private_chat_warning(ctx.user_id, ctx.source_type, warn_text_dict)
 
 
+def cmd_notice(ctx):
+    from modules.messages.results import notice, text_message
+    from modules.notice_manager import get_latest_published_notice
+    from modules.platform.locale import translate
+
+    latest = get_latest_published_notice()
+    if not latest:
+        return text_message(translate("暂无公告", ctx.reply_token.language))
+    if ctx.source_type == "user" and not ctx.user_id.startswith("guest:"):
+        ctx.reply_token.notice_read = (ctx.user_id, latest["id"])
+    return notice(latest)
+
+
 def cmd_status(ctx):
     return service_status(**bot_status_data(ctx.user_id))
 
@@ -90,7 +104,7 @@ def cmd_bpm(ctx):
 
 
 def cmd_song_info(ctx):
-    keyword = re.sub(r"(^info|\s+info|ってどんな曲)$", "", ctx.text.strip(), flags=re.IGNORECASE).strip()
+    keyword = command_argument(ctx.text)
     if not keyword:
         quoted_message_id = getattr(ctx.event, "quoted_message_id", None)
         if quoted_message_id:
@@ -114,7 +128,7 @@ def cmd_song_info(ctx):
 
 
 def cmd_random_song(ctx):
-    keyword = re.sub(r"^random", "", ctx.text).strip()
+    keyword = command_argument(ctx.text)
     return asyncio.run(random_song(ctx.user_id, keyword, ctx.mai_ver))
 
 
@@ -146,13 +160,12 @@ def cmd_level_records(ctx):
 
 
 def cmd_version_songs(ctx):
-    msg = ctx.text
-    title = re.sub(r"\s*\+\s*", " PLUS", re.sub(r"\s+ver$", "", msg, flags=re.IGNORECASE)).strip()
+    title = re.sub(r"\s*\+\s*", " PLUS", command_argument(ctx.text)).strip()
     return asyncio.run(generate_version_songs(ctx.user_id, title, ctx.mai_ver))
 
 
 def cmd_level_rank_list(ctx):
-    level = re.sub(r"\s+levels$", "", ctx.text, flags=re.IGNORECASE)
+    level = command_argument(ctx.text)
     return asyncio.run(generate_level_rank_progress(ctx.user_id, ctx.user_id, level, ver=ctx.mai_ver))
 
 

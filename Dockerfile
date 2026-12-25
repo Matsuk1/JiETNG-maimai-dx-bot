@@ -15,6 +15,11 @@ RUN if [ "$OCR" = 1 ]; then \
         pip install --no-cache-dir --no-compile -r /tmp/ocr.txt && pip check; fi
 
 FROM dependencies AS server
+# Gateways run from /srv without the core's mounts or environment.
+COPY gateways/ /srv/gateways/
+COPY shared/ /srv/shared/
+COPY languages/ /srv/languages/
+RUN cd /srv && python -c "from gateways.discord_client.__main__ import Gateway; Gateway()"
 COPY modules/ modules/
 COPY shared/ shared/
 COPY languages/ languages/

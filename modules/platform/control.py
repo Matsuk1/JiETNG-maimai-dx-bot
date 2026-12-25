@@ -28,13 +28,13 @@ COMMANDS = {
     "maimai_update": ("同步成绩", "update"),
     "friend_list": ("游戏好友", "friends"),
     "friend_rcd": ("好友成绩", "friend-rcd {arg}"),
-    "song_record": ("单曲成绩", "{arg} record"),
-    "level_records": ("等级成绩", "{arg} records"),
-    "level_rank_progress": ("达成进度", "{arg} prog"),
-    "song_info": ("曲目详情", "{arg} info"),
-    "plate": ("姓名框进度", "{arg} plate"),
-    "version_songs": ("版本曲目", "{arg} ver"),
-    "level_rank_list": ("等级列表", "{arg} levels"),
+    "song_record": ("单曲成绩", "record {arg}"),
+    "level_records": ("等级成绩", "records {arg}"),
+    "level_rank_progress": ("达成进度", "prog {arg}"),
+    "song_info": ("曲目详情", "info {arg}"),
+    "plate": ("姓名框进度", "plate {arg}"),
+    "version_songs": ("版本曲目", "ver {arg}"),
+    "level_rank_list": ("等级列表", "lv {arg}"),
     "random_song": ("随机选曲", "random {arg}"),
     "ranking": ("玩家排名", "rank {arg}"),
     "search_by_artist": ("按曲师查找", "artist {arg}"),
@@ -44,11 +44,12 @@ COMMANDS = {
     "calc_notes": ("判定计算", "calc {arg}"),
     "export": ("导出成绩", "export {arg}"),
     "status": ("服务状态", "status"),
-    "score_recognition": ("截图识别", "rec {arg}"),
+    "score_recognition": ("截图识别", "ocr {arg}"),
     "ai_score_recognition": ("AI 识别", "ai-rec {arg}"),
     "crop": ("截图裁剪", "crop"),
     "fix": ("手动校正", "fix-rcd {arg}"),
     "nearby": ("附近机厅", ""),
+    "notice": ("最新公告", "notice"),
     "vote": ("公告投票", ""),
     "song": ("曲库搜索", "song {arg}"),
     "recent": ("最近成绩", "recent {arg}"),
@@ -145,6 +146,8 @@ def identify(text, player=False):
     word = text.lower().split(" ", 1)[0]
     if text.lower() in HELP_INDEX_WORDS:
         return "help", True
+    if word == "help" and " " in text:
+        return _detect_command_help_key(text.split(" ", 1)[1]) or "help", True
     if text.lower().endswith("-help"):
         base = text[:-5].strip()
         topic = RANKS.get(base.lower().split(" ", 1)[0]) or (
@@ -154,7 +157,7 @@ def identify(text, player=False):
     if word in RANKS:
         return RANKS[word], False
     special = {
-        "rec": "score_recognition",
+        "ocr": "score_recognition",
         "ai-rec": "ai_score_recognition",
         "fix-rcd": "fix",
         "crop": "crop",
@@ -273,7 +276,7 @@ def help_policy(rules, private):
     """Expose only the effective public trigger, never the operator's full rule."""
     result = {}
     if not private:
-        for key in ("login", "lang", "settings", "recent", "scores", "song", "refreshmenu",
+        for key in ("friend_rcd", "login", "lang", "settings", "recent", "scores", "song", "refreshmenu",
                     "bind", "export", "profile", "maimai_update"):
             result[key] = {"hidden": True}
     for key, rule in rules.items():
@@ -283,8 +286,7 @@ def help_policy(rules, private):
             result[key] = {"hidden": True}
         elif not rule["builtin"]:
             if rule["aliases"]:
-                result[key] = dict(prefix=rule["prefix"], alias=rule["aliases"][0],
-                                   prefix_arg=not COMMANDS[key][1].startswith("{arg}"))
+                result[key] = dict(prefix=rule["prefix"], alias=rule["aliases"][0])
             else:
                 result[key] = {"hidden": True}
         elif rule["prefix"]:

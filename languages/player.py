@@ -1,6 +1,17 @@
 """Player UI in Traditional Chinese, Japanese, Korean and English, keyed by Simplified Chinese."""
 
 STRINGS = {
+    "命令介绍": ("指令介紹", "コマンド一覧", "명령어 안내", "Command reference"),
+    "搜索命令、参数或用途": ("搜尋指令、參數或用途", "コマンド・引数・用途を検索", "명령어, 매개변수, 용도 검색", "Search commands, flags or descriptions"),
+    "没有匹配的命令": ("沒有符合的指令", "該当するコマンドがありません", "일치하는 명령어 없음", "No matching commands"),
+    "私聊": ("私訊", "個別チャット", "개인 채팅", "DM"),
+    "命令示例": ("指令範例", "入力例", "입력 예시", "Example"),
+    "命令格式": ("指令格式", "書式", "명령어 형식", "Syntax"),
+    "可省略": ("可省略", "省略可", "선택", "Optional"),
+    "直接发送命令。QQ 群和 Discord 频道内先 @机器人。Discord 也可用斜杠命令，其他命令可填入 /jietng。": ("直接傳送指令。QQ 群與 Discord 頻道請先 @機器人。Discord 也可用斜線指令，其他指令可填入 /jietng。", "直接送信します。QQ グループと Discord チャンネルでは先にボットをメンション。Discord ではスラッシュコマンドや /jietng も使えます。", "명령어를 전송하세요. QQ 그룹과 Discord 채널에서는 먼저 봇을 멘션하세요. Discord에서는 슬래시 명령어나 /jietng도 지원합니다.", "Send the command directly. Mention the bot first in QQ groups or Discord channels. On Discord, use slash commands or enter the command in /jietng."),
+    "尖括号内必填，方括号内可选。输入时去掉括号，用空格分隔。": ("尖括號內必填，方括號內選填。輸入時去掉括號，以空格分隔。", "山括弧は必須、角括弧は任意。括弧を外し、空白で区切ります。", "꺾쇠는 필수, 대괄호는 선택입니다. 괄호를 빼고 공백으로 구분하세요.", "Angle brackets mark required values and square brackets mark optional ones. Omit the brackets and separate arguments with spaces."),
+    "筛选参数": ("篩選參數", "絞り込み", "필터 옵션", "Filters"),
+
     '使用授权码和 PKCE S256，不需要 client_secret。授权页在官网，令牌和资源接口使用 API 域名。': ('使用授權碼和 PKCE S256，不需 client_secret。授權頁在官網，權杖與資源端點使用 API 網域。', '認可コードと PKCE S256 を使用します。client_secret は不要です。認可画面は公式サイト、トークンとリソースは API ドメインです。', '인증 코드와 PKCE S256을 사용하며 client_secret은 필요 없습니다. 승인 화면은 공식 사이트, 토큰과 리소스는 API 도메인을 사용합니다.', 'Use the authorization code flow with PKCE S256. No client_secret is required. Authorization runs on the website. Token and resource requests go to the API host.'),
     '登录档案已改变，请重新授权。': ('登入檔案已變更，請重新授權。', 'プロフィールが変更されました。再認可してください。', '로그인 프로필이 변경되었습니다. 다시 승인하세요.', 'The active profile changed. Request authorization again.'),
     '手动校正时，correction 前两行是曲名和达成率，后五行依次为 TAP、HOLD、SLIDE、TOUCH、BREAK。每行填写 CP/PERFECT/GREAT/GOOD/MISS 数量。': ('手動校正時，correction 前兩行是曲名與達成率，後五行依序為 TAP、HOLD、SLIDE、TOUCH、BREAK。每行填寫 CP/PERFECT/GREAT/GOOD/MISS 數量。', '手動修正の correction は曲名、達成率の後に TAP、HOLD、SLIDE、TOUCH、BREAK を 1 行ずつ指定します。各行の順序は CP/PERFECT/GREAT/GOOD/MISS です。', '수동 수정 시 correction의 첫 두 줄에 곡명과 달성률을 적고 TAP, HOLD, SLIDE, TOUCH, BREAK를 한 줄씩 입력하세요. 각 줄은 CP/PERFECT/GREAT/GOOD/MISS 순서입니다.', 'For manual correction, put the title and achievement on the first two lines of correction. Then enter TAP, HOLD, SLIDE, TOUCH and BREAK on separate lines, each with CP/PERFECT/GREAT/GOOD/MISS counts.'),
@@ -172,6 +183,10 @@ STRINGS = {
     '达成进度': ('達成進度', '達成状況', '달성 현황', 'Progress'),
     'Rating 与判定计算': ('Rating 與判定計算', 'Rating・判定計算', 'Rating 및 판정 계산', 'Rating and judgement calculator'),
     '玩家排名': ('玩家排名', 'ランキング', '플레이어 순위', 'Rankings'),
+    '该投票已关闭': ('此投票已關閉', 'この投票は終了しました', '종료된 투표입니다', 'Voting has closed.'),
+    '投票失败，请重试': ('投票失敗，請重試', '投票できませんでした。もう一度お試しください', '투표하지 못했습니다. 다시 시도하세요', 'Vote failed. Please try again.'),
+    '请先私聊发送 bind 关联账号后再投票': ('請先私訊傳送 bind 連結帳號後再投票', '投票の前に個別チャットで bind を送信して連携してください', '투표 전 개인 채팅에서 bind로 계정을 연결하세요', 'Send bind in a private chat to link your account before voting.'),
+    '暂无公告': ('暫無公告', 'お知らせはありません', '아직 공지가 없습니다', 'No announcements yet'),
     '公告': ('公告', 'お知らせ', '공지', 'Notices'),
     '公告投票': ('公告投票', 'お知らせへの投票', '공지 투표', 'Vote on a notice'),
     '成绩识别': ('成績辨識', 'スコア認識', '기록 인식', 'Score recognition'),

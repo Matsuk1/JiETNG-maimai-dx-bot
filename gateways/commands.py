@@ -6,7 +6,13 @@ import time
 
 import requests
 
-from shared.channel_protocol import SONG_ID_PATTERN
+from shared.channel_protocol import CHAT_COMMANDS, RANK_COMMANDS, SONG_ID_PATTERN, chat_command
+
+HELP_NAMES = {name: key for name, key, *_ in CHAT_COMMANDS}
+HELP_NAMES.update({name: "b_records" for names in RANK_COMMANDS for name in names})
+HELP_NAMES.update(help="help_index", artist="search_by_artist", designer="search_by_designer",
+                  bpm="search_by_bpm", rank="ranking", calc="calc_notes",
+                  **{"ai-rec": "ai_score_recognition", "friend-rcd": "friend_rcd"})
 
 
 def execute(call, provider, **payload):
@@ -41,8 +47,9 @@ def parse_action(value):
     from urllib.parse import parse_qs
 
     value = value.strip()
-    if match := re.fullmatch(r"help\s+([a-z0-9_]+)", value, re.I):
-        return dict(name="help", topic=match[1].lower())
+    if match := re.fullmatch(r"help\s+([a-z0-9_-]+)", value, re.I):
+        topic = match[1].lower()
+        return dict(name="help", topic=HELP_NAMES.get(chat_command(topic), topic))
     if match := re.fullmatch(
         rf"(search-song|calc-song|search-record)\s+({SONG_ID_PATTERN})(?:&id_use=([^&\s]+))?", value, re.I
     ):
@@ -51,6 +58,8 @@ def parse_action(value):
         if match[3]:
             result["target_profile"] = match[3]
         return result
+    if match := re.fullmatch(r"vote\s+([a-zA-Z0-9_-]{1,80})\s+(support|oppose)", value, re.I):
+        return dict(name="vote", notice_id=match[1], vote=match[2].lower())
     if value.startswith("action=vote_notice&"):
         params = parse_qs(value)
         return dict(name="vote", notice_id=params.get("notice_id", [""])[0], vote=params.get("vote", [""])[0])

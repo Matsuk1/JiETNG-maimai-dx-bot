@@ -21,6 +21,7 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 | `maimai update` / `update` | 从 maimai NET 同步成绩 |
 | `export json` / `export xml` | 导出加工后的成绩数据 |
 | `status` | 显示机器人运行状态 |
+| `notice` | 查看最新公告 |
 | `help` | 显示命令目录 |
 
 `bind`、`rebind`、`settings`、`update`、`export`、`unbind` 仅限操作自己的账号。
@@ -47,8 +48,8 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 
 | 命令格式 | 说明 |
 |---------|------|
-| `[曲名] record` / `record` | 查询单曲个人成绩；省略曲名时查询空曲名歌曲 |
-| `[曲名] info` / `info` | 查询歌曲信息；省略曲名时查询空曲名歌曲 |
+| `record [曲名]` / `record` | 查询单曲个人成绩；省略曲名时查询空曲名歌曲 |
+| `info [曲名]` / `info` | 查询歌曲信息；省略曲名时查询空曲名歌曲 |
 | `artist <关键词> [页码]` | 按艺术家搜索 |
 | `designer <关键词> [页码]` | 按谱师搜索 |
 | `bpm <BPM或范围> [页码]` | 按 BPM 搜索，如 `bpm 180` / `bpm 0-120` / `bpm 120-180` |
@@ -57,9 +58,9 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 
 | 命令格式 | 说明 |
 |---------|------|
-| `[等级/定数] records [页码]` | 查看等级或定数成绩列表 |
-| `[等级/分类] levels` | 查看谱面列表 |
-| `[等级][目标] prog` | 查看等级目标达成情况 |
+| `records [等级/定数] [页码]` | 查看等级或定数成绩列表 |
+| `lv [等级/分类]` | 查看谱面列表 |
+| `prog [等级] [目标]` | 查看等级目标达成情况 |
 
 目标支持 `s`、`s+`、`ss`、`ss+`、`sss`、`sss+`、`fc`、`fc+`、`ap`、`ap+`、`fdx`、`fdx+`。
 
@@ -73,8 +74,8 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 
 | 命令格式 | 说明 |
 |---------|------|
-| `[版本牌子] plate` | 查看牌子达成情况 |
-| `[版本名] ver` | 查看版本歌曲列表 |
+| `plate [版本牌子]` | 查看牌子达成情况 |
+| `ver [版本名]` | 查看版本歌曲列表 |
 
 ## 好友与群聊
 
@@ -101,12 +102,12 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 
 | 命令 | 说明 |
 |---|---|
-| `rec` / `rec -flex` | 回复引用成绩图，返回判定分析图片 / 卡片 |
+| `ocr` / `ocr -details` | 回复引用成绩图，返回判定分析图片 / 卡片 |
 | `crop` | 回复引用图片，查看裁切区域 |
 | `info`（引用图片） | 识别曲名后查询歌曲 |
 | `fix-rcd 曲名`（多行） | 按修正模板提交判定；详见成绩命令 |
 | `refreshmenu` | 静默刷新 LINE 底部菜单 |
 
-`unbind` 打开网页确认，不是发送第二条确认命令。`friends` / `friend-rcd` 仅限私聊并需要 SEGA 绑定。`prog` 也支持歌曲分类。排行榜仅包含参与的 JiETNG 用户；@ 查询还受目标用户设置控制。`levels` 查询本人，账号操作遇到 @ 他人会被拒绝。
+`unbind` 打开网页确认，不是发送第二条确认命令。`friends` / `friend-rcd` 仅限私聊并需要 SEGA 绑定。`prog` 也支持歌曲分类。排行榜仅包含参与的 JiETNG 用户；@ 查询还受目标用户设置控制。`lv` 查询本人，账号操作遇到 @ 他人会被拒绝。
 
 完整参数、Recent 的分页限制与图片识别流程见[成绩命令](/zh/commands/record)；皮肤和隐私开关见[基础命令](/zh/commands/basic)。

@@ -57,21 +57,21 @@ b50 -page 2 -times 2
 ## 楽曲・リスト・進捗
 
 ```text
-ヒバナ record
-13 records
-14.7 records 2
-13+ levels
-13sss+ prog
-14ss+ prog -uc
-vocaloid ap prog -up
-真極 plate
-真極 plate -c
-PRiSM PLUS ver
+record ヒバナ
+records 13
+records 14.7 2
+lv 13+
+prog 13 sss+
+prog 14 ss+ -uc
+prog vocaloid ap -up
+plate 真極
+plate 真極 -c
+ver PRiSM PLUS
 ```
 
-`record` は曲名・別名で保存済み成績を検索し、引数なしの `record` は空タイトル曲を検索します。複数候補なら選択リストを返します。`records` は個人成績一覧でページ指定に対応。`levels` は譜面一覧で、このページ接尾辞には対応しません。
+`record` は曲名・別名で保存済み成績を検索し、引数なしの `record` は空タイトル曲を検索します。複数候補なら選択リストを返します。`records` は個人成績一覧でページ指定に対応。`lv` は譜面一覧で、このページ接尾辞には対応しません。
 
-`prog`・`levels` はレベル `11`、`11+`、`12`、`12+`、`13`、`13+`、`14`、`14+`、`15` に対応し、小数定数は非対応です。ここでの `14+` は 15 も含みます。カテゴリ `vocaloid`、`popani`、`touhou`、`gekichu`、`game`、`maimai` に対応。目標は `s`、`s+`、`ss`、`ss+`、`sss`、`sss+`、`fc`、`fc+`、`ap`、`ap+`、`fdx`、`fdx+` です。
+`prog`・`lv` はレベル `11`、`11+`、`12`、`12+`、`13`、`13+`、`14`、`14+`、`15` に対応し、小数定数は非対応です。ここでの `14+` は 15 も含みます。カテゴリ `vocaloid`、`popani`、`touhou`、`gekichu`、`game`、`maimai` に対応。目標は `s`、`s+`、`ss`、`ss+`、`sss`、`sss+`、`fc`、`fc+`、`ap`、`ap+`、`fdx`、`fdx+` です。
 
 `prog`・`plate` の末尾に `-uc`（未達成）、`-up`（未プレイ）、`-c`（達成済み）を指定できます。プレート種別は `極`、`将`、`神`、`舞舞`。対象バージョンはサーバー別曲庫に従います。
 
@@ -81,20 +81,20 @@ PRiSM PLUS ver
 friends
 friend-rcd <friend_code> b50 -lv 14+
 @friend b50
-@friend 13 records
-@friend 14sss+ prog
+@friend records 13
+@friend prog 14 sss+
 ```
 
 `friends` / `friend list` と `friend-rcd` は個別チャット・完全な SEGA 連携が必要で、maimai NET からフレンド情報を取得します。メンションは対象者の JiETNG 保存済みデータを使う別の機能です。
 
-メンション対応は B 系、`record`、`records`、`prog`、`plate`、`rank`。対象者の登録・成績データ・検索許可が必要です。対象が無効でも自分の成績には戻りません。`levels` は本人のデータを使い、本人専用のアカウント操作で他人をメンションすると拒否されます。
+メンション対応は B 系、`record`、`records`、`prog`、`plate`、`rank`。対象者の登録・成績データ・検索許可が必要です。対象が無効でも自分の成績には戻りません。`lv` は本人のデータを使い、本人専用のアカウント操作で他人をメンションすると拒否されます。
 
 ## 画像認識と判定分析
 
 リザルト画像を送信し、LINE の「返信」でその画像を引用して送ります。
 
-- `rec`：曲名・達成率・判定を認識・検証し、通常は分析画像を返します。有効な候補が複数ある場合は複数画像になることがあります。
-- `rec -flex`：確認・修正向けの対話カードを返します。
+- `ocr`：曲名・達成率・判定を認識・検証し、通常は分析画像を返します。有効な候補が複数ある場合は複数画像になることがあります。
+- `ocr -details`：確認・修正向けの対話カードを返します。
 - `crop`：認識領域の切り抜きプレビュー。
 - `info`：引用画像から曲名を読み取り、楽曲情報を検索。
 

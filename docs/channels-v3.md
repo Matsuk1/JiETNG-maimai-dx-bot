@@ -16,7 +16,7 @@
 {"subject":"example-openid","scope":"user","operation":"command","text":"calc 100 10 20 30 5"}
 ```
 
-位置查询使用 `operation=nearby`，传入数字字段 `latitude`、`longitude`。引用图片可通过网关的受信任素材接口提供 `quote`。没有素材接口的平台可用 multipart/form-data 上传，文本字段 `request` 放上述 JSON，文件字段 `image` 放 JPEG、PNG 或 WebP，最大 8 MiB、4000 万像素。支持 rec、rec -details、ai-rec、ai-rec -details、crop 和 info。上传与引用互斥。不要把任意图片 URL 交给内核抓取。
+位置查询使用 `operation=nearby`，传入数字字段 `latitude`、`longitude`。引用图片可通过网关的受信任素材接口提供 `quote`。没有素材接口的平台可用 multipart/form-data 上传，文本字段 `request` 放上述 JSON，文件字段 `image` 放 JPEG、PNG 或 WebP，最大 8 MiB、4000 万像素。支持 ocr、ocr -details、ai-rec、ai-rec -details、crop 和 info。上传与引用互斥。不要把任意图片 URL 交给内核抓取。
 
 按钮使用结构化操作。平台回传值只在网关内解析。以下示例打开本人单曲成绩。
 

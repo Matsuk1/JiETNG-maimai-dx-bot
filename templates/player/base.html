@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/static/score-sheet.css?v=1">
 <script defer src="/static/score-sheet.js?v=2"></script>
 <script defer src="/static/player.js?v=27"></script>
-<link rel="stylesheet" href="/static/console.css?v=13">
+<link rel="stylesheet" href="/static/console.css?v=14">
 <link rel="stylesheet" href="/static/page-title.css?v=1">
 {% block extra_head %}{% endblock %}
 </head>
@@ -56,6 +56,7 @@
     {% endif %}
     <nav class="desk-extra">
       {% if menu %}<a data-section="developer" href="/player/developer" {{'aria-current=page' if page=='developer'}}>{{glyph('lock')}}{{t(developer_title)}}</a>{% endif %}
+      <a data-section="commands" href="/player/commands" {{'aria-current=page' if page=='commands'}}>{{glyph('commands')}}{{t('命令介绍')}}</a>
       <a data-section="api" href="/player/api" {{'aria-current=page' if page=='api'}}>{{glyph('code')}}{{t('API 文档')}}</a>
     </nav>
     {% if site_enabled %}<a class="desk-help" data-section="guide" {% if page in ('guide','bookmarklet') %}aria-current="page"{% endif %} href="{{'/zh/' if lang in ('zh','zh-tw') else '/' if lang=='ja' else '/en/'}}guide/getting-started">{{glyph('help')}}{{t('使用指南')}}</a>{% endif %}

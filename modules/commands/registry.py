@@ -17,6 +17,7 @@ from modules.commands.handlers import (
     cmd_level_rank_list,
     cmd_level_rank_progress,
     cmd_level_records,
+    cmd_notice,
     cmd_plate,
     cmd_profile,
     cmd_random_song,
@@ -64,7 +65,7 @@ CORE_COMMANDS = (
         name="friend_rcd",
     ),
     Command(
-        Regex(r"^(?:record|.+\s+record)$", re.IGNORECASE),
+        Regex(r"^record(?:\s+.+)?$", re.IGNORECASE),
         async_get_song_record_task,
         queue=QUEUE_WEB,
         mention_queryable=True,
@@ -73,35 +74,35 @@ CORE_COMMANDS = (
     ),
     # ============ Image tasks ============
     Command(
-        Regex(r"^.+\s+records[ 　]*\d*$", re.IGNORECASE),
+        Regex(r"^records\s+\S+(?:\s+\d+)?$", re.IGNORECASE),
         cmd_level_records,
         queue=QUEUE_IMAGE,
         mention_queryable=True,
         name="level_records",
     ),
     Command(
-        Regex(rf"^.+\s*{PROGRESS_RANK_PATTERN}\s*prog\s*(?:-(uc|up|c))?\s*$", re.IGNORECASE),
+        Regex(rf"^prog\s+.+?\s*{PROGRESS_RANK_PATTERN}\s*(?:-(uc|up|c))?\s*$", re.IGNORECASE),
         cmd_level_rank_progress,
         queue=QUEUE_IMAGE,
         mention_queryable=True,
         name="level_rank_progress",
     ),
     Command(
-        Regex(r"^(?:info|.+(?:\s+info|ってどんな曲))$", re.IGNORECASE),
+        Regex(r"^info(?:\s+.+)?$", re.IGNORECASE),
         cmd_song_info,
         queue=QUEUE_IMAGE,
         name="song_info",
     ),
     Command(
-        Regex(r"^.+\s+plate(\s*-(uc|up|c))?\s*$", re.IGNORECASE),
+        Regex(r"^plate\s+.+?(\s*-(uc|up|c))?\s*$", re.IGNORECASE),
         cmd_plate,
         queue=QUEUE_IMAGE,
         mention_queryable=True,
         name="plate",
     ),
-    Command(Regex(r"^.+\s+ver$", re.IGNORECASE), cmd_version_songs, queue=QUEUE_IMAGE, name="version_songs"),
+    Command(Regex(r"^ver\s+.+$", re.IGNORECASE), cmd_version_songs, queue=QUEUE_IMAGE, name="version_songs"),
     Command(
-        Regex(r"^.+\s+levels$", re.IGNORECASE), cmd_level_rank_list, queue=QUEUE_IMAGE, name="level_rank_list"
+        Regex(r"^lv\s+.+$", re.IGNORECASE), cmd_level_rank_list, queue=QUEUE_IMAGE, name="level_rank_list"
     ),
     Command(
         FirstWord(*_B_COMMAND_WORDS),
@@ -111,11 +112,12 @@ CORE_COMMANDS = (
         rate_limit_key="image:b_series",
         name="b_records",
     ),
-    Command(Prefix("random"), cmd_random_song, queue=QUEUE_IMAGE, name="random_song"),
+    Command(FirstWord("random"), cmd_random_song, queue=QUEUE_IMAGE, name="random_song"),
     # ============ Sync commands ============
     Command(Exact("bind"), cmd_bind, self_only=True, addition=False, name="bind"),
     Command(Exact("settings"), cmd_settings, self_only=True, addition=False, name="settings"),
     Command(Exact("profile", "getme"), cmd_profile, name="profile"),
+    Command(Exact("notice"), cmd_notice, addition=False, name="notice"),
     Command(Exact("status"), cmd_status, name="status"),
     Command(Regex(r"^(rank|ranking)(\s+(jp|intl))?$"), cmd_ranking, mention_queryable=True, name="ranking"),
     Command(Prefix("artist "), cmd_artist, name="search_by_artist"),

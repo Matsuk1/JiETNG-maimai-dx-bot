@@ -40,150 +40,43 @@ IMAGE_FILE_BY_PAGE = {
     "profile": "D_profile.png",
 }
 
-LABELS = {
-    "zh": {
-        "tab_main": "通常",
-        "tab_extra": "拓展",
-        "tab_profile": "个人",
-        "bind": "绑定账号",
-        "help": "帮助",
-        "update": "更新数据",
-        "b50": "B50",
-        "b40": "B40",
-        "ap50": "AP50",
-        "ranking": "排行榜",
-        "friends": "好友列表",
-        "random": "随机选曲",
-        "docs": "文档",
-        "status": "状态",
-        "rebind": "重新绑定",
-        "settings": "设置",
-        "unbind": "解除绑定",
-        "profile": "个人资料",
-        "export": "导出 JSON",
-    },
-    "zh-tw": {
-        "tab_main": "通常",
-        "tab_extra": "擴充",
-        "tab_profile": "個人",
-        "bind": "綁定帳號",
-        "help": "說明",
-        "update": "更新資料",
-        "b50": "B50",
-        "b40": "B40",
-        "ap50": "AP50",
-        "ranking": "排行榜",
-        "friends": "好友列表",
-        "random": "隨機選曲",
-        "docs": "文件",
-        "status": "狀態",
-        "rebind": "重新綁定",
-        "settings": "設定",
-        "unbind": "解除綁定",
-        "profile": "個人資料",
-        "export": "匯出 JSON",
-    },
-    "en": {
-        "tab_main": "Main",
-        "tab_extra": "More",
-        "tab_profile": "Profile",
-        "bind": "Link Account",
-        "help": "Help",
-        "update": "Update",
-        "b50": "B50",
-        "b40": "B40",
-        "ap50": "AP50",
-        "ranking": "Ranking",
-        "friends": "Friends",
-        "random": "Random",
-        "docs": "Docs",
-        "status": "Status",
-        "rebind": "Rebind",
-        "settings": "Settings",
-        "unbind": "Unbind",
-        "profile": "Profile",
-        "export": "Export JSON",
-    },
-    "ja": {
-        "tab_main": "通常",
-        "tab_extra": "拡張",
-        "tab_profile": "個人",
-        "bind": "アカウント連携",
-        "help": "ヘルプ",
-        "update": "データ更新",
-        "b50": "B50",
-        "b40": "B40",
-        "ap50": "AP50",
-        "ranking": "ランキング",
-        "friends": "フレンド",
-        "random": "ランダム",
-        "docs": "ドキュメント",
-        "status": "状態",
-        "rebind": "再連携",
-        "settings": "設定",
-        "unbind": "連携解除",
-        "profile": "プロフィール",
-        "export": "JSON出力",
-    },
+PAGE_ITEMS = {
+    "start": ("bind", "login", "help", "lang"),
+    "main": ("b50", "update", "recent", "ab50", "ap50", "best"),
+    "extra": ("song", "record", "random", "prog", "plate", "ocr"),
+    "profile": ("settings", "friends", "login", "help", "notice", "lang"),
 }
-
-LABELS["ko"] = dict(
-    bind="계정 연동",
-    help="도움말",
-    update="기록 동기화",
-    b50="Best 50",
-    b40="Best 40",
-    ap50="AP 50",
-    ranking="랭킹",
-    friends="친구",
-    random="랜덤 선곡",
-    docs="도움말",
-    status="상태",
-    rebind="연동 갱신",
-    settings="설정",
-    unbind="연동 해제",
-    profile="프로필",
-    export="내보내기",
-)
-for lang, words in {
-    "zh": ("成绩", "发现", "账号", "打开网站", "语言", "最近成绩"),
-    "zh-tw": ("成績", "探索", "帳號", "開啟網站", "語言", "最近成績"),
-    "en": ("Scores", "Explore", "Account", "Open website", "Language", "Recent"),
-    "ja": ("スコア", "探す", "アカウント", "Web を開く", "言語", "最近のスコア"),
-    "ko": ("기록", "탐색", "계정", "웹 열기", "언어", "최근 기록"),
+LABELS = {lang: {} for lang in LANGUAGES}
+for key, translations in {
+    "tab_main": ("成绩", "成績", "Scores", "スコア", "기록"),
+    "tab_extra": ("查歌", "查歌", "Songs", "楽曲", "곡 검색"),
+    "tab_profile": ("账号", "帳號", "Account", "アカウント", "계정"),
+    "bind": ("绑定账号", "綁定帳號", "Link Account", "連携", "계정 연결"),
+    "login": ("网页登录", "網頁登入", "Web login", "Web ログイン", "웹 로그인"),
+    "help": ("命令指南", "指令指南", "Guide", "ガイド", "명령어 안내"),
+    "lang": ("语言", "語言", "Language", "言語", "언어"),
+    "update": ("更新成绩", "更新成績", "Update", "更新", "기록 갱신"),
+    "recent": ("最近游玩", "最近遊玩", "Recent", "プレイ履歴", "최근 플레이"),
+    "best": ("更多成绩图", "更多成績圖", "More scores", "その他の画像", "기록 더보기"),
+    "song": ("搜索曲目", "搜尋曲目", "Find a song", "楽曲検索", "곡 검색"),
+    "record": ("单曲成绩", "單曲成績", "Song scores", "曲別スコア", "곡별 기록"),
+    "random": ("随机选曲", "隨機選曲", "Random", "おまかせ", "랜덤 선곡"),
+    "prog": ("达成进度", "達成進度", "Progress", "達成状況", "달성 현황"),
+    "plate": ("姓名框进度", "姓名框進度", "Plates", "プレート", "플레이트"),
+    "ocr": ("截图识别", "截圖辨識", "Scan score", "画像認識", "기록 인식"),
+    "settings": ("账号设置", "帳號設定", "Settings", "設定", "설정"),
+    "friends": ("游戏好友", "遊戲好友", "Friends", "フレンド", "게임 친구"),
+    "notice": ("公告", "公告", "News", "お知らせ", "공지"),
 }.items():
-    LABELS[lang].update(
-        dict(
-            zip(
-                ("tab_main", "tab_extra", "tab_profile", "login", "lang", "recent"),
-                words,
-                strict=True,
-            )
-        )
-    )
-PAGE_SIZE = {
-    "start": (WIDTH, SHORT_HEIGHT),
-    "main": (WIDTH, TALL_HEIGHT),
-    "extra": (WIDTH, TALL_HEIGHT),
-    "profile": (WIDTH, TALL_HEIGHT),
-}
+    for lang, translation in zip(LANGUAGES, translations, strict=True):
+        LABELS[lang][key] = translation
 
-# Use the same rectangles for painting and LINE hit testing.
-COLUMNS = ((84, 820), (882, 1618), (1680, 2416))
-SWITCH_BOXES = [(left, 76, right, 244) for left, right in COLUMNS]
-ROWS = ((306, 900), (962, 1556))
+PAGE_SIZE = {"start": (WIDTH, SHORT_HEIGHT), **{k: (WIDTH, TALL_HEIGHT) for k in SWITCH_PAGES}}
+SWITCH_BOXES = [(WIDTH*i//3, 0, WIDTH*(i+1)//3, 256) for i in range(3)]
 CONTENT_BOXES = {
-    "start": [(left, 76, right, SHORT_HEIGHT - 76) for left, right in COLUMNS],
-    "main": [
-        (84, 306, 982, 1556),
-        *((left, top, right, bottom) for top, bottom in ROWS for left, right in ((1044, 1699), (1761, 2416))),
-    ],
-    "extra": [
-        (left, top, right, bottom) for top, bottom in ROWS for left, right in ((84, 1219), (1281, 2416))
-    ],
-    "profile": [
-        (left, top, right, bottom) for top, bottom in ROWS for left, right in ((84, 1219), (1281, 2416))
-    ],
+    "start": [(48+i*610, 70, 622+i*610, 773) for i in range(4)],
+    **{page: [(left, top, left+764, top+638) for top in (310, 992) for left in (60, 868, 1676)]
+       for page in SWITCH_PAGES},
 }
 
 
@@ -226,36 +119,24 @@ def liff_uri_action(label: str, liff_id: str, action: str) -> dict:
 
 
 def page_actions(lang: str, page: str, liff_id: str) -> list[dict]:
-    t = LABELS[lang]
-    if page == "start":
-        return [
-            liff_uri_action(t["bind"], liff_id, "bind"),
-            liff_uri_action(t["login"], liff_id, "login"),
-            command_action(t["lang"], "player:lang"),
-        ]
-    if page == "main":
-        return [
-            command_action(t["update"], "player:sync"),
-            command_action(t["b50"], "best50"),
-            command_action(t["ap50"], "ap50"),
-            command_action(t["b40"], "b40"),
-            command_action(t["recent"], "r50"),
-        ]
-    if page == "extra":
-        return [
-            command_action(t["ranking"], "ranking"),
-            command_action(t["friends"], "friends"),
-            command_action(t["random"], "random"),
-            command_action(t["lang"], "player:lang"),
-        ]
-    if page == "profile":
-        return [
-            liff_uri_action(t["login"], liff_id, "login"),
-            liff_uri_action(t["settings"], liff_id, "settings"),
-            liff_uri_action(t["rebind"], liff_id, "rebind"),
-            command_action(t["help"], "commands"),
-        ]
-    raise ValueError(page)
+    commands = {
+        "recent": "player:recent", "help": "player:help", "lang": "player:lang",
+        "best": "help best", "random": "rand",
+    }
+    actions = []
+    for key in PAGE_ITEMS[page]:
+        label = LABELS[lang].get(key, key.upper())
+        if key in ("login", "settings", "bind"):
+            action = liff_uri_action(label, liff_id, key)
+        elif key in ("song", "record", "prog", "plate", "ocr"):
+            # Keyboard-only postbacks use the same silent channel as tab switches.
+            action = command_action(label, "richmenu=input")
+            prefix = {"record": "rcd ", "ocr": "ocr"}.get(key, key + " ")
+            action.update(inputOption="openKeyboard", fillInText=prefix)
+        else:
+            action = command_action(label, commands.get(key, key))
+        actions.append(action)
+    return actions
 
 
 def content_boxes(page: str) -> list[tuple[int, int, int, int]]:
@@ -325,7 +206,7 @@ def menu_payload(lang: str, page: str, liff_id: str) -> dict:
             )
 
     actions = page_actions(lang, page, liff_id)
-    for box, action in zip(content_boxes(page), actions, strict=False):
+    for box, action in zip(content_boxes(page), actions, strict=True):
         x0, y0, x1, y1 = box
         areas.append({"bounds": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}, "action": action})
 

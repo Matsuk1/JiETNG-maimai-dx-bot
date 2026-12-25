@@ -1,7 +1,8 @@
 """QQ keyboards are optional. Every action also has a plain-text equivalent."""
 
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
+from shared.chat_guide import label as guide_label
 from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 from . import plain
@@ -66,6 +67,10 @@ def player(data, private):
             public = item.get("login") and not private
             target = data["origin"] + "/login" if public else item["name"]
             rows[-1].append(button(item["label"], target, url=public))
+        if any(g["key"] == "charts" for g in data.get("groups", ())):
+            lang = data.get("language", "zh")
+            rows.append([button(guide_label("filters", lang), "help filters"),
+                         button(guide_label("manual", lang), f"https://jietng.org/{lang}/guide/commands", url=True)])
         if rows:
             reply["buttons"] = rows
     elif command in ("lang", "language") and "lang zh" in text:
@@ -128,7 +133,7 @@ def recognition(row):
     return "\n".join(lines)
 
 
-def shortcuts(item):
+def shortcuts(item, lang="zh"):
     kind = item["type"]
     if kind in ("songs", "search"):
         mode = "record" if item.get("mode") == "record" else "song"
@@ -142,11 +147,19 @@ def shortcuts(item):
         sid = item["song_id"]
         action = item["action"]["name"]
         yield [button(action, f"search-{action} {sid}"), button("calc", "calc-song " + sid)]
-    elif kind == "notice" and item["notice"].get("voting_enabled"):
-        yield [
-            button(label, urlencode(dict(action="vote_notice", notice_id=item["notice"]["id"], vote=vote)))
-            for vote, label in (("support", "👍"), ("oppose", "👎"))
-        ]
+    elif kind == "notice":
+        notice = item["notice"]
+        row = []
+        if action := plain.notice_action(notice, lang):
+            title, value = action
+            is_url = notice["button"]["type"] == "uri"
+            if is_url or value in ("help", "notice"):
+                row.append(button(title, value, url=is_url))
+        if notice.get("voting_enabled"):
+            row.extend(button(guide_label(vote, lang), f"vote {notice['id']} {vote}")
+                       for vote in ("support", "oppose"))
+        if row:
+            yield row
 
 
 def results(data, private):
@@ -173,7 +186,12 @@ def results(data, private):
         elif item["type"] == "export":
             link(reply, item["file"]["url"], item["file"]["fmt"].upper(), private)
             reply["heading"] = reply["text"].splitlines()[0]
-    rows = [row for item in messages for row in shortcuts(item)]
+    rows = [row for item in messages for row in shortcuts(item, data["language"])]
+    if len(messages) == 1 and item["type"] == "notice" and rows:
+        notice = item["notice"]
+        if not notice.get("button") or len(rows[0]) > (2 if notice.get("voting_enabled") else 0):
+            reply["heading"] = plain.describe(dict(item, notice=dict(notice, voting_enabled=False, button=None)),
+                                              data["language"])
     if rows:
-        reply["buttons"] = rows[:5]
+        reply["buttons"] = rows[:4] + rows[-1:] if len(rows) > 5 and messages[-1]["type"] == "notice" else rows[:5]
     return reply

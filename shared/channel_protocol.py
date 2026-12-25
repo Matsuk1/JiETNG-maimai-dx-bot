@@ -5,7 +5,7 @@ PLAYER_COMMANDS = frozenset({
     "b50", "recent", "song", "help", "bind", "settings",
 })
 SONG_ID_PATTERN = r"(?:[A-Za-z0-9_-]{6}|[0-9]{6}_[LR])"
-SCREENSHOT_COMMAND = r"(?:ai-rec|rec)(?:\s+-details)?|crop|info"
+SCREENSHOT_COMMAND = r"(?:ai-rec|ocr)(?:\s+-details)?|crop|info"
 SCREENSHOT_LIMIT = 8 * 1024 * 1024
 
 RANK_COMMANDS = {
@@ -39,27 +39,40 @@ CHAT_COMMANDS = (
     *((name, mode, "", name.upper()) for name, mode in CHAT_RANKS.items()),
     ("recent", "recent", "", "最近"),
     ("song", "song", "L9", "搜索曲名"),
+    ("info", "song_info", "L9", "曲目详情"),
     ("record", "song_record", "Last Samurai", "单曲成绩"),
-    ("random", "random_song", "14 mas", "随机选曲"),
+    ("random", "random_song", "14+", "随机选曲"),
+    ("records", "level_records", "14+ 2", "等级成绩"),
+    ("lv", "level_rank_list", "13+", "等级列表"),
+    ("ver", "version_songs", "PRiSM", "版本曲目"),
     ("prog", "level_rank_progress", "14 sss", "达成进度"),
     ("plate", "plate", "真極", "姓名框进度"),
     ("friends", "friend_list", "", "游戏好友"),
-    ("rec", "score_recognition", "", "截图识别"),
+    ("fr", "friend_rcd", "1 b50", "好友成绩"),
+    ("ocr", "score_recognition", "", "截图识别"),
+    ("notice", "notice", "", "公告"),
     ("help", "help", "", "帮助"),
 )
 ACCOUNT_ALIASES = {"link": "bind", "rebind": "settings", "unbind": "settings", "account": "login"}
 
 
+SHORTCUTS = {"sync": "update", "rcd": "record", "rcds": "records", "levels": "lv", "rand": "random", "fr": "friend-rcd"}
+
+
+def short_name(name):
+    """Choose a working short spelling without changing the internal command ID."""
+    return min([name, *(k for k, v in SHORTCUTS.items() if v == name)], key=len)
+
+
 def chat_command(text):
-    """Normalize old shortcuts and prefix forms before policy checks and dispatch."""
+    """Expand only the first word. Never rewrite titles, rating filters or multiline input."""
     raw = text.strip().lstrip("/").strip()
-    name, _, arg = raw.partition(" ")
-    if not arg:
-        return ACCOUNT_ALIASES.get(name.lower(), text)
-    # The core also accepts the original suffix syntax. Keep title case and flags.
-    if name.lower() in {"record", "prog", "plate"} and not arg.startswith("-"):
-        if name.lower() == "record":
-            return f"{arg.strip()} record"
-        query, sep, flags = arg.partition(" -")
-        return f"{query.strip()} {name.lower()}{sep}{flags}"
+    words = raw.split(maxsplit=1)
+    if not words:
+        return text
+    head = words[0].lower()
+    if len(words) == 1 and head in ACCOUNT_ALIASES:
+        return ACCOUNT_ALIASES[head]
+    if head in SHORTCUTS:
+        return SHORTCUTS[head] + raw[len(words[0]):]
     return text

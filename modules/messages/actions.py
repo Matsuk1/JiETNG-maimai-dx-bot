@@ -89,15 +89,22 @@ def handle_action(event):
 
 
 def _handle_notice_vote(event, notice_id, vote_type):
-    notice = get_notice_by_id(notice_id)
-    if not notice or not notice.get("voting_enabled"):
-        logger.warning("[Notice] Vote unavailable: notice_id=%s", notice_id)
+    from modules.platform.locale import translate
+
+    def unavailable(reason):
+        smart_reply(event.user_id, event.reply_token, text_message(translate(reason, event.reply_token.language)),
+                    addition=False, source_type=event.source_type)
         return True
+
+    if event.user_id.startswith("guest:"):
+        return unavailable("请先私聊发送 bind 关联账号后再投票")
+    notice = get_notice_by_id(notice_id)
+    if not notice or notice.get("status") != "published" or not notice.get("voting_enabled"):
+        return unavailable("该投票已关闭")
 
     user_id = event.user_id
     if not record_notice_vote(user_id, notice_id, vote_type):
-        logger.error("[Notice] Vote failed: user_id=%s, notice_id=%s", user_id, notice_id)
-        return True
+        return unavailable("投票失败，请重试")
 
     stats = calculate_notice_stats(notice_id)
     total = stats["support_count"] + stats["oppose_count"]

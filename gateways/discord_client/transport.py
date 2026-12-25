@@ -59,6 +59,8 @@ class Channel:
                 return "", None
             if result.get("url"):
                 return result["note"], result["url"]
+            if result.get("groups"):
+                return result, None
             return result.get("text", ""), None
 
         operation = parse_action(query) if not image else None
@@ -73,4 +75,6 @@ class Channel:
             result = await self.post("/result", dict(subject=event["subject"], job=result["job"]))
         if result.get("suppressed") or not result.get("messages"):
             return "", None
+        if any(m["type"] == "notice" for m in result["messages"]):
+            return result, None
         return view(result)["text"], None

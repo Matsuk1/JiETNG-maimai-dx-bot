@@ -83,4 +83,4 @@ Send `settings` in a private chat. The link expires after 30 minutes.
 
 ## Help
 
-Send `help` for categories or `b50 -help`, `artist -help`, and `rec -help` for supported command help. Not every internal button action has chat help. Self-only commands reject mentions of another user instead of silently acting on your account.
+Send `help` for categories or `b50 -help`, `artist -help`, and `ocr -help` for supported command help. Not every internal button action has chat help. Self-only commands reject mentions of another user instead of silently acting on your account.

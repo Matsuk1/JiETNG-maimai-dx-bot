@@ -261,7 +261,7 @@ class CommandTaskContextTests(unittest.TestCase):
     def test_context_keeps_sender_for_error_reporting(self):
         ctx = CommandContext(
             event=None,
-            text='song record',
+            text='record song',
             user_id='sender',
             source_type='group',
             reply_token='reply',

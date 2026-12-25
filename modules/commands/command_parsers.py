@@ -78,12 +78,7 @@ def parse_bpm_query(text: str) -> Optional[BpmQuery]:
 def parse_plate_query(text: str) -> tuple[str, Optional[FilterMode]]:
     filter_mode = parse_filter_mode(text)
     body = re.sub(r"\s*-(uc|up|c)\s*$", "", text, flags=re.IGNORECASE)
-    title = re.sub(
-        r"\s+plate$",
-        "",
-        body,
-        flags=re.IGNORECASE,
-    ).strip()
+    title = command_argument(body)
     return title, filter_mode
 
 
@@ -93,15 +88,12 @@ def parse_filter_mode(text: str) -> Optional[FilterMode]:
 
 
 def parse_level_records_query(text: str) -> tuple[str, int]:
-    level = re.sub(
-        r"\s+records[ 　]*\d*$",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    ).strip()
-    page_match = re.search(r"(\d+)\s*$", text)
-    page = int(page_match.group(1)) if page_match else 1
-    return level, page
+    return parse_paginated_keyword(text)
+
+
+def command_argument(text: str) -> str:
+    parts = text.split(maxsplit=1)
+    return parts[1].strip() if len(parts) > 1 else ""
 
 
 def parse_note_counts(text: str) -> Optional[dict[str, int]]:
@@ -136,7 +128,7 @@ def resolve_progress_category(target):
 def parse_level_rank_progress(text):
     body = re.sub(r"\s+", " ", text.strip().lower())
     body = re.sub(r"\s*-(uc|up|c)\s*$", "", body).strip()
-    body = re.sub(r"\s*prog\s*$", "", body).strip()
+    body = command_argument(body)
     match = re.search(rf"{PROGRESS_RANK_PATTERN}\s*$", body)
     return (body[: match.start()].strip(), match.group(1)) if match else (None, None)
 

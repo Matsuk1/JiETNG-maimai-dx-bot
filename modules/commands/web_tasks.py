@@ -2,10 +2,10 @@
 
 import asyncio
 import logging
-import re
 from datetime import datetime
 
 from modules.commands.command_config import RANK_COMMANDS
+from modules.commands.command_parsers import command_argument
 from modules.event_tracker import track_event
 from modules.i18n import language_catalog
 from modules.image_orchestrator import (
@@ -164,7 +164,7 @@ def async_generate_friend_record_task(ctx):
         return smart_reply(user_id, reply_token, reply_message, addition=False)
 
     # 只拆分前两个空格，剩余内容作为 command
-    parts = user_message.replace("friend-rcd ", "").strip().split(maxsplit=2)
+    parts = command_argument(user_message).split(maxsplit=2)
     friend_code = parts[0] if len(parts) > 0 else ""
     record_type = parts[1] if len(parts) > 1 else "best50"
     command = parts[2] if len(parts) > 2 else ""
@@ -200,7 +200,7 @@ def async_generate_friend_record_task(ctx):
 def async_get_song_record_task(ctx):
     """Query using the command context resolved before queueing."""
     text = ctx.text.strip()
-    acronym = "" if text.lower() == "record" else re.sub(r"\s+record$", "", text, flags=re.IGNORECASE).strip()
+    acronym = command_argument(text)
     track_event(
         "image_gen",
         user_id=ctx.user_id,

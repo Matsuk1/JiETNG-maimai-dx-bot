@@ -258,24 +258,35 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
     for lang in line_ui.CODES:
         menu = generate_help_index_flex(lang)
         assert line_ui.view(dict(command="help", language=lang, origin="",text="old")) == [menu]
-        actions = [n["action"] for n in walk(menu) if n.get("action",{}).get("type")=="postback"]
-        assert len(actions) == 7
-        for action in actions:
-            topic = parse_action(action["data"])["topic"]
-            assert topic in HELP_TOPICS
-            card = command_help_message(topic, lang)
-            for bubble in (card, menu):
-                assert len(json.dumps(bubble["contents"],ensure_ascii=False).encode()) < 12000
-                assert [n["uri"] for n in walk(bubble) if n.get("type")=="uri"] == [
-                    f"https://jietng.org/{lang}/guide/getting-started"]
+        assert menu["contents"]["type"] == "carousel"
+        for key in ("help_index", "best", "filters"):
+            card = command_help_message(key, lang)
+            assert len(json.dumps(card["contents"], ensure_ascii=False).encode()) < 50000
+            pages = card["contents"]["contents"]
+            assert len(pages) <= 12
+            for page in pages:
+                assert page["size"] == "mega"
+                footer = page["footer"]
+                assert footer["layout"] == "vertical"
+                [link] = footer["contents"]
+                [label] = link["contents"]
+                assert label["text"] == link["action"]["label"] + "  ↗"
+                assert label["align"] == "center" and not label["wrap"]
+                assert len(json.dumps(page, ensure_ascii=False).encode()) < 12000
+                assert link["action"]["uri"] == f"https://jietng.org/{lang}/guide/commands"
+            assert not any(n.get("type") == "message" or n.get("data","").startswith("help ") for n in walk(card))
             assert any(n.get("clipboardText") for n in walk(card))
-            assert not any(n.get("type")=="message" for n in walk(card))
+        codes = {n["clipboardText"] for n in walk(menu) if "clipboardText" in n}
+        assert {"sync", "rcd Last Samurai", "rcds 14+ 2", "rand 14+", "fr 1 b50"} <= codes
+        assert not {"record", "records", "random", "friend-rcd", "update"} & {c.split()[0] for c in codes}
+        assert {f"prog 14 sss {flag}" for flag in ("-uc", "-up", "-c")} <= codes
+        assert parse_action("help filters")["topic"] in HELP_TOPICS
     from shared.channel_protocol import CHAT_RANKS
     all_scores = command_help_message("best", "zh")
-    assert set(CHAT_RANKS) <= {n.get("clipboardText") for n in walk(all_scores)}
+    assert set(CHAT_RANKS) <= {n.get("data") for n in walk(all_scores)}
     policy = {"best50":{"prefix":"!"},"best40":{"hidden":True}}
     card = command_help_message("best","zh",policy)
-    samples = [n.get("clipboardText") for n in walk(card)]
+    samples = [n.get("data") for n in walk(card)]
     assert "!b50" in samples and "b40" not in samples and "ab35" in samples
 
 

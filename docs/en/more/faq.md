@@ -14,7 +14,7 @@ Automatic maimai NET sync requires a full SEGA binding.
 1. Send `bind` in a private chat.
 2. Bind a SEGA account, or choose import-only mode.
 3. SEGA users send `maimai update`; Import Token users create a token in `settings` and use the [bookmarklet](/en/bookmarklet).
-4. Try `b50`, `rct50`, `ヒバナ record`, or `真極 plate`.
+4. Try `b50`, `rct50`, `record ヒバナ`, or `plate 真極`.
 
 ## Can I type my SEGA password in chat?
 
@@ -61,9 +61,9 @@ Disable mention queries and ranking participation separately in `settings`; both
 
 Bot language and image language are separate: JP images use Japanese, INTL uses English. Some skins do not use backgrounds. Check the skin, background switch, and selected images.
 
-## Does rec import my score?
+## Does ocr import my score?
 
-No. `rec`, `rec -flex`, and `fix-rcd` analyze judgements without saving Best/Recent. Use `maimai update` or an Import Token upload to save records.
+No. `ocr`, `ocr -details`, and `fix-rcd` analyze judgements without saving Best/Recent. Use `maimai update` or an Import Token upload to save records.
 
 ## Where is my first Import Token?
 

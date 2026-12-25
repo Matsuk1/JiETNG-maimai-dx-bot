@@ -14,7 +14,7 @@
 1. 私聊 Bot 发送 `bind`。
 2. 在网页中选择绑定 SEGA 账号，或选择 Import Token 导入模式。
 3. SEGA 用户发送 `maimai update`；导入模式用户打开 `settings` 生成 token 后使用[网页书签工具](/zh/bookmarklet)。
-4. 发送 `b50`、`rct50`、`ヒバナ record`、`真極 plate` 等命令查看成绩。
+4. 发送 `b50`、`rct50`、`record ヒバナ`、`plate 真極` 等命令查看成绩。
 
 ## 可以在聊天里输入 SEGA 密码吗？
 
@@ -86,9 +86,9 @@ export xml
 
 Bot 交互语言与成绩图片语言分开：JP 图片为日文，INTL 为英文。选择的皮肤也可能不使用背景。请检查设置中的皮肤、背景开关与背景选择。
 
-## `rec` 可以代替导入吗？
+## `ocr` 可以代替导入吗？
 
-不可以。`rec`、`rec -flex`、`fix-rcd` 用于判定分析，不写入 Best/Recent。保存成绩需要 `maimai update` 或 Import Token 上传。
+不可以。`ocr`、`ocr -details`、`fix-rcd` 用于判定分析，不写入 Best/Recent。保存成绩需要 `maimai update` 或 Import Token 上传。
 
 ## 新用户的 Import Token 从哪里来？
 

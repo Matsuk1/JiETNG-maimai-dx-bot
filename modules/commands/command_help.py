@@ -2,7 +2,10 @@
 
 import re
 
+from shared.channel_protocol import chat_command
+
 EXACT_HELP_ALIASES = {
+    "filters": "filters",
     "maimai update": "maimai_update",
     "update": "maimai_update",
     "friend list": "friend_list",
@@ -14,11 +17,17 @@ EXACT_HELP_ALIASES = {
     "settings": "settings",
     "profile": "profile",
     "getme": "profile",
+    "notice": "notice",
+    "song": "song",
+    "login": "login",
+    "recent": "recent",
+    "lang": "lang",
+    "friend-rcd": "friend_rcd",
     "status": "status",
     "rank": "ranking",
     "ranking": "ranking",
     "random": "random_song",
-    "rec": "score_recognition",
+    "ocr": "score_recognition",
     "ai-rec": "ai_score_recognition",
 }
 
@@ -31,24 +40,21 @@ FIRST_WORD_HELP_ALIASES = {
     "成績エクスポート": "export",
     "成绩导出": "export",
     "calc": "calc_notes",
-}
-
-SUFFIX_HELP_ALIASES = {
     "record": "song_record",
     "info": "song_info",
     "ver": "version_songs",
-    "levels": "level_rank_list",
+    "lv": "level_rank_list",
     "records": "level_records",
     "plate": "plate",
     "prog": "level_rank_progress",
 }
 
-REQUIRED_PARAM_HELP_WORDS = set(FIRST_WORD_HELP_ALIASES) | (set(SUFFIX_HELP_ALIASES) - {"info", "record"})
+REQUIRED_PARAM_HELP_WORDS = set(FIRST_WORD_HELP_ALIASES) - {"info", "record"}
 HELP_INDEX_WORDS = {"help", "commands", "command", "帮助", "幫助", "ヘルプ", "コマンド"}
 
 
-def detect_command_help_key(text, *, b_command_words=(), progress_rank_pattern=""):
-    lowered = re.sub(r"\s+", " ", text.strip()).lower()
+def detect_command_help_key(text, *, b_command_words=()):
+    lowered = re.sub(r"\s+", " ", chat_command(text).strip()).lower()
     if not lowered:
         return None
 
@@ -57,9 +63,6 @@ def detect_command_help_key(text, *, b_command_words=(), progress_rank_pattern="
         return direct_match
     if lowered in HELP_INDEX_WORDS:
         return "help_index"
-    if lowered in SUFFIX_HELP_ALIASES:
-        return SUFFIX_HELP_ALIASES[lowered]
-
     first_word = lowered.split(maxsplit=1)[0]
     if first_word in {"rank", "ranking"}:
         return "ranking"
@@ -70,23 +73,6 @@ def detect_command_help_key(text, *, b_command_words=(), progress_rank_pattern="
     if first_word in FIRST_WORD_HELP_ALIASES:
         return FIRST_WORD_HELP_ALIASES[first_word]
 
-    if re.match(r"^.+\s+record$", lowered):
-        return "song_record"
-    if re.match(r"^.+\s+info$", lowered):
-        return "song_info"
-    if re.match(r"^.+\s+ver$", lowered):
-        return "version_songs"
-    if re.match(r"^.+\s+levels$", lowered):
-        return "level_rank_list"
-    if re.match(r"^.+\s+records(?:[ 　]*\d*)?$", lowered):
-        return "level_records"
-    if re.match(r"^.+\s+plate(\s*-(uc|up|c))?$", lowered):
-        return "plate"
-    if progress_rank_pattern and re.match(
-        rf"^.+\s*{progress_rank_pattern}\s*prog\s*(?:-(uc|up|c))?$",
-        lowered,
-    ):
-        return "level_rank_progress"
     return detect_missing_param_help_key(lowered)
 
 
@@ -94,13 +80,13 @@ def detect_missing_param_help_key(text):
     lowered = text.strip().lower()
     if lowered not in REQUIRED_PARAM_HELP_WORDS:
         return None
-    return SUFFIX_HELP_ALIASES.get(lowered) or FIRST_WORD_HELP_ALIASES.get(lowered)
+    return FIRST_WORD_HELP_ALIASES.get(lowered)
 
 
 HELP_TOPICS = {'account', 'help_index', 'b_records', 'best', 'tools', 'scores', 'lists', 'search', 'social', 'songs'}
 
 
-for aliases in (EXACT_HELP_ALIASES, FIRST_WORD_HELP_ALIASES, SUFFIX_HELP_ALIASES):
+for aliases in (EXACT_HELP_ALIASES, FIRST_WORD_HELP_ALIASES):
     HELP_TOPICS.update(aliases.values())
 
 

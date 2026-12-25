@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SETUP_PATH = ROOT / "scripts" / "setup_rich_menu.py"
 FONT_PATH = ROOT / "assets" / "noteshub" / "line_seed_jietng.ttf"
 
-PAPER = "#F4F1E9"
-SURFACE = "#FFFEFA"
+PAPER = "#F6F7F8"
+SURFACE = "#FFFFFF"
 INK = "#20201D"
-LINE = "#D9D3CA"
+LINE = "#DFE2E5"
 
 
 def load_setup():
@@ -69,12 +69,8 @@ def fit_text(draw, text: str, max_width: int, initial: int, minimum: int = 34, l
 
 # Each key is also the action label key in setup_rich_menu. Keep the artwork
 # on a 24-unit grid, with rounded joins and open counters at phone sizes.
-PAGE_ITEMS = {
-    "start": ("bind", "login", "lang"),
-    "main": ("update", "b50", "ap50", "b40", "recent"),
-    "extra": ("ranking", "friends", "random", "lang"),
-    "profile": ("login", "settings", "rebind", "help"),
-}
+PAGE_ITEMS = load_setup().PAGE_ITEMS
+ACCENT = "#A65335"
 
 ICONS = {
     "bind": (
@@ -96,16 +92,19 @@ ICONS = {
         '<path d="M10.2 4.8C11.4 10.5 12.9 12 18.6 13.2C12.9 14.4 11.4 15.9 10.2 21.6'
         'C9 15.9 7.5 14.4 1.8 13.2C7.5 12 9 10.5 10.2 4.8ZM18.6 2.2v6.2m-3.1-3.1h6.2"/>'
     ),
-    "b40": (
+    "ab50": (
         '<path d="M8.5 10.2 3.5 2.5h5.8l4.2 6.8M15.8 10.2l4.7-7.7h-5.6l-2.8 4.4"/>'
         '<circle cx="12" cy="15.5" r="6.2"/>'
         '<path stroke="none" fill="black" d="m12 12 1.12 2.27 2.51.37-1.82 1.77.43 2.5L12 17.73l-2.24 1.18.43-2.5-1.82-1.77 2.51-.37z"/>'
     ),
     "recent": '<path d="M2.3 3.8v5.6h5.6M2.6 9.4a9.4 9.4 0 1 1 .7 7M12 6.8v5.4l3.5 2.1"/>',
-    "ranking": (
-        '<path d="M2 20.5V11a1 1 0 0 1 1-1h5.5m7 3H21a1 1 0 0 1 1 1v6.5H2'
-        'M8.5 20.5v-16a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v16"/>'
-    ),
+    "best": ''.join(f'<rect x="{x}" y="{y}" width="7.4" height="7.4" rx="2"/>' for x in (2.6,14) for y in (2.6,14)),
+    "song": '<circle cx="10" cy="10" r="7.7"/><path d="M15.5 15.5l6 6"/>',
+    "record": '<path d="M4 20V10m8 10V4m8 16v-7" stroke-width="2.8"/>',
+    "prog": '<circle cx="12" cy="12" r="9.4"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01" stroke-width="3"/>',
+    "plate": '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4m-4 4h3"/>',
+    "ocr": '<path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M2 12h20"/>',
+    "notice": '<path d="M5 10a7 7 0 0 1 14 0q0 4 2 6v1H3v-1q2-2 2-6M10 20a2.3 2.3 0 0 0 4 0"/>',
     "friends": (
         '<circle cx="8.7" cy="7.6" r="4"/>'
         '<path d="M1.8 20.4v-.8c0-3.2 2.8-5.2 6.9-5.2s6.9 2 6.9 5.2v.8'
@@ -118,10 +117,6 @@ ICONS = {
     "settings": (
         '<path d="M2.5 7h3m5.5 0h10.5M2.5 17H13m5.5 0h3"/>'
         '<circle cx="8.25" cy="7" r="2.75"/><circle cx="15.75" cy="17" r="2.75"/>'
-    ),
-    "rebind": (
-        '<path d="M9.6 14.4a4.8 4.8 0 0 1 0-6.8l3.7-3.7a4.8 4.8 0 0 1 6.8 6.8l-1.7 1.7'
-        'M14.4 9.6a4.8 4.8 0 0 1 0 6.8l-3.7 3.7a4.8 4.8 0 0 1-6.8-6.8l1.7-1.7"/>'
     ),
     "help": (
         '<circle cx="12" cy="12" r="9.5"/>'
@@ -174,37 +169,24 @@ def item_label(labels: dict, key: str) -> str:
 
 def draw_tab(draw, box, label, selected, lang):
     x0, y0, x1, y1 = box
-    rounded(draw, box, 75, INK if selected else SURFACE, INK if selected else LINE, 3)
-    draw.text(
-        ((x0 + x1) // 2, (y0 + y1) // 2),
-        label,
-        fill=PAPER if selected else INK,
-        font=fit_text(draw, label, x1 - x0 - 80, 57, lang=lang),
-        anchor="mm",
-    )
+    cx = (x0+x1)//2
+    draw.rectangle(box, fill=SURFACE)
+    draw.line((x0, y1, x1, y1), fill=LINE, width=5)
+    draw.text((cx, y1//2), label, fill=ACCENT if selected else "#62676E",
+              font=fit_text(draw, label, x1-x0-80, 78, lang=lang), anchor="mm")
+    if selected:
+        draw.rounded_rectangle((cx-179, y1-15, cx+179, y1+1), 8, fill=ACCENT)
 
 
 def draw_card(draw, box, label, icon_name, lang, primary=False):
     x0, y0, x1, y1 = box
     cx = (x0 + x1) // 2
-    cy = int(y0 + (y1 - y0) * 0.39)
-    size = min(182, round((y1 - y0) * 0.264))
-    selected = primary and y1 - y0 > 800
-    rounded(draw, box, 72, INK if selected else SURFACE, INK if selected else LINE, 4)
-    color = "#F4F1E9" if selected else "#B74A2B"
-    if selected:
-        size = 260
-        cy = round(y0 + (y1 - y0) * 0.425)
-    draw.bitmap((cx - size // 2, cy - size // 2), icon_mask(icon_name, size), fill=color)
-    draw.text(
-        (cx, int(y0 + (y1 - y0) * (0.645 if selected else 0.73))),
-        label,
-        fill=PAPER if selected else INK,
-        font=fit_text(
-            draw, label, x1 - x0 - 75, 82 if selected else 67, lang=lang if not label.isascii() else None
-        ),
-        anchor="mm",
-    )
+    cy = round(y0 + (y1 - y0) * .37)
+    size = 184
+    rounded(draw, box, 54, ACCENT if primary else SURFACE, ACCENT if primary else LINE, 4)
+    draw.bitmap((cx-size//2, cy-size//2), icon_mask(icon_name, size), fill=SURFACE if primary else ACCENT)
+    draw.text((cx, round(y0 + (y1-y0)*.73)), label, fill=SURFACE if primary else INK,
+              font=fit_text(draw, label, x1-x0-60, 82, lang=lang if not label.isascii() else None), anchor="mm")
 
 
 def generate(setup, lang: str, page: str):

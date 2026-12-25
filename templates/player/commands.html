@@ -1,0 +1,46 @@
+<section class="paper api-start">
+  <h2>LINE · QQ · Discord</h2>
+  <p>{{t('直接发送命令。QQ 群和 Discord 频道内先 @机器人。Discord 也可用斜杠命令，其他命令可填入 /jietng。')}}</p>
+  <p>{{t('尖括号内必填，方括号内可选。输入时去掉括号，用空格分隔。')}}</p>
+</section>
+<section class="api-reference">
+  <label class="search-box">{{glyph('search')}}<input type="search" data-api-search autocomplete="off" placeholder="{{t('搜索命令、参数或用途')}}" aria-label="{{t('搜索命令、参数或用途')}}"></label>
+  <div class="paper endpoints">
+    {% for item in reference %}
+    <details class="endpoint" data-kind="{{item.kind}}" name="command" id="cmd-{{item.name}}">
+      <summary class="setting"><b class="verb">{{item.name}}</b>
+        <span>{{item.title}}{% if item.syntax and item.syntax!=item.name %}<code>{{item.syntax}}</code>{% endif %}</span>
+        {% if item.private %}<small>{{t('私聊')}}</small>{% elif item.platform %}<small>{{item.platform}}</small>{% endif %}
+        {{glyph('arrow')}}
+      </summary>
+      <div class="stack">
+        {% for note in item.notes %}<p>{{note}}</p>{% endfor %}
+        {% if item.rows %}
+        <dl class="api-params">
+          {% for row in item.rows %}
+            <div class="endpoint-param">
+              <dt><code>{{row[0]}}</code>{% if row|length==4 %}<small>{{t('必填' if row[3] else '可省略')}}</small>{% endif %}</dt>
+              <dd>{{t(row[1])}}{% if row[2] %}<div class="api-values">{% for val in row[2].split() %}<code>{{val}}</code>{% endfor %}</div>{% endif %}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        {% if item.filters %}
+          <h3>{{t('筛选参数')}}</h3>
+          <dl class="api-params">
+            {% for syntax, note, example in item.filters %}
+              <div class="endpoint-param"><dt><code>{{syntax}}</code></dt>
+                <dd>{{note}}<div class="api-values"><code>b50 {{example}}</code></div></dd>
+              </div>
+            {% endfor %}
+          </dl>
+        {% endif %}
+        {% if item.examples %}
+          {% for example in item.examples %}{{copy_id(example,t('命令示例') ~ (' ' ~ loop.index if not loop.first else ''))}}{% endfor %}
+        {% endif %}
+      </div>
+    </details>
+    {% endfor %}
+    <p class="no-api" role="status" hidden>{{t('没有匹配的命令')}}</p>
+  </div>
+</section>

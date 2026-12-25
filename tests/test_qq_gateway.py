@@ -184,19 +184,19 @@ def test_signed_image_and_scoped_reference(bot, monkeypatch):
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)
     download.assert_called_once_with(url)
-    assert core.call_args.kwargs["image"] == b"image" and core.call_args.kwargs["text"] == "rec"
+    assert core.call_args.kwargs["image"] == b"image" and core.call_args.kwargs["text"] == "ocr"
     assert url not in str(core.call_args)
     reference = {"message_reference": {"message_id": "msg"}}
-    assert event(bot, "second", content="/rec -flex", **reference).status_code == 200
+    assert event(bot, "second", content="/ocr -flex", **reference).status_code == 200
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)
-    assert core.call_args.kwargs["text"] == "rec -details"
+    assert core.call_args.kwargs["text"] == "ocr -details"
     assert core.call_args.kwargs["image"] == b"image"
-    assert not qq.attachment(reference, (False, "room", "someone-else"), "x", "rec")
-    assert not qq.attachment(reference, (False, "elsewhere", "user"), "x", "rec")
-    assert not qq.attachment(reference, (True, "user", "user"), "x", "rec")
+    assert not qq.attachment(reference, (False, "room", "someone-else"), "x", "ocr")
+    assert not qq.attachment(reference, (False, "elsewhere", "user"), "x", "ocr")
+    assert not qq.attachment(reference, (True, "user", "user"), "x", "ocr")
     monkeypatch.setattr(qq.time, "monotonic", lambda: 10**12)
-    assert not qq.attachment(reference, (False, "room", "user"), "x", "rec")
+    assert not qq.attachment(reference, (False, "room", "user"), "x", "ocr")
 
 
 def test_qq_cdn_limits_and_multipart(bot, monkeypatch):
@@ -300,18 +300,19 @@ CORE_EXAMPLES = {
     "maimai_update": "update",
     "friend_list": "friends",
     "friend_rcd": "friend-rcd abc123 b50",
-    "song_record": "Test record",
-    "level_records": "14+ records",
-    "level_rank_progress": "14+ sss prog",
-    "song_info": "Test info",
-    "plate": "真極 plate",
-    "version_songs": "真 ver",
-    "level_rank_list": "14+ levels",
+    "song_record": "record Test",
+    "level_records": "records 14+",
+    "level_rank_progress": "prog 14+ sss",
+    "song_info": "info Test",
+    "plate": "plate 真極",
+    "version_songs": "ver 真",
+    "level_rank_list": "lv 14+",
     "b_records": "b50",
     "random_song": "random 14",
     "bind": "bind",
     "settings": "settings",
     "profile": "profile",
+    "notice": "notice",
     "status": "status",
     "ranking": "rank jp",
     "search_by_artist": "artist test",

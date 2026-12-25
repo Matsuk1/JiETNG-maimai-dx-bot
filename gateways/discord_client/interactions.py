@@ -6,7 +6,10 @@ import logging
 import discord
 from discord import app_commands
 
-from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS
+from gateways import plain
+from shared.catalog import select_text
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
+from shared.chat_guide import label, lines
 
 log = logging.getLogger("jietng.gateway")
 LABELS = {
@@ -19,16 +22,25 @@ LABELS = {
     ),
     "settings": ("Account settings", "账号设置", "帳號設定", "アカウント設定", "계정 설정"),
     "bind": ("Link account", "绑定账号", "綁定帳號", "アカウント連携", "계정 연동"),
+    "filters": ("Filter reference", "筛选参数", "篩選參數", "絞り込み", "필터 옵션"),
+    "options": ("Example: -lv 13+ -diff mas. See /filters", "示例 -lv 13+ -diff mas，详见 /filters", "範例 -lv 13+ -diff mas，詳見 /filters", "例 -lv 13+ -diff mas。詳細は /filters", "예시 -lv 13+ -diff mas. 자세한 내용은 /filters"),
+    "mode": ("End with -uc, -up or -c. See /filters", "末尾可选 -uc、-up 或 -c，详见 /filters", "末尾可選 -uc、-up 或 -c，詳見 /filters", "末尾に -uc、-up、-c のいずれか。詳細は /filters", "끝에 -uc, -up 또는 -c. 자세한 내용은 /filters"),
     "update": ("Sync scores", "同步成绩", "同步成績", "スコア同期", "기록 동기화"),
+    "fr": ("Friend scores", "好友成绩", "好友成績", "フレンドのスコア", "친구 기록"),
     "friends": ("Friends", "好友", "好友", "フレンド", "친구"),
     "recent": ("Recent plays", "最近游玩", "最近遊玩", "プレイ履歴", "최근 플레이"),
     "help": ("Help", "帮助", "幫助", "ヘルプ", "도움말"),
     "random": ("Random song", "随机选曲", "隨機選曲", "ランダム選曲", "랜덤 선곡"),
     "song": ("Find songs", "查歌", "查歌", "楽曲検索", "곡 검색"),
+    "notice": ("Latest notice", "最新公告", "最新公告", "最新のお知らせ", "최신 공지"),
+    "info": ("Chart details", "谱面详情", "譜面詳情", "譜面詳細", "채보 정보"),
+    "records": ("Scores by level", "等级成绩", "等級成績", "レベル別スコア", "레벨별 기록"),
+    "ver": ("Songs by release", "版本曲目", "版本曲目", "バージョン別楽曲", "버전별 곡"),
+    "lv": ("Charts by level", "等级列表", "等級列表", "レベル別譜面", "레벨별 채보"),
     "record": ("Song scores", "单曲成绩", "單曲成績", "楽曲スコア", "곡 기록"),
     "prog": ("Progress", "达成进度", "達成進度", "達成状況", "달성 현황"),
     "plate": ("Plate progress", "姓名框进度", "姓名框進度", "プレート進捗", "플레이트 진행도"),
-    "rec": ("Read a screenshot", "识别成绩截图", "辨識成績截圖", "スコア画像認識", "기록 이미지 인식"),
+    "ocr": ("Read a screenshot", "识别成绩截图", "辨識成績截圖", "スコア画像認識", "기록 이미지 인식"),
     "jietng": ("Run a command", "执行命令", "執行指令", "コマンド実行", "명령 실행"),
 }
 QUERIES = {name for name, _, arg, _ in CHAT_COMMANDS if arg and name != "random"}
@@ -65,6 +77,70 @@ def envelope(author, channel, message_id, mentioned, guild=None):
     )
 
 
+async def send_text(send, body):
+    for start in range(0, len(body), 1900):
+        await send(body[start:start+1900])
+
+
+def guide_embed(groups, lang):
+    embed = discord.Embed(title="JiETNG · " + label("title", lang), colour=0xA65335,
+                          url=f"https://jietng.org/{lang}/guide/commands")
+    for group in groups:
+        embed.add_field(name=group["title"], value="\n".join(lines(group, lang, discord=True)), inline=False)
+    embed.set_footer(text=label("discord", lang))
+    return embed
+
+
+def notice_view(channel, notice, lang):
+    actions = discord.ui.View(timeout=900)
+    if (action := plain.notice_action(notice, lang)) and notice["button"]["type"] == "uri":
+        actions.add_item(discord.ui.Button(label=action[0][:80], url=action[1]))
+    if notice.get("voting_enabled"):
+        for choice in ("support", "oppose"):
+            button = discord.ui.Button(label=label(choice, lang), style=discord.ButtonStyle.secondary)
+
+            async def vote(ctx, choice=choice):
+                await ctx.response.defer(ephemeral=True, thinking=True)
+                voter = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
+                try:
+                    result, _ = await channel.run(voter, f"vote {notice['id']} {choice}")
+                except (RuntimeError, OSError, asyncio.TimeoutError):
+                    result = None
+                await ctx.followup.send(result or "JiETNG · /notice", ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
+            button.callback = vote
+            actions.add_item(button)
+    return actions
+
+
+async def send_cards(send, channel, data):
+    lang = data["language"]
+    if data.get("groups"):
+        embed = guide_embed(data["groups"], lang)
+        if len(embed) <= 6000 and all(len(field.value) <= 1024 for field in embed.fields):
+            try:
+                await send(None, embed=embed)
+                return
+            except discord.Forbidden:
+                pass
+        return await send_text(send, data["text"])
+    for item in data["messages"]:
+        if item["type"] == "notice":
+            notice = item["notice"]
+            content = select_text(notice["content"], language=lang)
+            if (action := plain.notice_action(notice, lang)) and notice["button"]["type"] == "message":
+                content += "\n\n" + " · ".join(action)
+            if 0 < len(content) <= 4096:
+                embed = discord.Embed(title=plain.notice_title(notice, lang), description=content, colour=0xA65335)
+                try:
+                    await send(None, embed=embed, view=notice_view(channel, notice, lang))
+                    continue
+                except discord.Forbidden:
+                    pass
+        await send_text(send, plain.describe(item, lang))
+
+
 async def deliver(channel, event, command, attachment, send):
     try:
         content = None
@@ -82,13 +158,14 @@ async def deliver(channel, event, command, attachment, send):
     except Exception as exc:
         log.warning("Core request failed (%s)", type(exc).__name__)
         body, url = "JiETNG · ⚠️ /help", None
-    if url:
+    if isinstance(body, dict):
+        await send_cards(send, channel, body)
+    elif url:
         actions = discord.ui.View(timeout=None)
         actions.add_item(discord.ui.Button(label=body[:80] or "JiETNG", url=url))
         await send("JiETNG", view=actions)
     else:
-        for start in range(0, len(body), 1900):
-            await send(body[start : start + 1900])
+        await send_text(send, body)
     return bool(url or body)
 
 
@@ -109,7 +186,7 @@ def install(tree, gateway):
     def description(name):
         return app_commands.locale_str(LABELS[name][0], command=name)
 
-    def add(name):
+    def add(name, spelling):
         if name in QUERIES:
 
             async def invoke(ctx: discord.Interaction, query: str):
@@ -123,15 +200,25 @@ def install(tree, gateway):
             async def invoke(ctx: discord.Interaction):
                 await respond(ctx, name)
 
-        tree.command(name=name, description=name.upper() if name in CHAT_RANKS else description(name))(invoke)
+        if name in CHAT_RANKS:
+            app_commands.describe(options=description("options"))(invoke)
+        if name in ("prog", "plate"):
+            app_commands.describe(query=description("mode"))(invoke)
+        tree.command(name=spelling, description=name.upper() if name in CHAT_RANKS else description(name))(invoke)
 
     for name, *_ in CHAT_COMMANDS:
-        if name != "rec":
-            add(name)
+        if name != "ocr":
+            add(name, short_name(name))
+            if short_name(name) != name:
+                add(name, name)  # Existing slash invocations remain valid.
 
-    @tree.command(name="rec", description=description("rec"))
+    @tree.command(name="filters", description=description("filters"))
+    async def filters(ctx: discord.Interaction):
+        await respond(ctx, "help filters")
+
+    @tree.command(name="ocr", description=description("ocr"))
     async def recognize(ctx: discord.Interaction, image: discord.Attachment):
-        await respond(ctx, "rec", image)
+        await respond(ctx, "ocr", image)
 
     @tree.command(name="jietng", description=description("jietng"))
     async def custom(ctx: discord.Interaction, command: str, image: discord.Attachment | None = None):

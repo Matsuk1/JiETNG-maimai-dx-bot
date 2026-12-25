@@ -131,7 +131,7 @@ def test_webhook_signature_precedes_dispatch_and_metrics(app):
     [
         (text_message(" / update "), workers.web_tasks, "maimai_update"),
         (text_message("B50"), workers.image_tasks, "b_records"),
-        (text_message("rec -flex", quotedMessageId="456"), workers.image_queries, "score_rec"),
+        (text_message("ocr -flex", quotedMessageId="456"), workers.image_queries, "score_ocr"),
         ({"type": "postback", "postback": {"data": "update"}}, workers.web_tasks, "maimai_update"),
     ],
 )
@@ -146,7 +146,7 @@ def test_signed_events_reach_the_correct_queue(app, message, lane, name):
     assert queued["id"] == task_id and task_id.startswith(f"{lane.name}_Ufixture_")
     if lane is workers.image_queries:
         assert task is recognition._score_recognition_queue_task
-        assert args[1:] == ("rec", "456", True)
+        assert args[1:] == ("ocr", "456", True)
     else:
         assert args[-1].mai_ver == "intl"
         assert args[-1].reply_token.subject == "Ufixture"
@@ -341,7 +341,7 @@ def test_notice_vote_consumes_postback(app, monkeypatch):
     from modules.messages import actions as postback
 
     monkeypatch.setattr(postback, "smart_reply", Mock())
-    monkeypatch.setattr(postback, "get_notice_by_id", lambda key: {"voting_enabled": True})
+    monkeypatch.setattr(postback, "get_notice_by_id", lambda key: {"voting_enabled": True, "status": "published"})
     monkeypatch.setattr(postback, "record_notice_vote", Mock(return_value=True))
     monkeypatch.setattr(postback, "get_user_language", lambda uid: "zh")
     monkeypatch.setattr(

@@ -270,7 +270,7 @@ def process(event):
         fields = parse_text(msg)
         if not fields or not fields["text"]:
             return
-        if re.fullmatch(r"/?(ai-rec|rec)\s+-flex", fields["text"], re.I):
+        if re.fullmatch(r"/?(ai-rec|ocr)\s+-flex", fields["text"], re.I):
             fields["text"] = fields["text"].lstrip("/").split()[0] + " -details"
         if (
             not fields["target"]

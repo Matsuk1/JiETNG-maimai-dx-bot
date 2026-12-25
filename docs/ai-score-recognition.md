@@ -2,9 +2,9 @@
 
 在 LINE 中引用成绩图片发送：
 
-- `rec`：本地 OCR 和数据校验。识别或矫正失败不会调用 Codex；矫正失败的 Flex 表格和 `fix-rcd` 复制命令使用原始 OCR 数据。
+- `ocr`：本地 OCR 和数据校验。识别或矫正失败不会调用 Codex；矫正失败的 Flex 表格和 `fix-rcd` 复制命令使用原始 OCR 数据。
 - `ai-rec`：直接使用 Codex 识别原图，再校验谱面和达成率。
-- `rec -flex` / `ai-rec -flex`：使用 Flex 输出结果。
+- `ocr -details` / `ai-rec -details`：使用 Flex 输出结果。
 
 AI 识别沿用现有 Codex 连接配置。普通 OCR API 不调用 Codex。
 

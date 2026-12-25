@@ -57,21 +57,21 @@ b50 -page 2 -times 2
 ## 单曲、列表与目标
 
 ```text
-ヒバナ record
-13 records
-14.7 records 2
-13+ levels
-13sss+ prog
-14ss+ prog -uc
-vocaloid ap prog -up
-真極 plate
-真極 plate -c
-PRiSM PLUS ver
+record ヒバナ
+records 13
+records 14.7 2
+lv 13+
+prog 13 sss+
+prog 14 ss+ -uc
+prog vocaloid ap -up
+plate 真極
+plate 真極 -c
+ver PRiSM PLUS
 ```
 
-`record` 按曲名或别名搜索已保存的个人成绩；直接发送 `record` 会查询空曲名歌曲，多个结果时选择候选。`records` 是个人成绩列表，可加页码；`levels` 是谱面列表，不支持这种页码后缀。
+`record` 按曲名或别名搜索已保存的个人成绩；直接发送 `record` 会查询空曲名歌曲，多个结果时选择候选。`records` 是个人成绩列表，可加页码；`lv` 是谱面列表，不支持这种页码后缀。
 
-`prog` 与 `levels` 仅支持等级 `11`、`11+`、`12`、`12+`、`13`、`13+`、`14`、`14+`、`15`，不支持小数定数；其中 `14+` 包含 15。也支持分类：`vocaloid`、`popani`、`touhou`、`gekichu`、`game`、`maimai`。目标为 `s`、`s+`、`ss`、`ss+`、`sss`、`sss+`、`fc`、`fc+`、`ap`、`ap+`、`fdx`、`fdx+`。
+`prog` 与 `lv` 仅支持等级 `11`、`11+`、`12`、`12+`、`13`、`13+`、`14`、`14+`、`15`，不支持小数定数；其中 `14+` 包含 15。也支持分类：`vocaloid`、`popani`、`touhou`、`gekichu`、`game`、`maimai`。目标为 `s`、`s+`、`ss`、`ss+`、`sss`、`sss+`、`fc`、`fc+`、`ap`、`ap+`、`fdx`、`fdx+`。
 
 `prog` 和 `plate` 的末尾筛选：`-uc` 未达成、`-up` 未游玩、`-c` 已达成。牌子类型支持 `極`、`将`、`神`、`舞舞`；可用版本取决于对应服务器曲库。
 
@@ -81,20 +81,20 @@ PRiSM PLUS ver
 friends
 friend-rcd <好友代码> b50 -lv 14+
 @好友 b50
-@好友 13 records
-@好友 14sss+ prog
+@好友 records 13
+@好友 prog 14 sss+
 ```
 
 `friends` / `friend list` 和 `friend-rcd` 仅限私聊，需要完整 SEGA 绑定，并实时从 maimai NET 获取好友数据。它们与 @ 查询是两种不同入口。
 
-@ 查询使用被提及用户在 JiETNG 保存的数据，支持 B 系列、`record`、`records`、`prog`、`plate`、`rank`。对方必须已注册、有相应数据且允许被查询；目标无效时不会回退到自己的成绩。`levels` 查询本人；账号操作遇到 @ 他人会被拒绝。
+@ 查询使用被提及用户在 JiETNG 保存的数据，支持 B 系列、`record`、`records`、`prog`、`plate`、`rank`。对方必须已注册、有相应数据且允许被查询；目标无效时不会回退到自己的成绩。`lv` 查询本人；账号操作遇到 @ 他人会被拒绝。
 
 ## 图片识别与判定分析
 
 先发送成绩图片，再用 LINE 的「回复」引用那张图片：
 
-- `rec`：识别并校验曲名、达成率和判定，通常返回分析图片；存在多个有效解时可能返回多张。
-- `rec -flex`：以交互卡片返回识别结果，便于检查和修正。
+- `ocr`：识别并校验曲名、达成率和判定，通常返回分析图片；存在多个有效解时可能返回多张。
+- `ocr -details`：以交互卡片返回识别结果，便于检查和修正。
 - `crop`：返回识别区域裁切预览。
 - `info`：从引用图片读取曲名并查询歌曲信息。
 

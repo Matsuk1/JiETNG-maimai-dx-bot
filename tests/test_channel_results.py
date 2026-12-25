@@ -165,3 +165,71 @@ def test_cross_channel_rendering_stays_out_of_commands():
                         "postback",
                         "refreshmenu",
                     }, path
+
+
+def test_shared_notice_reminder_is_private_and_read_once(monkeypatch):
+    latest = dict(id="news", content={"zh": "命令更新"}, voting_enabled=True)
+    read = set()
+    monkeypatch.setattr(replies, "user_exists", lambda uid: True)
+    monkeypatch.setattr(replies, "get_latest_published_notice", lambda: latest)
+    monkeypatch.setattr(replies, "has_user_read_notice", lambda u, n: (u, n) in read)
+    monkeypatch.setattr(replies, "record_notice_read", lambda u, n: read.add((u, n)))
+    for provider, scope, expected in [("qq", "group", ["text"]), ("discord", "user", ["text", "notice"]),
+                                      ("qq", "user", ["text"]), ("line", "user", ["text"])]:
+        slot = replies.Reply(provider, "sender", "zh", None, scope=scope)
+        replies.smart_reply("player", slot, r.text_message("ok"))
+        assert [m["type"] for m in slot.take()["messages"]] == expected
+    assert read == {("player", "news")}
+
+
+@pytest.mark.parametrize("scope", ["group", "user"])
+def test_notice_query_and_draft_vote(monkeypatch, scope):
+    from types import SimpleNamespace
+    from modules import notice_manager
+    from modules.commands.handlers import cmd_notice
+
+    slot = replies.Reply("qq", "sender", "zh", None, scope=scope)
+    event = SimpleNamespace(user_id="player", reply_token=slot, source_type=scope)
+    article = dict(id="abc", status="published", content={"zh": "版本更新"}, voting_enabled=True,
+                   button=dict(type="uri", value="https://jietng.org/", label={"zh": "官网"}))
+    monkeypatch.setattr(notice_manager, "_load_notices", lambda: [dict(article, status="draft"), article])
+    result = cmd_notice(event)
+    assert slot.notice_read == (("player", "abc") if scope == "user" else None)
+    qq = qq_ui.results(dict(language="zh", messages=[result]), scope == "user")
+    assert "版本更新" in qq["heading"] and "vote abc support" in qq["text"]
+    url, yes, no = [b["action"] for b in qq["buttons"][0]]
+    assert url["type"] == 0 and url["data"] == "https://jietng.org/"
+    assert parse_action(no["data"])["vote"] == "oppose"
+    monkeypatch.setattr(actions, "get_notice_by_id", lambda key: dict(article, status="draft"))
+    monkeypatch.setattr(actions, "record_notice_vote", lambda *args: pytest.fail("draft vote"))
+    event.action = parse_action(yes["data"])
+    actions.handle_action(event)
+    assert slot.messages[0]["text"] == "该投票已关闭"
+
+def test_filter_reference_matches_parser():
+    from gateways.plain import describe
+    from shared.filter_guide import CHARTS, PROGRESS, filter_text
+    from shared.chat_guide import LANGS
+    from modules.commands.command_parsers import parse_filter_mode, parse_plate_query, parse_level_rank_progress
+    from modules.record_manager import filter_progress_entries
+    from modules.record_selector import select_records
+
+    for lang in LANGS:
+        guide = filter_text(lang)
+        assert len(guide) < 1900
+        for flag, *_ in (*PROGRESS, *CHARTS):
+            assert flag in guide
+        for topic in ("plate", "level_rank_progress"):
+            output = describe({"type": "help", "topic": topic}, lang)
+            assert all(flag in output for flag, _ in PROGRESS)
+    for code, *_ in CHARTS:
+        _, _, info = select_records([], command=code)
+        assert info, code
+    entries = [dict(achieved=False, achievement_rate=None), dict(achieved=False, achievement_rate=80),
+               dict(achieved=True, achievement_rate=100)]
+    for flag, expected in (("-uc", entries[:2]), ("-up", entries[:1]), ("-c", entries[2:]), ("", entries)):
+        query = f"prog 14 sss {flag}".strip()
+        mode = parse_filter_mode(query)
+        assert parse_level_rank_progress(query) == ("14", "sss")
+        assert parse_plate_query(f"plate 真極 {flag}") == ("真極", mode)
+        assert filter_progress_entries(entries, mode) == expected

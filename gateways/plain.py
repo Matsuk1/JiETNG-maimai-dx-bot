@@ -1,13 +1,36 @@
 """Text and native image links for channels without LINE card support."""
 
-from urllib.parse import urlencode
+from urllib.parse import urlsplit
 
 from shared.catalog import language_catalog, select_text
-from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
+from shared.chat_guide import label
 
 HELP = "JiETNG\n" + "\n".join(
-    f"{name} {arg}".strip() for name, _, arg, _ in CHAT_COMMANDS if name not in CHAT_RANKS
+    f"{short_name(name)} {arg}".strip() for name, _, arg, _ in CHAT_COMMANDS if name not in CHAT_RANKS
 ) + "\n\n" + " · ".join(CHAT_RANKS)
+
+
+def notice_title(notice, lang):
+    date = str(notice.get("date") or "")[:10]
+    return " · ".join(filter(None, (label("news", lang), date)))
+
+
+def notice_action(notice, lang):
+    action = notice.get("button") or {}
+    value = str(action.get("value") or "").strip()
+    if not value:
+        return None
+    if action.get("type") == "uri":
+        try:
+            uri = urlsplit(value)
+            if uri.scheme != "https" or not uri.hostname or len(value) > 512:
+                return None
+        except ValueError:
+            return None
+    elif action.get("type") != "message":
+        return None
+    return select_text(action.get("label") or "", language=lang) or label("open", lang), value
 
 
 def describe(m, lang):
@@ -19,8 +42,26 @@ def describe(m, lang):
     if kind == "text":
         return m["text"]
     if kind == "help":
+        from shared.filter_guide import filter_text, progress_lines
+        if m["topic"] == "filters":
+            return filter_text(lang)
+        from shared.chat_guide import LANGS
+        from shared.command_reference import EXAMPLES, NOTES, PARAMETERS, SPECS, VALUES
+        def localized(raw):
+            return raw.split("|")[LANGS.index(lang) if lang in LANGS else 4]
+        if m["topic"] in ("level_rank_progress", "plate"):
+            name = "prog" if m["topic"] == "level_rank_progress" else "plate"
+            args = ("target", "goal") if name == "prog" else ("plate",)
+            params = [f"{arg} · {localized(PARAMETERS[arg])}\n{VALUES[arg]}" for arg in args]
+            return "\n".join([name + " " + SPECS[name], *params, *progress_lines(lang),
+                              *EXAMPLES[name], localized(NOTES[name])])
+        if m["topic"] == "random_song":
+            return "\n".join(["rand [level]", localized(PARAMETERS["level"]), localized(NOTES["rand"]),
+                              "rand 14+", "rand 13.6"])
+        if m["topic"] in ("best", "b_records"):
+            return label("charts", lang) + "\n" + " · ".join(CHAT_RANKS) + "\n\n" + filter_text(lang)
         if m["topic"] in ("score_recognition", "ai_score_recognition"):
-            return ("ai-rec" if m["topic"] == "ai_score_recognition" else "rec") + " [-details]"
+            return ("ai-rec" if m["topic"] == "ai_score_recognition" else "ocr") + " [-details]"
         return tr(language_catalog("command_help." + m["topic"])) or HELP
     if kind == "status":
         return m["title"] + "\n" + m["text"]
@@ -90,12 +131,12 @@ def describe(m, lang):
         )
     if kind == "notice":
         n = m["notice"]
-        lines = [tr(n["content"])]
-        if n.get("button"):
-            lines.append(n["button"].get("value", ""))
+        lines = [notice_title(n, lang), tr(n["content"])]
+        if action := notice_action(n, lang):
+            lines.append(" · ".join(action))
         if n.get("voting_enabled"):
             for vote in ("support", "oppose"):
-                lines.append("/" + urlencode(dict(action="vote_notice", notice_id=n["id"], vote=vote)))
+                lines.append(f"{label(vote, lang)} · vote {n['id']} {vote}")
         return "\n".join(lines)
     raise ValueError("Unknown command result")
 

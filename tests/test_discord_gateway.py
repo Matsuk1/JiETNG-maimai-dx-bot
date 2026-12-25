@@ -18,8 +18,8 @@ def test_discord_client():
         client = Gateway()
         assert not client.intents.message_content
         names = {cmd.name for cmd in client.routes.get_commands()}
-        from shared.channel_protocol import CHAT_COMMANDS
-        assert names == {name for name, *_ in CHAT_COMMANDS} | {"jietng"}
+        from shared.channel_protocol import CHAT_COMMANDS, short_name
+        assert names == {word for name, *_ in CHAT_COMMANDS for word in (name, short_name(name))} | {"jietng", "filters"}
         user = NS(id=12, display_name="m", display_avatar="https://cdn.discordapp.com/avatars/x")
         guild = NS(id=13, guild=NS(name="a", icon=None), name="b", type=discord.ChannelType.text)
         event = envelope(user, guild, 123, True)
@@ -53,11 +53,42 @@ def test_discord_client():
                 dict(job="id"),
                 dict(language="zh", messages=[dict(type="text", text="ok")]),
             ]
-            assert await channel.run(dm, "rec", b"image") == ("ok", None)
-            assert channel.post.await_args_list[-2].args == ("/commands", dict(dm, text="rec"), b"image")
+            assert await channel.run(dm, "ocr", b"image") == ("ok", None)
+            assert channel.post.await_args_list[-2].args == ("/commands", dict(dm, text="ocr"), b"image")
             channel.post.assert_awaited_with("/result", dict(subject="12", job="id"))
         finally:
             await channel.http.close()
             await client.close()
+
+    asyncio.run(scenario())
+
+
+def test_help_embed_and_notice_vote_use_the_clicking_member():
+    async def scenario():
+        channel = Channel("http://127.0.0.1:5000", "x" * 32)
+        try:
+            send = AsyncMock()
+            guild = NS(id=13, guild=NS(name="a", icon=None), name="b", type=discord.ChannelType.text)
+            author = NS(id=12, display_name="m", display_avatar="https://example.org/avatar")
+            event = envelope(author, guild, 123, True)
+            channel.post = AsyncMock(return_value=dict(language="en", text="help", groups=[
+                dict(key="play", title="Scores", items=[dict(command="ocr", name="ocr", custom=False)])]))
+            await deliver(channel, event, "help", None, send)
+            assert "/ocr" in send.await_args.kwargs["embed"].fields[0].value
+            channel.post.return_value = dict(language="en", messages=[dict(type="text", text="result"),
+                dict(type="notice", notice=dict(id="news", content={"en": "Update"}, voting_enabled=True))])
+            await deliver(channel, event, "notice", None, send)
+            assert send.await_args_list[-2].args == ("result",)
+            assert send.await_args.kwargs["embed"].description == "Update"
+            ctx = NS(channel=guild, guild=guild.guild, user=NS(id=42, display_name="voter", display_avatar=""),
+                     id=789, response=AsyncMock(), followup=AsyncMock())
+            channel.post.return_value = dict(language="en", messages=[dict(type="text", text="ok")])
+            await send.await_args.kwargs["view"].children[0].callback(ctx)
+            vote = channel.post.await_args.args[1]
+            assert vote["subject"] == "42"
+            assert vote["action"] == dict(name="vote", vote="support", notice_id="news")
+            assert ctx.followup.send.await_args.kwargs["ephemeral"]
+        finally:
+            await channel.http.close()
 
     asyncio.run(scenario())

@@ -30,7 +30,7 @@ designer Jack
 bpm 180
 bpm 0-120
 bpm 120-180
-ヒバナ info
+info ヒバナ
 random 14+
 ```
 
@@ -43,7 +43,7 @@ random 14+
 ## 歌曲成绩
 
 ```text
-ヒバナ record
+record ヒバナ
 ```
 
 `record` 按歌曲名或别名搜索个人成绩。
@@ -51,12 +51,12 @@ random 14+
 ## 等级列表
 
 ```text
-13 records
-13+ levels
+records 13
+lv 13+
 ```
 
 - `records` 输出你的成绩列表。
-- `levels` 输出支持的等级/分类谱面列表；小数定数请使用 `records` 或 B 系列 `-lv`。
+- `lv` 输出支持的等级/分类谱面列表；小数定数请使用 `records` 或 B 系列 `-lv`。
 
 ## 数据来源
 

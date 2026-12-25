@@ -77,3 +77,25 @@ def test_qq_secret_isolated_and_invalid_input_does_not_create_files(tmp_path, mo
             assert "qq-fixture-secret" not in path.read_text()
     key = next(line.split("=", 1)[1] for line in gateway.splitlines() if line.startswith("CHANNEL_KEY="))
     assert len(key) > 32 and "JIETNG_QQ_KEY=" + key in (private / "core.env").read_text()
+
+def test_discord_secret_isolated_in_unified_deployment(tmp_path, monkeypatch):
+    import pytest
+    from deploy.configure import configure
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.json").write_text("{}")
+    monkeypatch.delenv("DISCORD_BOT_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="DISCORD_BOT_TOKEN"):
+        configure(tmp_path, "https://example.org", ["discord"])
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "discord-fixture-token")
+    monkeypatch.setenv("JIETNG_DISCORD_GUILD_ID", "123456")
+    configure(tmp_path, "https://example.org", ["discord"])
+    private = tmp_path / "private"
+    gateway = (private / "discord.env").read_text()
+    assert "DISCORD_BOT_TOKEN='discord-fixture-token'" in gateway
+    assert "JIETNG_DISCORD_GUILD_ID='123456'" in gateway
+    for path in private.iterdir():
+        if path.name != "discord.env":
+            assert "discord-fixture-token" not in path.read_text()
+    key = next(line.split("=", 1)[1] for line in gateway.splitlines() if line.startswith("CHANNEL_KEY="))
+    assert "JIETNG_DISCORD_KEY=" + key in (private / "core.env").read_text()

@@ -9,7 +9,6 @@ from modules.commands.command_help import (
     detect_command_help_key,
     detect_missing_param_help_key,
 )
-from modules.commands.command_parsers import PROGRESS_RANK_PATTERN
 from modules.commands.command_router import QUEUE_IMAGE, QUEUE_SYNC, QUEUE_WEB, Command, CommandContext
 from modules.commands.registry import get_commands
 from modules.commands.tasks import enqueue_command_task
@@ -94,13 +93,15 @@ def _detect_command_help_key(text):
     return detect_command_help_key(
         text,
         b_command_words=HELP_B_COMMAND_WORDS,
-        progress_rank_pattern=PROGRESS_RANK_PATTERN,
     )
 
 
 def _reply_command_help_if_needed(ctx: CommandContext) -> bool:
     if ctx.text.strip().lower() in HELP_INDEX_WORDS:
         reply = command_help_message("help_index", ctx.user_id)
+    elif ctx.text.lower().startswith("help "):
+        key = _detect_command_help_key(ctx.text[5:])
+        reply = command_help_message(key or "help_index", ctx.user_id)
     elif match := re.match(r"^(?P<body>.*?)\s*-help\s*$", ctx.text, re.IGNORECASE):
         reply = command_help_message(_detect_command_help_key(match.group("body")), ctx.user_id)
         if reply is None:

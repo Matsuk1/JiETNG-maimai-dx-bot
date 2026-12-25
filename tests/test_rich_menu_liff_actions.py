@@ -24,18 +24,25 @@ def test_account_buttons_are_liff_uri_actions():
         "label": "Link Account",
         "uri": f"https://liff.line.me/{liff_id}/?action=bind",
     }
-    assert start[1]["uri"] == profile[0]["uri"] == f"https://liff.line.me/{liff_id}/?action=login"
-    assert profile[1]["uri"].endswith("?action=settings")
-    assert profile[2]["uri"].endswith("?action=rebind")
-    assert profile[3]["data"] == "commands"
-    assert len(profile) == 4
+    assert start[1]["uri"] == profile[2]["uri"] == f"https://liff.line.me/{liff_id}/?action=login"
+    assert profile[0]["uri"].endswith("?action=settings")
+    assert [a.get("data") for a in profile] == [None, "friends", None, "player:help", "notice", "player:lang"]
+
+
+def test_query_actions_prefill_only_the_prefix():
+    actions = _setup_module().page_actions("zh", "extra", "sample")
+    assert [a.get("fillInText") for a in actions] == ["song ", "rcd ", None, "prog ", "plate ", "ocr"]
+    for action in actions:
+        if action["data"] != "rand":
+            assert action["data"] == "richmenu=input"
+            assert action["inputOption"] == "openKeyboard"
 
 
 def test_score_menu_buttons_run_directly_without_chat_commands():
     setup = _setup_module()
     actions = setup.page_actions("zh", "main", "test-liff")
     assert all(action["type"] == "postback" for action in actions)
-    assert [a["data"] for a in actions] == ["player:sync", "best50", "ap50", "b40", "r50"]
+    assert [a["data"] for a in actions] == ["b50", "update", "player:recent", "ab50", "ap50", "help best"]
 
 
 def test_full_menu_matrix():
@@ -87,4 +94,4 @@ def test_menu_art_matches_actions_and_keeps_icons_distinct():
                 # A repeated action must use the same drawing in all locales.
                 shape = crop.crop(bounds).tobytes()
                 assert icons.setdefault((page, key), shape) == shape
-    assert len({icons["main", key] for key in ("b50", "b40", "ap50")}) == 3
+    assert len({icons["main", key] for key in ("b50", "ab50", "ap50")}) == 3

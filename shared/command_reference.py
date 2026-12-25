@@ -1,0 +1,197 @@
+"""Built-in command names, examples and descriptions in chat language order."""
+
+GROUPS = {
+    "scores": (
+        "成绩与同步|成績與同步|スコアと同期|기록 및 동기화|Scores & sync",
+        [
+            ("maimai_update", "sync", "同步成绩|同步成績|スコアを同期|기록 동기화|Sync scores"),
+            ("recent", "recent", "最近游玩|最近遊玩|プレイ履歴|최근 플레이|Recent plays"),
+            ("song_record", "rcd Last Samurai", "单曲成绩|單曲成績|曲別スコア|곡별 기록|Song scores"),
+            ("level_records", "rcds 14+ 2", "等级成绩|等級成績|レベル別スコア|레벨별 기록|Scores by level"),
+            ("scores", "scores", "成绩摘要|成績摘要|スコア概要|기록 요약|Score summary"),
+            ("export", "export json", "导出成绩|匯出成績|スコアを書き出す|기록 내보내기|Export scores"),
+        ],
+    ),
+    "best": (
+        "成绩图|成績圖|スコア画像|기록 이미지|Score images",
+        [
+            ("best50", "b50", "Best 50|Best 50|Best 50|Best 50|Best 50"),
+            ("best35", "b35", "Best 35|Best 35|Best 35|Best 35|Best 35"),
+            ("best15", "b15", "Best 15|Best 15|Best 15|Best 15|Best 15"),
+            ("best40", "b40", "Best 40|Best 40|Best 40|Best 40|Best 40"),
+            ("allb50", "ab50", "全版本 50|全版本 50|全バージョン 50|전체 버전 50|All releases 50"),
+            ("allb35", "ab35", "全版本 35|全版本 35|全バージョン 35|전체 버전 35|All releases 35"),
+            ("apb50", "ap50", "All Perfect|All Perfect|All Perfect|All Perfect|All Perfect"),
+            ("fdxb50", "fdx50", "Full Sync DX|Full Sync DX|Full Sync DX|Full Sync DX|Full Sync DX"),
+            ("rct50", "r50", "最近游玩|最近遊玩|プレイ履歴|최근 기록|Recent plays"),
+            ("idlb50", "idlb50", "理想成绩|理想成績|理論値|이론치|Ideal scores"),
+            ("unknown", "unknown", "未知版本|未知版本|バージョン不明|버전 미상|Unknown release"),
+            ("sun50", "s50", "寸止|寸止|寸止め|아쉬운 기록|Near misses"),
+        ],
+    ),
+    "songs": (
+        "曲目查询|曲目查詢|楽曲検索|곡 검색|Find a song",
+        [
+            ("song", "song L9", "搜索曲名|搜尋曲名|曲名で検索|제목 검색|Search by title"),
+            ("song_info", "info Last Samurai", "谱面详情|譜面詳情|譜面情報|채보 정보|Chart details"),
+            ("search_by_artist", "artist t+pazolite", "曲师|作曲家|アーティスト|아티스트|Artist"),
+            ("search_by_designer", "designer サファ太", "谱师|譜師|譜面作者|채보 제작자|Chart designer"),
+            ("search_by_bpm", "bpm 180", "指定 BPM|指定 BPM|BPM で検索|BPM 검색|Search by BPM"),
+            ("random_song", "rand 14+", "随机选曲|隨機選曲|ランダム選曲|랜덤 선곡|Random song"),
+        ],
+    ),
+    "lists": (
+        "进度与列表|進度與清單|進捗と一覧|진행도 및 목록|Progress & lists",
+        [
+            ("level_rank_progress", "prog 14 sss", "达成进度|達成進度|達成状況|달성 현황|Rank progress"),
+            ("plate", "plate 真極", "姓名框进度|名牌進度|ネームプレート進捗|플레이트 진행도|Plate progress"),
+            ("level_rank_list", "lv 13+", "等级列表|等級列表|レベル別一覧|레벨 목록|Charts by level"),
+            ("version_songs", "ver PRiSM", "版本曲目|版本曲目|バージョン別楽曲|버전별 곡|Songs by release"),
+        ],
+    ),
+    "tools": (
+        "截图与计算|截圖與計算|画像認識と計算|이미지 인식 및 계산|Images & calculators",
+        [
+            (
+                "score_recognition",
+                "ocr",
+                "回复成绩截图|回覆成績截圖|リザルト画像に返信|결과 이미지에 답장|Reply to a score image",
+            ),
+            (
+                "score_recognition",
+                "ocr -details",
+                "以卡片显示|以卡片顯示|カードで表示|카드로 보기|Show as a card",
+            ),
+            (
+                "ai_score_recognition",
+                "ai-rec",
+                "AI 识别（需权限）|AI 辨識（需權限）|AI 認識（要権限）|AI 인식 (권한 필요)|AI recognition (restricted)",
+            ),
+            (
+                "crop",
+                "crop",
+                "回复图片裁剪|回覆圖片裁切|画像に返信して切り抜き|이미지 자르기|Reply to crop an image",
+            ),
+            ("rc", "rc 14.6", "计算 Rating|計算 Rating|Rating 計算|Rating 계산|Rating calculator"),
+            ("calc_notes", "calc 500 50 80 20 30", "音符分值|音符分值|ノーツ配点|노트 배점|Points per note"),
+        ],
+    ),
+    "social": (
+        "游戏好友与排名|遊戲好友與排名|フレンドと順位|친구 및 순위|Friends & rankings",
+        [
+            ("friend_list", "friends", "游戏好友|遊戲好友|フレンド一覧|게임 친구|Game friends"),
+            ("friend_rcd", "fr 1 b50", "好友成绩|好友成績|フレンドのスコア|친구 기록|Friend scores"),
+            ("ranking", "rank jp", "日服排名|日服排名|日本版ランキング|일본판 순위|Japan leaderboard"),
+            (
+                "ranking",
+                "rank intl",
+                "国际服排名|國際服排名|海外版ランキング|국제판 순위|International leaderboard",
+            ),
+        ],
+    ),
+    "account": (
+        "账号与设置|帳號與設定|アカウント設定|계정 및 설정|Account & settings",
+        [
+            ("login", "login", "登录官网|登入官網|ウェブにログイン|웹 로그인|Sign in on the web"),
+            ("bind", "bind", "绑定账号|綁定帳號|アカウント連携|계정 연동|Link account"),
+            ("settings", "settings", "账号设置|帳號設定|アカウント設定|계정 설정|Account settings"),
+            ("lang", "lang", "切换语言|切換語言|言語を変更|언어 변경|Change language"),
+            ("notice", "notice", "最新公告|最新公告|最新のお知らせ|최신 공지|Latest notice"),
+            ("profile", "profile", "玩家资料|玩家資料|プレイヤー情報|플레이어 정보|Player details"),
+            ("refreshmenu", "menu", "刷新菜单|重新整理選單|メニューを更新|메뉴 새로고침|Refresh menu"),
+            ("status", "status", "服务状态|服務狀態|稼働状況|서비스 상태|Service status"),
+        ],
+    ),
+}
+
+# Parameters are shown in the same order as the chat parser consumes them.
+SPECS = {
+    "recent": "[page]",
+    "rcd": "[title]",
+    "rcds": "<level> [page]",
+    "export": "<format>",
+    "song": "<title>",
+    "info": "[title]",
+    "artist": "<name> [page]",
+    "designer": "<name> [page]",
+    "bpm": "<min>[-max] [page]",
+    "rand": "[level]",
+    "prog": "<target> <goal> [mode]",
+    "plate": "<plate> [mode]",
+    "lv": "<target>",
+    "ver": "<version>",
+    "ocr": "[-details]",
+    "ai-rec": "[-details]",
+    "rc": "<constant>",
+    "calc": "<tap> <hold> <slide> [touch] <break>",
+    "fr": "<friend> [kind] [options]",
+    "rank": "[region]",
+    "lang": "[locale]",
+    "help": "[command]",
+    "vote": "<id> <choice>",
+}
+EXAMPLES = {
+    "prog": ("prog 14 sss -uc", "prog touhou fc+ -c"),
+    "plate": ("plate 真極 -up", "plate 檄将 -c"),
+    "recent": ("recent 2",),
+    "lv": ("lv touhou",),
+    "rcds": ("rcds 13.6",),
+    "bpm": ("bpm 120-180 2",),
+    "fr": ("fr 1 b50 -lv 13+",),
+    "lang": ("lang ja",),
+    "rand": ("rand", "rand 13.6"),
+    "help": ("help filters", "help prog"),
+    "export": ("export xml",),
+    "ai-rec": ("ai-rec -details",),
+    "vote": ("vote 123 oppose",),
+}
+EXTRA = {
+    "account": [
+        ("help", "help", "命令介绍|指令介紹|コマンド一覧|명령어 안내|Command reference"),
+        ("vote", "vote 123 support", "公告投票|公告投票|お知らせの投票|공지 투표|Vote on a notice"),
+    ],
+    "tools": [("fix", "fix-rcd", "手动校正|手動校正|手動修正|수동 수정|Manual correction")],
+}
+PARAMETERS = {
+    "level": "等级或定数。13 对应 13.0–13.5，13+ 对应 13.6–13.9，小数精确匹配|等級或定數。13 對應 13.0–13.5，13+ 對應 13.6–13.9，小數精確比對|13 は 13.0–13.5、13+ は 13.6–13.9、小数は定数の完全一致|13은 13.0–13.5, 13+는 13.6–13.9, 소수는 상수 일치|13 covers 13.0–13.5, 13+ covers 13.6–13.9. Decimals match an exact constant",
+    "target": "等级或分类，14+ 包含 15|等級或分類，14+ 包含 15|レベルまたはカテゴリ。14+ は 15 を含む|레벨 또는 분류. 14+는 15 포함|Level or category. 14+ includes level 15",
+    "goal": "最低达成目标，达到或超过即计入|最低達成目標，達到或超過即計入|指定以上で達成|해당 목표 이상 달성|Minimum goal, including higher grades",
+    "plate": "版本简称加目标，如 真極|版本簡稱加目標，如 真極|バージョン略称と目標、例 真極|버전 약칭과 목표, 예 真極|Release symbol followed by a goal, e.g. 真極",
+    "page": "从 1 开始，省略取第 1 页|從 1 開始，省略取第 1 頁|1 から開始。既定値 1|1부터 시작, 기본 1|One-based page, default 1",
+    "name": "名称关键词，可含空格|名稱關鍵字，可含空格|名前の一部、空白可|이름 키워드, 공백 허용|Name keyword, spaces allowed",
+    "title": "曲名，可含空格|曲名，可含空格|空白を含む曲名も可|곡명, 공백 허용|Song title, spaces allowed",
+    "friend": "先用 friends 获取好友编号|先用 friends 取得好友編號|friends で番号を確認|friends에서 친구 번호 확인|Get the friend number from friends",
+    "kind": "成绩图命令，默认 b50。要加筛选时须填写|成績圖指令，預設 b50。有篩選時必填|既定値 b50。絞り込み時は指定必須|기본 b50. 필터 사용 시 필수|Score image command, default b50. Required before filters",
+    "version": "版本名，PLUS 写作 +|版本名，PLUS 寫作 +|バージョン名。PLUS は +|버전명, PLUS는 +|Release name. Use + for PLUS",
+    "min": "BPM 单值或区间下限|BPM 單值或區間下限|指定 BPM または下限|BPM 단일 값 또는 하한|Exact BPM or lower bound",
+    "max": "BPM 上限，使用连字符连接|BPM 上限，使用連字號連接|BPM 上限。ハイフンで連結|BPM 상한, 하이픈으로 연결|Upper BPM bound, separated by a hyphen",
+    "id": "替换为投票中的公告 ID|換成投票中的公告 ID|投票受付中のお知らせ ID|투표 진행 중인 공지 ID|Replace with an open notice ID",
+    "region": "默认使用绑定区服|預設使用綁定區服|既定は連携中の地域|기본은 연동 지역|Defaults to the linked region",
+    "command": "省略显示完整帮助|省略顯示完整幫助|省略時は全体ガイド|생략 시 전체 도움말|Omit for the full guide",
+    "-details": "附加判定详情|附加判定詳情|判定詳細を表示|판정 세부 정보 표시|Include judgement details",
+}
+VALUES = {
+    "target": "11 11+ 12 12+ 13 13+ 14 14+ 15 vocaloid popani touhou gekichu game maimai",
+    "goal": "s s+ ss ss+ sss sss+ fc fc+ ap ap+ fdx fdx+",
+    "plate": "極=FC 将=SSS 神=AP 舞舞=FDX",
+    "format": "json xml",
+    "choice": "support oppose",
+    "region": "jp intl",
+    "locale": "zh zh-tw ja ko en",
+    "constant": "1.0–15.0",
+}
+NOTES = {
+    "recent": "每页 5 条，页码 1–10|每頁 5 筆，頁碼 1–10|1 ページ 5 件、1–10 ページ|페이지당 5개, 1–10페이지|5 plays per page, pages 1–10",
+    "prog": "14 sss -uc 包含低于 SSS 和未玩过的谱面。|14 sss -uc 包含低於 SSS 和未玩過的譜面。|14 sss -uc は SSS 未満と未プレイの譜面を表示。|14 sss -uc는 SSS 미만 및 미플레이 채보를 표시합니다.|14 sss -uc includes charts below SSS and unplayed charts.",
+    "plate": "真極 -up 只列出尚未游玩的目标谱面。|真極 -up 只列出尚未遊玩的目標譜面。|真極 -up は対象の未プレイ譜面のみ表示。|真極 -up는 미플레이 대상 채보만 표시합니다.|真極 -up lists only unplayed charts for this plate.",
+    "rcds": "查看个人成绩。查询全部谱面请用 lv。|查看個人成績。查詢全部譜面請用 lv。|個人スコアを表示。譜面一覧は lv。|개인 기록 조회. 전체 채보는 lv 사용.|Personal scores. Use lv for the chart list.",
+    "rand": "省略等级时从当前区服随机选曲。|省略等級時從目前區服隨機選曲。|省略時は現在の地域からランダムに選曲。|생략 시 현재 지역에서 무작위 선택.|Omit the level to draw from all songs in this region.",
+    "ocr": "LINE、QQ 回复自己的成绩截图。Discord 使用 /ocr 并附图。|LINE、QQ 回覆自己的成績截圖。Discord 使用 /ocr 並附圖。|LINE・QQ は自分の画像に返信。Discord は /ocr に添付。|LINE·QQ는 본인 이미지에 답장, Discord는 /ocr에 첨부.|Reply to your own screenshot on LINE or QQ. Attach it to /ocr on Discord.",
+    "fix-rcd": "编辑识别结果中的模板，保留曲名、达成率和五行判定，整段发送。|編輯辨識結果的範本，保留曲名、達成率與五行判定，整段傳送。|認識結果のテンプレートを編集し、曲名・達成率・判定 5 行をまとめて送信。|인식 결과 양식의 곡명, 달성률, 판정 5줄을 함께 전송하세요.|Edit the recognition template. Send the title, achievement and five judgement lines together.",
+    "bind": "关联当前客户端。已有账号请登录后确认关联。|關聯目前用戶端。已有帳號請登入後確認。|現在のクライアントを連携。既存のアカウントでログインして確認します。|현재 클라이언트를 연결합니다. 기존 계정으로 로그인한 후 확인하세요.|Link this client. Sign in to your existing account to confirm.",
+    "settings": "打开账号设置，更换或解除游戏绑定。|開啟帳號設定，更換或解除遊戲綁定。|アカウント設定でゲーム連携を変更・解除。|계정 설정에서 게임 연동 변경 또는 해제.|Open account settings to change or remove the game link.",
+    "login": "打开官网登录页。QQ 身份不能用于网页登录。|開啟官網登入頁。QQ 身分無法用於網頁登入。|ウェブのログイン画面を開きます。QQ 認証は利用できません。|웹 로그인 화면을 엽니다. QQ 인증은 지원하지 않습니다.|Open web sign-in. QQ cannot be used for web authentication.",
+    "calc": "音符数量须为非负整数。四个值时省略 TOUCH。|音符數量須為非負整數。四個值時省略 TOUCH。|各ノーツ数は非負整数。4 個の場合は TOUCH を省略。|노트 수는 음이 아닌 정수. 값이 4개면 TOUCH 생략.|Use nonnegative note counts. With four values, TOUCH is omitted.",
+    "crop": "回复自己的截图|回覆自己的截圖|自分の画像に返信|본인의 이미지에 답장|Reply to your own screenshot",
+    "sync": "先绑定游戏账号，再同步个人成绩。|先綁定遊戲帳號，再同步個人成績。|ゲーム連携後にスコアを同期。|게임 계정 연동 후 기록 동기화.|Link a game account before syncing scores.",
+}

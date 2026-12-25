@@ -57,21 +57,21 @@ Ideal mode maps achievement intervals 99–99.5, 99.5–100, 100–100.5, and 10
 ## Songs, lists, and progress
 
 ```text
-ヒバナ record
-13 records
-14.7 records 2
-13+ levels
-13sss+ prog
-14ss+ prog -uc
-vocaloid ap prog -up
-真極 plate
-真極 plate -c
-PRiSM PLUS ver
+record ヒバナ
+records 13
+records 14.7 2
+lv 13+
+prog 13 sss+
+prog 14 ss+ -uc
+prog vocaloid ap -up
+plate 真極
+plate 真極 -c
+ver PRiSM PLUS
 ```
 
-`record` searches stored scores by title or alias; sending bare `record` queries the blank-title song. Multiple matches produce a candidate list. `records` lists personal scores and accepts a page suffix; `levels` lists charts without that page suffix.
+`record` searches stored scores by title or alias; sending bare `record` queries the blank-title song. Multiple matches produce a candidate list. `records` lists personal scores and accepts a page suffix; `lv` lists charts without that page suffix.
 
-`prog` and `levels` accept levels `11`, `11+`, `12`, `12+`, `13`, `13+`, `14`, `14+`, `15`, but not decimal constants. Here `14+` includes level 15. They also accept categories: `vocaloid`, `popani`, `touhou`, `gekichu`, `game`, `maimai`. Targets: `s`, `s+`, `ss`, `ss+`, `sss`, `sss+`, `fc`, `fc+`, `ap`, `ap+`, `fdx`, `fdx+`.
+`prog` and `lv` accept levels `11`, `11+`, `12`, `12+`, `13`, `13+`, `14`, `14+`, `15`, but not decimal constants. Here `14+` includes level 15. They also accept categories: `vocaloid`, `popani`, `touhou`, `gekichu`, `game`, `maimai`. Targets: `s`, `s+`, `ss`, `ss+`, `sss`, `sss+`, `fc`, `fc+`, `ap`, `ap+`, `fdx`, `fdx+`.
 
 For `prog` and `plate`, append `-uc` for uncleared, `-up` for unplayed, or `-c` for cleared. Plate types are `極`, `将`, `神`, `舞舞`; available versions depend on the server dataset.
 
@@ -81,20 +81,20 @@ For `prog` and `plate`, append `-uc` for uncleared, `-up` for unplayed, or `-c` 
 friends
 friend-rcd <friend_code> b50 -lv 14+
 @friend b50
-@friend 13 records
-@friend 14sss+ prog
+@friend records 13
+@friend prog 14 sss+
 ```
 
 `friends` / `friend list` and `friend-rcd` require a private chat and full SEGA binding. They fetch friend data from maimai NET. Mentions use a different data source: the target's stored JiETNG records.
 
-Mentions support B-series, `record`, `records`, `prog`, `plate`, and `rank`. The target must be registered, have the required data, and allow mention queries. Invalid targets never fall back to your data. `levels` uses your own account; self-only account actions reject mentions of others.
+Mentions support B-series, `record`, `records`, `prog`, `plate`, and `rank`. The target must be registered, have the required data, and allow mention queries. Invalid targets never fall back to your data. `lv` uses your own account; self-only account actions reject mentions of others.
 
 ## Image recognition and judgement analysis
 
 Send a result image, then use LINE's Reply action to quote that image:
 
-- `rec`: recognize and validate the title, achievement, and judgements. Usually returns an analysis image; multiple valid solutions can produce multiple images.
-- `rec -flex`: return interactive result cards for inspection and correction.
+- `ocr`: recognize and validate the title, achievement, and judgements. Usually returns an analysis image; multiple valid solutions can produce multiple images.
+- `ocr -details`: return interactive result cards for inspection and correction.
 - `crop`: preview the cropped recognition regions.
 - `info`: read the song title from the quoted image and look up the song.
 

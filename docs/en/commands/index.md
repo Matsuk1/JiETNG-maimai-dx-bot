@@ -21,6 +21,7 @@ Send `help` for the directory. Commands with help support accept `-help`, for ex
 | `maimai update` / `update` | Sync records from maimai NET |
 | `export json` / `export xml` | Export processed score data |
 | `status` | Show bot runtime status |
+| `notice` | Latest announcement |
 | `help` | Show the command directory |
 
 `bind`, `rebind`, `settings`, `update`, `export`, and `unbind` are self-only.
@@ -47,8 +48,8 @@ Filters such as `-lv`, `-ra`, `-scr`, `-dx`, `-star`, `-diff`, `-ver`, `-type`, 
 
 | Format | Description |
 |--------|-------------|
-| `[song] record` / `record` | Personal record; omit the title for the blank-title song |
-| `[song] info` / `info` | Song details; omit the title for the blank-title song |
+| `record [song]` / `record` | Personal record; omit the title for the blank-title song |
+| `info [song]` / `info` | Song details; omit the title for the blank-title song |
 | `artist <keyword> [page]` | Search by artist |
 | `designer <keyword> [page]` | Search by chart designer |
 | `bpm <BPM or range> [page]` | Search by BPM, e.g. `bpm 180` / `bpm 0-120` / `bpm 120-180` |
@@ -57,9 +58,9 @@ Filters such as `-lv`, `-ra`, `-scr`, `-dx`, `-star`, `-diff`, `-ver`, `-type`, 
 
 | Format | Description |
 |--------|-------------|
-| `[level/constant] records [page]` | Record list |
-| `[level/category] levels` | Chart list |
-| `[level][target] prog` | Level target status |
+| `records [level/constant] [page]` | Record list |
+| `lv [level/category]` | Chart list |
+| `prog [level] [target]` | Level target status |
 
 Targets: `s`, `s+`, `ss`, `ss+`, `sss`, `sss+`, `fc`, `fc+`, `ap`, `ap+`, `fdx`, `fdx+`.
 
@@ -69,8 +70,8 @@ Target and plate commands support `-uc`, `-up`, and `-c`.
 
 | Command | Description |
 |---------|-------------|
-| `[plate] plate` | Plate status |
-| `[version] ver` | Version song list |
+| `plate [plate]` | Plate status |
+| `ver [version]` | Version song list |
 | `friend list` / `friends` | maimai friend list |
 | `friend-rcd <code> [command] [filters]` | Friend score image |
 | `rc <constant>` | Rating table |
@@ -83,12 +84,12 @@ Target and plate commands support `-uc`, `-up`, and `-c`.
 
 | Command | Description |
 |---|---|
-| `rec` / `rec -flex` | Quote a result image for judgement analysis images / cards |
+| `ocr` / `ocr -details` | Quote a result image for judgement analysis images / cards |
 | `crop` | Quote an image to preview cropped regions |
 | `info` (quoted image) | Recognize the song title and look it up |
 | `fix-rcd Song Title` (multiline) | Submit the judgement correction template |
 | `refreshmenu` | Silently refresh the LINE menu |
 
-`unbind` opens a web confirmation page, not a second chat confirmation command. `friends` / `friend-rcd` are private-chat only and require SEGA binding. `prog` also accepts song categories. Rankings include participating JiETNG users; mention queries respect the target's setting. `levels` uses your own account; self-only actions reject mentions of others.
+`unbind` opens a web confirmation page, not a second chat confirmation command. `friends` / `friend-rcd` are private-chat only and require SEGA binding. `prog` also accepts song categories. Rankings include participating JiETNG users; mention queries respect the target's setting. `lv` uses your own account; self-only actions reject mentions of others.
 
 See [record commands](/en/commands/record) for filters, Recent pagination limits, and OCR; see [basic commands](/en/commands/basic) for skins and privacy controls.

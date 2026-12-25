@@ -14,7 +14,7 @@ maimai NET からの自動同期には完全な SEGA 連携が必要です。
 1. 個別チャットで `bind` を送信します。
 2. SEGA 連携、または Import Token モードを選びます。
 3. SEGA ユーザーは `maimai update`、Import Token ユーザーは `settings` で token を作成して[ブックマークレット](/bookmarklet)を使います。
-4. `b50`、`rct50`、`ヒバナ record`、`真極 plate` を試します。
+4. `b50`、`rct50`、`record ヒバナ`、`plate 真極` を試します。
 
 ## チャットに SEGA パスワードを送ってよいですか？
 
@@ -55,9 +55,9 @@ export xml
 
 対話言語と画像言語は別で、JP 画像は日本語、INTL は英語です。背景を使わないスキンもあります。スキン・背景スイッチ・選択画像を確認してください。
 
-## rec で成績を取り込めますか？
+## ocr で成績を取り込めますか？
 
-できません。`rec`・`rec -flex`・`fix-rcd` は判定分析で、Best/Recent は保存しません。同期または Import Token のアップロードを利用してください。
+できません。`ocr`・`ocr -details`・`fix-rcd` は判定分析で、Best/Recent は保存しません。同期または Import Token のアップロードを利用してください。
 
 ## 最初の Import Token はどこですか？
 

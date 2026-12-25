@@ -13,7 +13,7 @@ from modules.i18n import normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
-from shared.channel_protocol import ACCOUNT_ALIASES, CHAT_COMMANDS, CHAT_RANKS, PLAYER_COMMANDS as COMMANDS
+from shared.channel_protocol import ACCOUNT_ALIASES, CHAT_COMMANDS, PLAYER_COMMANDS as COMMANDS, short_name
 
 channels = Blueprint("channels", __name__)
 PROVIDERS = {"line": "LINE", "wechat": "WeChat", "discord": "Discord", "qq": "QQ"}
@@ -106,34 +106,29 @@ def respond(provider, subject, text, private=True):
     return execute(provider, subject, text, private)["text"]
 
 
-def chat_help(private, rules, t):
+def chat_help(private, rules, t, lang):
     policy = control.help_policy(rules, private)
     if not private:
         for name in ("login", "song"):
             rule = rules.get(name, control.DEFAULT)
             if rule["enabled"] and rule["group"]:
                 policy[name] = control.help_policy({name: dict(rule, private=True)}, True).get(name, {})
-    lines = ["JiETNG"]
-    shortcuts = []
-    ranks = []
+    from shared.chat_guide import group_commands, guide_text
+
+    entries = {}
     for name, key, argument, label in CHAT_COMMANDS:
         rule = policy.get(key, {})
         if rule.get("hidden") or key == "help":
             continue
-        pattern = rule.get("alias", name + " {arg}")
+        pattern = rule.get("alias", short_name(name) + " {arg}")
         trigger = rule.get("prefix", "") + pattern.replace("{arg}", argument).strip()
-        title = t(label)
-        if name in CHAT_RANKS:
-            ranks.append(trigger)
-            if name != "b50":
-                continue
-        else:
-            lines.append(f"{trigger} · {title}")
-        if not argument and name != "rec":
-            shortcuts.append(dict(name=trigger, label=title, login=key == "login"))
-    if ranks:
-        lines.extend(["", " · ".join(ranks)])
-    return "\n".join(lines), shortcuts
+        entries[name] = dict(name=trigger, label=t(label), command=name, login=key == "login",
+                             custom=bool(rule.get("alias") or rule.get("prefix")))
+    groups = group_commands(entries, lang)
+    order = ("update", "b50", "recent", "friends", "notice", "random", "bind", "settings", "login")
+    shortcuts = [entries[k] for k in order if k in entries and (k != "random" or not entries[k]["custom"])]
+    shortcuts = [dict(item, name=short_name("random")) if item["command"] == "random" else item for item in shortcuts]
+    return guide_text(groups, lang), shortcuts, groups
 
 
 def execute(provider, subject, text, private=True, *, rules=None):
@@ -180,8 +175,8 @@ def execute(provider, subject, text, private=True, *, rules=None):
                     "\n".join("lang " + code + " · " + name for code, name in locale.OPTIONS.items())
                 )
         if cmd == "help":
-            message, shortcuts = chat_help(private, rules or {}, t)
-            return output(message, shortcuts=shortcuts)
+            message, shortcuts, groups = chat_help(private, rules or {}, t, lang)
+            return output(message, shortcuts=shortcuts, groups=groups)
         if cmd == "song":
             if not arg.strip():
                 return output(t("请输入 song 和歌名"))

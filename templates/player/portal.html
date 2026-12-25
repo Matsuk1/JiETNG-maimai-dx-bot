@@ -12,7 +12,7 @@
 {% endif %}
 <main class="rec-page page-{{page}}"
       data-parent="{{parent}}" data-back="{{t('返回')}}" data-tabs="{{menu|map(attribute=1)|list|tojson|forceescape}}"
-      data-menu="{{t('菜单')}}" data-extra="{{{'developer':t(developer_title),'api':t('API 文档'),'guide':t('使用指南')}|tojson|forceescape}}"
+      data-menu="{{t('菜单')}}" data-extra="{{{'developer':t(developer_title),'commands':t('命令介绍'),'api':t('API 文档'),'guide':t('使用指南')}|tojson|forceescape}}"
       data-title="{{t(title)}}" data-lang="{{html_lang}}" data-page="{{page}}"
       data-failure="{{t('操作未完成')}}" data-syncing="{{t('同步中')}}">
 {% include 'player/panels.html' %}
@@ -27,6 +27,7 @@
 {% elif page=='friends' %}{% include 'player/friends.html' %}
 {% elif page=='security' %}{% include 'player/security.html' %}
 {% elif page=='settings' %}{% include 'player/settings.html' %}
+{% elif page=='commands' %}{% include 'player/commands.html' %}
 {% elif page=='api' %}{% include 'player/api.html' %}
 {% elif page=='developer' %}{% include 'player/developer.html' %}
 {% elif page=='apps' %}{% include 'player/apps.html' %}

@@ -228,56 +228,45 @@ TEXTS["command_help"] = {
     'friend_list': '命令: friends\n'
     '說明: 查看已添加的好友列表。\n'
     '參數: 無需參數: 直接發送命令，會從 maimai NET 讀取好友列表。\n'
-    '相關: 好友成績圖可透過 friend-rcd <好友編號或名稱> [成績圖類型] [篩選參數] 使用。\n'
+    '相關: 好友成績圖可透過 fr <好友編號或名稱> [成績圖類型] [篩選參數] 使用。\n'
     '示例: friends',
-    'level_rank_list': '命令: <等級或定數> levels\n'
-    '說明: 查看指定等級或定數相關歌曲列表。\n'
-    '參數: 必填: <等級或定數>，支持 13、13+、14、13.6 等格式。\n'
-    '匹配: 整數/帶 + 按等級匹配，小數按定數精確匹配。\n'
-    '示例: 13.6 levels\n'
-    '14+ levels',
-    'level_rank_progress': '命令: <等級或分類><評價> prog [-uc|-up|-c]\n'
+    'level_rank_list': '依等級或分類查看譜面\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
+    'level_rank_progress': '命令: prog <等級或分類> <評價> [-uc|-up|-c]\n'
     '說明: 查看指定等級或分類中評價目標的達成情況。\n'
     '參數: 必填: <等級或分類>，等級支持 11-15；分類支持 '
     'vocaloid、touhou、popani、gekichu、game、maimai。\n'
     '必填: <評價>，緊跟等級/分類書寫，支持 s、s+、ss、ss+、sss、sss+、fc、fc+、ap、ap+、fdx、fdx+。\n'
     '可選: -uc 僅看未完成目標，-up 僅看未游玩，-c 僅看已完成目標。\n'
-    '格式: 等級可直接連寫，例如 14sss+ prog；分類建議和評價之間加空格，例如 vocaloid sss+ prog。\n'
-    '示例: 14sss+ prog\n'
-    '13ap prog -uc\n'
-    'vocaloid sss+ prog\n'
-    'popani ss+ prog -up',
-    'level_records': '命令: <等級或定數> records [頁碼]\n'
+    '格式: 等級可直接連寫，例如 prog 14 sss+；分類建議和評價之間加空格，例如 prog vocaloid sss+。\n'
+    '示例: prog 14 sss+\n'
+    'prog 13 ap -uc\n'
+    'prog vocaloid sss+\n'
+    'prog popani ss+ -up',
+    'level_records': '命令: rcds <等級或定數> [頁碼]\n'
     '說明: 查看指定等級或定數的成績列表。\n'
     '參數: 必填: <等級或定數>，支持 13、13+、14、13.6 等格式。\n'
     '可選: [頁碼]，正整數，從 1 開始；省略時顯示第 1 頁。\n'
     '匹配: 整數/帶 + 按等級匹配，小數按定數精確匹配。\n'
-    '示例: 13.6 records\n'
-    '14 records 2',
-    'maimai_update': '命令: maimai update\n'
+    '示例: rcds 13.6\n'
+    'rcds 14 2',
+    'maimai_update': '命令: sync\n'
     '說明: 從 maimai NET 獲取并更新已游玩的歌曲成績資料。\n'
     '參數: 無需參數: 直接發送命令即可開始同步。\n'
-    '示例: maimai update\n'
+    '示例: sync\n'
     '註意: 需要先綁定 SEGA 帳號。',
-    'plate': '命令: <牌子名> plate [-uc|-up|-c]\n'
+    'plate': '命令: plate <牌子名> [-uc|-up|-c]\n'
     '說明: 查看版本牌子或稱號類目標的完成情況。\n'
-    '參數: 必填: <牌子名>，寫在 plate 前面，例如 真極、檄將 等。\n'
+    '參數: 必填: <牌子名>，寫在 plate 後面，例如 真極、檄將 等。\n'
     '可選: -uc 僅看未完成項目，-up 僅看未游玩項目，-c 僅看已完成項目。\n'
     '格式: 過濾項寫在命令最後；不寫過濾項時顯示完整完成度。\n'
-    '示例: 真極 plate\n'
-    '真極 plate -uc',
+    '示例: plate 真極\n'
+    'plate 真極 -uc',
     'profile': '命令: profile\n'
     '說明: 查看自己的 JiETNG 帳號資訊，包括綁定狀態、伺服器和語言設定。\n'
     '參數: 無需參數: 直接發送 profile。\n'
     '限制: 只能在私聊使用，避免公開個人資訊。\n'
     '示例: profile',
-    'random_song': '命令: random [條件]\n'
-    '說明: 隨機推薦一首歌曲。\n'
-    '參數: 可選: [條件]，可寫等級、定數、譜面類型、難度等關鍵詞。\n'
-    '格式: 多個條件用空格分隔；省略條件時從全部歌曲中隨機。\n'
-    '示例: random\n'
-    'random 13+ dx\n'
-    'random 14 mas',
+    'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '說明: 查看 DX Rating 總體排行榜。\n'
     '參數: 可選: [伺服器]，支持 jp、intl；省略時使用目前使用者綁定的伺服器。\n'
@@ -297,8 +286,8 @@ TEXTS["command_help"] = {
     '參數: 無需參數: 直接發送 refreshmenu。\n'
     '限制: 僅影響發送者自己的 Rich Menu。\n'
     '示例: refreshmenu',
-    'score_recognition': '命令: rec [-flex]\n說明: 使用本地 OCR 識別完整成績；校驗通過後返回成績圖片，校正失敗時顯示原始識別資料和可複製的修正命令。不會自動呼叫 AI；AI 識別請使用 ai-rec。\n參數: 必須回覆一張成績圖；可選 -flex，使用 Flex 卡片輸出。\n示例: rec\nrec -flex',
-    'ai_score_recognition': '命令: ai-rec [-flex]\n說明: 使用 Codex AI 識別成績原圖，校驗通過後返回成績圖片。\n參數: 必須回覆一張成績圖；可選 -flex，使用 Flex 卡片輸出。\n限制: 需要 AI 識別權限。一般 rec 不會呼叫 AI。\n示例: ai-rec\nai-rec -flex',
+    'score_recognition': '命令: ocr [-details]\n說明: 使用本地 OCR 識別完整成績；校驗通過後返回成績圖片，校正失敗時顯示原始識別資料和可複製的修正命令。不會自動呼叫 AI；AI 識別請使用 ai-rec。\n參數: 必須回覆一張成績圖；可選 -details，使用 Flex 卡片輸出。\n示例: ocr\nocr -details',
+    'ai_score_recognition': '命令: ai-rec [-details]\n說明: 使用 Codex AI 識別成績原圖，校驗通過後返回成績圖片。\n參數: 必須回覆一張成績圖；可選 -details，使用 Flex 卡片輸出。\n限制: 需要 AI 識別權限。一般 ocr 不會呼叫 AI。\n示例: ai-rec\nai-rec -details',
     'search_by_artist': '命令: artist <關鍵詞> [頁碼]\n'
     '說明: 按藝術家名搜索歌曲。\n'
     '參數: 必填: <關鍵詞>，artist 後面的文本會作為藝術家名進行不區分大小寫的包含匹配。\n'
@@ -324,24 +313,30 @@ TEXTS["command_help"] = {
     '示例: designer Jack\n'
     'designer 譜面 2',
     'settings': 'settings\n開啟帳號設定，調整偏好、更換或解除遊戲綁定。',
-    'song_info': '命令: [<曲名>] info\n'
+    'song_info': '命令: info [<曲名>]\n'
     '說明: 查詢歌曲基本資訊、譜面資訊和 BPM；也可以回復成績圖片直接發送 info，自動識別曲名。\n'
     '參數: 文本查詢可填寫 <曲名>；省略時查詢空曲名歌曲。回復圖片時省略曲名會自動識別。\n'
     '匹配: 如果匹配到多首歌，會返回可選擇的候選結果。\n'
-    '示例: ヒバナ info\n'
+    '示例: info ヒバナ\n'
     '（回復圖片）info',
-    'song_record': '命令: [<曲名>] record\n'
+    'song_record': '命令: rcd [<曲名>]\n'
     '說明: 按曲名或別名查詢自己的單曲成績。\n'
-    '參數: 可選: <曲名>，寫在 record 前面；省略時查詢空曲名歌曲。\n'
+    '參數: 可選: <曲名>，寫在 rcd 後面；省略時查詢空曲名歌曲。\n'
     '匹配: 如果匹配到多首歌，會返回可選擇的候選結果。\n'
-    '示例: ヒバナ record',
+    '示例: rcd ヒバナ',
+    'recent': 'recent\n最近遊玩',
+    'song': 'song L9\n搜尋曲名',
+    'friend_rcd': 'fr 1 b50\n好友成績',
+    'login': 'login\n登入官網',
+    'lang': 'lang\n切換語言',
+    'notice': 'notice\n最新公告',
     'status': '命令: status\n說明: 查看機器人服務狀態，包括運行時間、任務隊列和系統資源。\n參數: 無需參數: 直接發送 status。\n示例: status',
-    'version_songs': '命令: <版本名> ver\n'
+    'version_songs': '命令: ver <版本名>\n'
     '說明: 查看指定版本歌曲列表。\n'
-    '參數: 必填: <版本名>，寫在 ver 前面，支持版本完整名或可識別簡稱。\n'
-    '格式: 版本名可包含空格；整段 ver 前的文本都會作為版本查詢詞。\n'
-    '示例: BUDDiES ver\n'
-    'PRiSM PLUS ver',
+    '參數: 必填: <版本名>，寫在 ver 後面，支持版本完整名或可識別簡稱。\n'
+    '格式: 版本名可包含空格；ver 後的文本都會作為版本查詢詞。\n'
+    '示例: ver BUDDiES\n'
+    'ver PRiSM PLUS',
 }
 # END COMMAND HELP
 
