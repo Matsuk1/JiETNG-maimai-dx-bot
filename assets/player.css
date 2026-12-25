@@ -529,3 +529,13 @@ dialog.board-sheet .rec-sheet-actions .rec-button { padding: 8px; }
   .rec-layer .rec-switch:not(:checked) { background:var(--edge-strong); }
   .rec-layer .rec-switch:checked::after { background:var(--paper); }
 }
+
+.line-command-heading {
+  padding: 14px 16px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--orange-dark);
+  background: var(--band);
+  border-bottom: 1px solid var(--line);
+}
+.line-command-heading:not(:has(~ [data-kind="line"]:not([hidden]))) { display:none }

@@ -388,7 +388,7 @@ def test_follow_and_unfollow_keep_account_menu_in_sync(app, monkeypatch):
     monkeypatch.setattr(channels, "refresh_menu", Mock())
     webhook(app, {"type": "follow", "follow": {"isUnblocked": False}})
     channels.refresh_menu.assert_called_once_with("Ufixture", "line")
-    channels.execute.assert_called_once_with("line", "Ufixture", "lang", True)
+    channels.execute.assert_called_once_with("line", "Ufixture", "refreshmenu", True)
     line.send.assert_called_once_with(
         "message/reply", replyToken="reply", messages=[{"type": "text", "text": "JiETNG へようこそ"}]
     )

@@ -262,7 +262,7 @@ def process(event):
                 return
     player = None
     if kind == "follow" and scope == "user":
-        player = "lang"
+        player = "refreshmenu"
         operation = "command"
     elif kind == "unfollow" and scope == "user":
         operation = "disconnect"
@@ -270,7 +270,7 @@ def process(event):
         fields = parse_text(msg)
         if not fields or not fields["text"]:
             return
-        if re.fullmatch(r"/?(ai-rec|ocr)\s+-flex", fields["text"], re.I):
+        if re.fullmatch(r"/?ocr\s+-flex", fields["text"], re.I):
             fields["text"] = fields["text"].lstrip("/").split()[0] + " -details"
         if (
             not fields["target"]
@@ -281,7 +281,7 @@ def process(event):
                 core(
                     "channels/line",
                     subject=subject,
-                    text=fields["text"] if extra else "lang",
+                    text=fields["text"] if extra else "refreshmenu",
                     private=True,
                     refresh_menu=True,
                     **extra,
@@ -329,7 +329,7 @@ def process(event):
         response = core(
             "channels/line",
             subject=subject,
-            text="refreshmenu -help" if extra else "lang",
+            text="refreshmenu -help" if extra else "refreshmenu",
             private=scope == "user",
             **(dict(extra, conversation=payload.get("conversation")) if extra else {}),
         )
@@ -344,11 +344,13 @@ def process(event):
         card = command_help_message("refreshmenu", response.json().get("language", "en"))
         send("message/reply", replyToken=token, messages=[card])
         return
-    if player == "sync" and scope == "user":
+    if player == "sync":
         # Use the shared asynchronous sync queue so rendering a rating change cannot block ingress.
         player = None
         operation = "command"
         payload = dict(subject=subject, scope=scope, text="update", **extra)
+        if scope != "user":
+            payload["conversation"] = src.get("groupId") or src.get("roomId")
     if not token and operation != "disconnect":
         return
     if player and scope == "user" and len(player) <= 512:
@@ -383,13 +385,9 @@ def process(event):
                 action = dict(type="uri", label=line_ui.COPY["bind"][index], uri=account_url("bind", ""))
                 welcome["quickReply"] = dict(items=[dict(type="action", action=action)])
             send("message/reply", replyToken=token, messages=[welcome])
-        elif player.startswith("lang ") and not result.get("failed"):
-            code = result["language"]
-            label = ("简体中文", "繁體中文", "日本語", "한국어", "English")[line_ui.CODES.index(code)]
-            send("message/reply", replyToken=token, messages=[dict(type="text", text="✓ " + label)])
         else:
             send("message/reply", replyToken=token, messages=line_ui.view(result))
-        if not result.get("linked") and (kind == "follow" or player.startswith("lang ")):
+        if not result.get("linked") and kind == "follow":
             language = result.get("language")
             if language and (menu := menu_id(False, language)):
                 requests.post(

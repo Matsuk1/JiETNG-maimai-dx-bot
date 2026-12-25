@@ -95,13 +95,12 @@ friend-rcd <好友代码> b50 -lv 14+
 
 - `ocr`：识别并校验曲名、达成率和判定，通常返回分析图片；存在多个有效解时可能返回多张。
 - `ocr -details`：以交互卡片返回识别结果，便于检查和修正。
-- `crop`：返回识别区域裁切预览。
 - `info`：从引用图片读取曲名并查询歌曲信息。
 
 请尽量包含主屏与副屏判定表。数据不足或无法校验时会提示失败或要求手动修正。这些操作不会把图片成绩写入 Best/Recent。
 
 ### 手动修正
 
-按 Bot 给出的修正模板发送 `fix-rcd`：共 7 行，第一行 `fix-rcd 曲名`，第二行达成率（0–101，最多 4 位小数），后五行依次为 TAP、HOLD、SLIDE、TOUCH、BREAK。每行按 `CRITICAL PERFECT/PERFECT/GREAT/GOOD/MISS` 填写 5 个非负整数，用 `/` 分隔。
+按 Bot 给出的修正模板发送 `fix-ocr`：共 7 行，第一行 `fix-ocr 曲名`，第二行达成率（0–101，最多 4 位小数），后五行依次为 TAP、HOLD、SLIDE、TOUCH、BREAK。每行按 `CRITICAL PERFECT/PERFECT/GREAT/GOOD/MISS` 填写 5 个非负整数，用 `/` 分隔。
 
 保留换行，不要把提示文字一起粘贴。修正结果仍需通过谱面物量和达成率校验，且不会改写已保存的游玩记录。

@@ -4,9 +4,8 @@ import urllib.parse
 from .base import flex_message, store_error
 from .layout import (
     COLOR_BORDER,
-    COLOR_BRAND_SOFT,
-    COLOR_BRAND_STRONG,
-    COLOR_SURFACE,
+    compact_icon_action,
+    standard_bubble,
     COLOR_TEXT_MUTED,
     COLOR_TEXT_PRIMARY,
     standard_product_header,
@@ -45,7 +44,7 @@ def generate_store_buttons(locale, alt_text, store_list):
     生成机厅列表 Flex Message。
     - 仅显示 30km 内机厅
     - 每页 5 个
-    - 右侧 📍 按钮（白底黑边，固定高度 + 增宽）
+    - 点击右侧按钮打开地图
     """
     if not store_list:
         return store_error(locale)
@@ -115,32 +114,7 @@ def generate_store_buttons(locale, alt_text, store_list):
                     }
                 )
 
-            # 按钮
-            map_button = {
-                "type": "box",
-                "layout": "vertical",
-                "flex": 0,
-                "width": "32px",
-                "height": "32px",
-                "cornerRadius": "8px",
-                "borderColor": "#E0B9A9",
-                "borderWidth": "1px",
-                "backgroundColor": COLOR_BRAND_SOFT,
-                "justifyContent": "center",
-                "alignItems": "center",
-                "contents": [
-                    {
-                        "type": "text",
-                        "text": "↗",
-                        "weight": "bold",
-                        "color": COLOR_BRAND_STRONG,
-                        "align": "center",
-                        "gravity": "center",
-                        "size": "md",
-                        "action": {"type": "uri", "label": "MAP", "uri": map_url},
-                    }
-                ],
-            }
+            map_button = compact_icon_action({"type": "uri", "uri": map_url}, "MAP", icon="↗")
 
             row = {
                 "type": "box",
@@ -157,24 +131,9 @@ def generate_store_buttons(locale, alt_text, store_list):
             if idx < len(group) - 1:
                 store_rows.append({"type": "separator", "margin": "sm", "color": COLOR_BORDER})
 
-        header_box = standard_product_header(
-            alt_text,
-            f"Page {page_num}/{total_pages} • {len(filtered_stores)} stores (≤30 km)",
-        )
-
-        # 基础 Bubble
-        bubble = {
-            "type": "bubble",
-            "size": "mega",
-            "body": {
-                "type": "box",
-                "layout": "vertical",
-                "contents": [header_box, *store_rows],
-                "paddingAll": "20px",
-                "backgroundColor": COLOR_SURFACE,
-            },
-            "styles": {"body": {"backgroundColor": COLOR_SURFACE}},
-        }
+        page = f"{page_num}/{total_pages} · " if total_pages > 1 else ""
+        header_box = standard_product_header(alt_text, f"{page}≤ 30 km")
+        bubble = standard_bubble([header_box, *store_rows])
         bubbles.append(bubble)
 
     flex_dict = bubbles[0] if len(bubbles) == 1 else {"type": "carousel", "contents": bubbles}

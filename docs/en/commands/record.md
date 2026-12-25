@@ -95,13 +95,12 @@ Send a result image, then use LINE's Reply action to quote that image:
 
 - `ocr`: recognize and validate the title, achievement, and judgements. Usually returns an analysis image; multiple valid solutions can produce multiple images.
 - `ocr -details`: return interactive result cards for inspection and correction.
-- `crop`: preview the cropped recognition regions.
 - `info`: read the song title from the quoted image and look up the song.
 
 Include the main result and secondary judgement table where possible. Incomplete or inconsistent input may fail or require correction. Recognition does not import the result into Best/Recent.
 
 ### Manual corrections
 
-Use the bot's `fix-rcd` correction template: exactly 7 lines. Line 1 is `fix-rcd Song Title`; line 2 is achievement (0–101, up to 4 decimal places). The next five lines are TAP, HOLD, SLIDE, TOUCH, BREAK, each containing five non-negative integers in `CRITICAL PERFECT/PERFECT/GREAT/GOOD/MISS` order, separated by `/`.
+Use the bot's `fix-ocr` correction template: exactly 7 lines. Line 1 is `fix-ocr Song Title`; line 2 is achievement (0–101, up to 4 decimal places). The next five lines are TAP, HOLD, SLIDE, TOUCH, BREAK, each containing five non-negative integers in `CRITICAL PERFECT/PERFECT/GREAT/GOOD/MISS` order, separated by `/`.
 
 Keep line breaks and omit explanatory text. Corrected input must still pass chart-count and achievement validation. It does not overwrite stored play records.

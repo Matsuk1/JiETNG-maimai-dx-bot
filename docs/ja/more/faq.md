@@ -57,7 +57,7 @@ export xml
 
 ## ocr で成績を取り込めますか？
 
-できません。`ocr`・`ocr -details`・`fix-rcd` は判定分析で、Best/Recent は保存しません。同期または Import Token のアップロードを利用してください。
+できません。`ocr`・`ocr -details`・`fix-ocr` は判定分析で、Best/Recent は保存しません。同期または Import Token のアップロードを利用してください。
 
 ## 最初の Import Token はどこですか？
 

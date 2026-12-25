@@ -272,11 +272,11 @@ def test_typed_shortcuts_and_ocr_details():
         raw_parsed=dict(title="Test", achievement=99.1234, sub_judgement={"tap": {"great": 3}}),
     )
     result = qq_ui.results(dict(language="zh", messages=[dict(type="recognition", items=[row])]), True)
-    assert "99.1234%" in result["text"] and "fix-rcd Test" in result["text"]
+    assert "99.1234%" in result["text"] and "fix-ocr Test" in result["text"]
     assert "Bad result" not in result["text"] and "GREAT" in result["text"]
 
 
-def test_qq_keyboard_pagination_and_language():
+def test_qq_keyboard_pagination():
     from gateways import qq_ui
 
     records = dict(
@@ -290,14 +290,6 @@ def test_qq_keyboard_pagination_and_language():
     data = qq_ui.player(records, True)
     assert "Song4" not in data["text"] and "Song5" in data["text"] and "Song7" in data["text"]
     assert data["buttons"][0][0]["action"]["data"] == "recent 1"
-    lang = qq_ui.player(dict(command="lang", text="lang zh"), True)
-    assert {b["action"]["data"] for row in lang["buttons"] for b in row} == {
-        "lang zh",
-        "lang zh-tw",
-        "lang ja",
-        "lang ko",
-        "lang en",
-    }
 
 
 # Keep one representative trigger per core handler. New handlers must add a case
@@ -317,7 +309,6 @@ CORE_EXAMPLES = {
     "random_song": "random 14",
     "bind": "bind",
     "settings": "settings",
-    "profile": "profile",
     "notice": "notice",
     "status": "status",
     "ranking": "rank jp",
@@ -357,7 +348,7 @@ def test_qq_signed_command_routing_and_policy(bot, monkeypatch, name, text, priv
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)
     core.assert_called_once()
-    player = name in {"bind", "settings", "profile"}
+    player = name in {"bind", "settings"}
     assert core.call_args.args == ("channels/qq" + ("" if player else "/commands"),)
     data = core.call_args.kwargs
     assert data["subject"] == ("ignored" if private else "user")
@@ -485,3 +476,11 @@ def test_unbound_query_has_a_sender_only_qq_button(bot, monkeypatch):
     assert url not in result["text"] and url not in result["heading"]
     button = result["buttons"][0][0]["action"]
     assert button["data"] == url and button["permission"] == {"type": 0, "specify_user_ids": ["member"]}
+
+def test_rich_results_keep_command_syntax_in_text_fallback_only():
+    from gateways import qq_ui
+    item = dict(type="search", title="Songs", items=[dict(title="Song", type="dx", id="000008")])
+    reply = qq_ui.results(dict(language="en", messages=[item]), True)
+    assert reply["heading"] == "Songs"
+    assert reply["buttons"][0][0]["render_data"]["label"] == "DX · Song"
+    assert "/search-song 000008" in reply["text"]

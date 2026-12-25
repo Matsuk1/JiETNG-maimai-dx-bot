@@ -75,7 +75,7 @@ def _build_calc_bubble(notes, scores, difficulty=None, level=None, lang="ja"):
             select_text(MESSAGE_TEXTS["calc_flex_text"]['subtitle'], language=lang),
             accent=header_color,
         ),
-        "body": {"type": "box", "layout": "vertical", "contents": body_contents, "paddingAll": "16px"},
+        "body": {"type": "box", "layout": "vertical", "contents": body_contents, "paddingAll": "14px"},
     }
 
     return bubble

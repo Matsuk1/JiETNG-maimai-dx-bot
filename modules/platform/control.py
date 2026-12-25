@@ -20,10 +20,8 @@ logger = logging.getLogger(__name__)
 # Templates are literal, not regexes. Arguments are rechecked by the real dispatcher.
 COMMANDS = {
     "help": ("使用帮助", "help"),
-    "lang": ("显示语言", "lang {arg}"),
     "bind": ("绑定账号", "bind"),
     "settings": ("账号设置", "settings"),
-    "profile": ("玩家资料", "profile"),
     "maimai_update": ("同步成绩", "update"),
     "friend_list": ("游戏好友", "friends"),
     "friend_rcd": ("好友成绩", "friend-rcd {arg}"),
@@ -35,7 +33,7 @@ COMMANDS = {
     "version_songs": ("版本曲目", "ver {arg}"),
     "level_rank_list": ("等级列表", "lv {arg}"),
     "random_song": ("随机选曲", "random {arg}"),
-    "ranking": ("玩家排名", "rank {arg}"),
+    "ranking": ("排名", "rank {arg}"),
     "search_by_artist": ("按曲师查找", "artist {arg}"),
     "search_by_designer": ("按谱师查找", "designer {arg}"),
     "search_by_bpm": ("按 BPM 查找", "bpm {arg}"),
@@ -44,9 +42,8 @@ COMMANDS = {
     "export": ("导出成绩", "export {arg}"),
     "status": ("服务状态", "status"),
     "score_recognition": ("截图识别", "ocr {arg}"),
-    "ai_score_recognition": ("AI 识别", "ai-rec {arg}"),
     "crop": ("截图裁剪", "crop"),
-    "fix": ("手动校正", "fix-rcd {arg}"),
+    "fix": ("手动校正", "fix-ocr {arg}"),
     "nearby": ("附近机厅", ""),
     "notice": ("最新公告", "notice"),
     "vote": ("公告投票", ""),
@@ -57,7 +54,7 @@ COMMANDS = {
     **{mode: (aliases[0].upper(), aliases[0] + " {arg}") for aliases, mode in RANK_COMMANDS.items()},
 }
 RANKS = {alias: mode for aliases, mode in RANK_COMMANDS.items() for alias in aliases}
-PLAYER = {"bind", "settings", "lang", "song", "recent", "scores", "help"}
+PLAYER = {"bind", "settings", "song", "recent", "scores", "help"}
 DEFAULT = dict(
     enabled=True,
     private=True,
@@ -157,11 +154,9 @@ def identify(text, player=False):
         return RANKS[word], False
     special = {
         "ocr": "score_recognition",
-        "ai-rec": "ai_score_recognition",
-        "fix-rcd": "fix",
+        "fix-ocr": "fix",
         "crop": "crop",
         "sync": "maimai_update",
-        "language": "lang",
         "home": "refreshmenu",
         "menu": "refreshmenu",
     }
@@ -265,7 +260,7 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
     if (
         provider in {"discord", "qq"}
         and scope != "user"
-        and name in {"settings", "bind", "export", "maimai_update"}
+        and name in {"settings", "bind", "export"}
         # Only the player gateway can deliver a requester-scoped bind action.
         and not (name == "bind" and (player or custom))
     ):
@@ -280,8 +275,8 @@ def help_policy(rules, private):
     """Expose only the effective public trigger, never the operator's full rule."""
     result = {}
     if not private:
-        for key in ("friend_rcd", "lang", "settings", "recent", "scores", "song", "refreshmenu",
-                    "bind", "export", "profile", "maimai_update"):
+        for key in ("friend_rcd", "settings", "recent", "scores", "song", "refreshmenu",
+                    "bind", "export"):
             result[key] = {"hidden": True}
     for key, rule in rules.items():
         if key in result or key not in COMMANDS:

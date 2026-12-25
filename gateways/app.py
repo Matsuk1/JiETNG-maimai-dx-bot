@@ -43,7 +43,7 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
         # Discard obsolete coordinate input before it can reach conversation logs.
         return {"text": plain.HELP, "images": []}
     text = ACCOUNT_ALIASES.get(text.lower(), text)
-    if text.lower() == "sync" and private:
+    if text.lower() == "sync":
         text = "update"
     cmd = text.split(" ", 1)[0].lower()
     if (

@@ -19,7 +19,6 @@ from modules.commands.handlers import (
     cmd_level_records,
     cmd_notice,
     cmd_plate,
-    cmd_profile,
     cmd_random_song,
     cmd_ranking,
     cmd_rc,
@@ -116,7 +115,6 @@ CORE_COMMANDS = (
     # ============ Sync commands ============
     Command(Exact("bind"), cmd_bind, self_only=True, addition=False, name="bind"),
     Command(Exact("settings"), cmd_settings, self_only=True, addition=False, name="settings"),
-    Command(Exact("profile", "getme"), cmd_profile, name="profile"),
     Command(Exact("notice"), cmd_notice, addition=False, name="notice"),
     Command(Exact("status"), cmd_status, name="status"),
     Command(Regex(r"^(rank|ranking)(\s+(jp|intl))?$"), cmd_ranking, mention_queryable=True, name="ranking"),

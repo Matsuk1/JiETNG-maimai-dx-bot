@@ -7,7 +7,6 @@
 import logging
 import re
 
-from modules.accounts import account_id_for
 from modules.catalog import noteshub
 from modules.commands.command_parsers import format_bpm_number, parse_bpm_number
 from modules.config_loader import read_dxdata
@@ -22,7 +21,6 @@ from modules.i18n import (
 from modules.messages.results import (
     calculations,
     export_result,
-    profile_result,
     ranking,
     rating,
     song_page,
@@ -301,15 +299,3 @@ def calc_by_id(user_id, song_id, ver="jp"):
         calc_data.append((notes, scores, difficulty, level))
 
     return calculations(calc_data, user_id)
-
-
-def get_user_info(user_id, source_type):
-    if source_type != "user":
-        return status(
-            language_catalog("main.private_chat_title"),
-            language_catalog("messages.private_info_group_warning_text"),
-            user_id,
-            tone="warning",
-        )
-
-    return profile_result(user_id, account_id=account_id_for(user_id))

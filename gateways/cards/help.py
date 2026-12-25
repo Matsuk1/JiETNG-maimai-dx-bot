@@ -22,17 +22,15 @@ MORE = {
     "level_records": ["rcds 13.6 2"],
     "level_rank_list": ["lv touhou"],
     "random_song": ["rand 13.6"],
-    "ai_score_recognition": ["ai-rec -details"],
-    "lang": ["lang zh", "lang zh-tw", "lang ja", "lang ko", "lang en"],
 }
 NOTES = {
     "account": "在账号设置中可更换或解除游戏绑定。|在帳號設定中可更換或解除遊戲綁定。|アカウント設定でゲーム連携の変更・解除ができます。|계정 설정에서 게임 연동을 변경하거나 해제할 수 있어요.|Change or remove your game link in account settings.",
-    "tools": "回复截图发送 ocr。需要校正时，编辑识别结果中的 fix-rcd 再发送。|回覆截圖傳送 ocr。需要校正時，編輯辨識結果中的 fix-rcd 再傳送。|画像に ocr と返信。修正するには認識結果の fix-rcd を編集して送信します。|스크린샷에 ocr로 답장하세요. 수정하려면 결과의 fix-rcd를 편집해 보내세요.|Reply to a screenshot with ocr. To correct a result, edit and send its fix-rcd command.",
+    "tools": "回复截图发送 ocr。需要校正时，编辑识别结果中的 fix-ocr 再发送。|回覆截圖傳送 ocr。需要校正時，編輯辨識結果中的 fix-ocr 再傳送。|画像に ocr と返信。修正するには認識結果の fix-ocr を編集して送信します。|스크린샷에 ocr로 답장하세요. 수정하려면 결과의 fix-ocr를 편집해 보내세요.|Reply to a screenshot with ocr. To correct a result, edit and send its fix-ocr command.",
     "social": "先查好友列表，再把 1 换成好友编号。|先查好友清單，再把 1 換成好友編號。|先に一覧でフレンド番号を確認し、1 をその番号に置き換えます。|친구 목록에서 번호를 확인한 후 1을 해당 번호로 바꾸세요.|Check your friend list, then replace 1 with the friend’s number.",
 }
 INDEX = {topic: key for key, (_, items) in GROUPS.items() for topic, *_ in items}
 ALIASES = {"search": "songs", "b_records": "best"}
-INK, GRAY, ACCENT, TINT = "#242220", "#706B66", "#A35535", "#FAF0EB"
+INK, GRAY, ACCENT = "#242220", "#706B66", "#A35535"
 
 
 def box(items, layout="vertical", **kw):
@@ -71,8 +69,8 @@ def command_help_message(help_key, locale=None, policy=None):
             ],
             spacing="sm",
             flex=1,
-            paddingAll="13px",
-            cornerRadius="12px",
+            paddingAll="10px",
+            cornerRadius="8px",
             backgroundColor=ACCENT if featured else "#F5F6F7",
             action=action,
         )
@@ -80,24 +78,18 @@ def command_help_message(help_key, locale=None, policy=None):
     def sample(code, note):
         action = dict(type="clipboard", clipboardText=code, label=code[:20])
         return box(
-            [text(note, "xs", GRAY), text(code, "md", ACCENT, weight="bold")],
-            spacing="xs",
-            paddingAll="10px",
-            backgroundColor=TINT,
-            cornerRadius="9px",
+            [dict(text(code, "sm", ACCENT, weight="bold"), flex=4),
+             dict(text(note, "xs", GRAY), flex=3, align="end")],
+            "horizontal", spacing="md", alignItems="center", paddingTop="7px", paddingBottom="7px",
             action=action,
         )
 
     def bubble(title, contents):
-        heading = box(
-            [text("JiETNG", "xs", ACCENT, weight="bold"), text(title, "xl", weight="bold")],
-            spacing="xs",
-            paddingBottom="6px",
-        )
+        heading = text(title, "lg", weight="bold")
         return dict(
             type="bubble",
             size="mega",
-            body=box([heading, *contents], spacing="sm", paddingAll="16px"),
+            body=box([heading, *contents], spacing="sm", paddingAll="14px"),
             footer=help_docs_footer(lang, commands=True),
         )
 
@@ -147,10 +139,15 @@ def command_help_message(help_key, locale=None, policy=None):
                     break
         else:
             for topic in ("best",) if key == "best" else GROUPS:
+                if topic == "line":
+                    continue
                 page = command_help_message("_best" if topic == "best" else topic, lang, policy)
                 if page:
                     pages.append(page["contents"])
         pages.extend(filters())
+        line_page = command_help_message("line", lang, policy) if key == "help_index" else None
+        if line_page:
+            pages.append(line_page["contents"])
         title = (
             tr(TITLE)
             if key == "help_index"
@@ -158,7 +155,10 @@ def command_help_message(help_key, locale=None, policy=None):
         )
         if not pages:
             return flex_message(title, bubble(title, [text("—", color=GRAY)]))
-        return flex_message(title, dict(type="carousel", contents=pages) if len(pages) > 1 else pages[0])
+        message = flex_message(title, dict(type="carousel", contents=pages) if len(pages) > 1 else pages[0])
+        if line_page and "quickReply" in line_page:
+            message["quickReply"] = line_page["quickReply"]
+        return message
 
     if key == "_best":
         key = "best"
@@ -173,7 +173,7 @@ def command_help_message(help_key, locale=None, policy=None):
         visible = []
         seen = set()
         for cmd, raw, desc in items:
-            if cmd in ("refreshmenu", "export", "profile", "scores") and key != cmd:
+            if cmd in ("export", "scores") and key != cmd:
                 continue
             if key != group and cmd != key:
                 continue
@@ -224,16 +224,6 @@ def command_help_message(help_key, locale=None, policy=None):
                 "tools": ("score_recognition", "fix"),
                 "lists": ("level_rank_progress", "plate"),
             }
-            if key == "tools" and not policy.get("nearby", {}).get("hidden"):
-                rows.append(
-                    text(
-                        tr(
-                            "发送位置消息即可查找附近机厅。|傳送位置訊息即可尋找附近機廳。|位置情報を送信すると近くの店舗を探せます。|위치 정보를 보내면 근처 오락실을 찾을 수 있어요.|Share your location to find nearby arcades."
-                        ),
-                        "xs",
-                        GRAY,
-                    )
-                )
             if hint in NOTES and not any(policy.get(k) for k in refs.get(hint, ())):
                 rows.append(text(tr(NOTES[hint]), "xs", GRAY))
             if (
@@ -242,11 +232,15 @@ def command_help_message(help_key, locale=None, policy=None):
                 and not policy.get("calc_notes", {}).get("hidden")
             ):
                 rows.append(text("TAP / HOLD / SLIDE / TOUCH / BREAK", "xs", GRAY))
+    if rows:
+        rows.insert(0, text(guide_label("try", lang) if group == "best" else tr(COPY), "xs", GRAY))
+    if key == "line" and not policy.get("nearby", {}).get("hidden"):
+        rows.append(text(guide_label("location", lang), "sm", INK, weight="bold"))
+        rows.append(text(guide_label("location_hint", lang), "xs", GRAY))
     if not rows:
         return None
-    rows.insert(0, text(guide_label("try", lang) if group == "best" else tr(COPY), "xs", GRAY))
     message = flex_message(title, bubble(title, rows))
-    if key == "tools" and not policy.get("nearby", {}).get("hidden"):
+    if key == "line" and not policy.get("nearby", {}).get("hidden"):
         message["quickReply"] = {
             "items": [
                 {

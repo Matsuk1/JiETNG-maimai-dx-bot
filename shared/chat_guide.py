@@ -4,6 +4,9 @@ from shared.channel_protocol import CHAT_RANKS
 
 LANGS = ("zh", "zh-tw", "ja", "ko", "en")
 COPY = {
+    "bind_hint": "关联账号后即可同步和查询成绩。|連結帳號後即可同步及查詢成績。|アカウントを連携すると、スコアの同期と確認ができます。|계정 연동 후 기록을 동기화하고 조회할 수 있습니다.|Link your account to sync and view scores.",
+    "settings_hint": "管理绑定、客户端和偏好设置。|管理綁定、用戶端和偏好設定。|連携先や表示設定を管理できます。|계정 연동과 환경설정을 관리하세요.|Manage connections and preferences.",
+    "owner_hint": "仅发起人可操作。请发送 /bind 获取自己的入口。|僅限發起人操作。請傳送 /bind 取得自己的連結。|本人専用です。/bind でご自身のリンクを取得してください。|요청자만 사용할 수 있습니다. /bind로 본인의 링크를 받으세요.|Only the requester can use this button. Run /bind for your own link.",
     "title": "命令指南|指令指南|コマンドガイド|명령어 안내|Command guide",
     "play": "成绩与好友|成績與好友|スコアとフレンド|기록 및 친구|Scores & friends",
     "filters": "筛选参数|篩選參數|絞り込み|필터 옵션|Filters",
@@ -30,7 +33,7 @@ COPY = {
     "discord": "用 /jietng 输入其他命令或缩写|使用 /jietng 輸入其他指令或縮寫|その他のコマンドや略称は /jietng から|기타 명령어와 단축어는 /jietng 에 입력하세요|Use /jietng for other commands and shortcuts",
 }
 SECTIONS = (
-    ("play", ("update", "recent", "record", "friends", "fr", "ocr")),
+    ("play", ("update", "recent", "record", "rank", "friends", "fr", "ocr")),
     ("charts", tuple(CHAT_RANKS)),
     ("songs", ("song", "info", "random", "lv", "ver")),
     ("progress", ("records", "prog", "plate")),

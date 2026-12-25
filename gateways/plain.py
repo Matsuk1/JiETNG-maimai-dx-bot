@@ -60,8 +60,8 @@ def describe(m, lang):
                               "rand 14+", "rand 13.6"])
         if m["topic"] in ("best", "b_records"):
             return label("charts", lang) + "\n" + " · ".join(CHAT_RANKS) + "\n\n" + filter_text(lang)
-        if m["topic"] in ("score_recognition", "ai_score_recognition"):
-            return ("ai-rec" if m["topic"] == "ai_score_recognition" else "ocr") + " [-details]"
+        if m["topic"] == "score_recognition":
+            return "ocr [-details]"
         return tr(language_catalog("command_help." + m["topic"])) or HELP
     if kind == "status":
         return m["title"] + "\n" + m["text"]
@@ -73,13 +73,10 @@ def describe(m, lang):
         info = p["personal_info"]
         return f'{info.get("name", "—")} · {p.get("version", "—")} · Rating {info.get("rating", "—")}\n{m["account_id"]}\n{p.get("last_update", "")}'
     if kind == "sync":
-        return (
-            ("✓" if m["success"] else "×")
-            + " "
-            + str(m["update_time"])
-            + "\n"
-            + "\n".join(("✓ " if ok else "× ") + k for k, ok in m["func_status"].items())
-        )
+        copy = language_catalog("messages.update_result_flex_text")
+        title = tr({code: texts["title_success" if m["success"] else "title_error"] for code, texts in copy.items()})
+        failures = [name for name, ok in m["func_status"].items() if not ok]
+        return "\n".join([title + " · " + str(m["update_time"]), *("× " + name for name in failures)])
     if kind == "ranking":
         return (
             m["region"].upper()

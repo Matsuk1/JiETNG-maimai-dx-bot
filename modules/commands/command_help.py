@@ -15,19 +15,15 @@ EXACT_HELP_ALIASES = {
     "bind": "bind",
     "rebind": "settings",
     "settings": "settings",
-    "profile": "profile",
-    "getme": "profile",
     "notice": "notice",
     "song": "song",
     "recent": "recent",
-    "lang": "lang",
     "friend-rcd": "friend_rcd",
     "status": "status",
     "rank": "ranking",
     "ranking": "ranking",
     "random": "random_song",
     "ocr": "score_recognition",
-    "ai-rec": "ai_score_recognition",
 }
 
 FIRST_WORD_HELP_ALIASES = {

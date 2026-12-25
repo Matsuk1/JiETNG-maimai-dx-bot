@@ -405,7 +405,7 @@ def recognize(p, args):
         if not isinstance(correction, str):
             raise Invalid("参数无效")
         try:
-            parsed = parse_fix_record_command("fix-rcd " + correction)
+            parsed = parse_fix_record_command("fix-ocr " + correction)
         except ValueError as exc:
             raise Invalid("参数无效") from exc
         if not parsed:

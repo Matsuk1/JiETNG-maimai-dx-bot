@@ -182,7 +182,7 @@ TEXTS["main"] = {
     'candidates_failed': '取得帳號列表失敗。請稍後再試。',
     'constant_out_of_range': '定數 {level} 超出范圍。請輸入 1.0~15.0 范圍內的數值。',
     'constant_precision': '定數 {level} 無效。僅支持一位小數（例如：13.2）。',
-    'correction_format_body': '請使用 7 行格式：fix-rcd 曲名、達成率，隨後依次填寫 TAP、HOLD、SLIDE、TOUCH、BREAK；每行格式為 '
+    'correction_format_body': '請使用 7 行格式：fix-ocr 曲名、達成率，隨後依次填寫 TAP、HOLD、SLIDE、TOUCH、BREAK；每行格式為 '
     'CP/PF/GR/GD/MS。',
     'correction_format_title': '修正格式錯誤',
     'fields_required': '請填寫所有欄位。',
@@ -261,11 +261,6 @@ TEXTS["command_help"] = {
     '格式: 過濾項寫在命令最後；不寫過濾項時顯示完整完成度。\n'
     '示例: plate 真極\n'
     'plate 真極 -uc',
-    'profile': '命令: profile\n'
-    '說明: 查看自己的 JiETNG 帳號資訊，包括綁定狀態、伺服器和語言設定。\n'
-    '參數: 無需參數: 直接發送 profile。\n'
-    '限制: 只能在私聊使用，避免公開個人資訊。\n'
-    '示例: profile',
     'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '說明: 查看 DX Rating 總體排行榜。\n'
@@ -286,8 +281,7 @@ TEXTS["command_help"] = {
     '參數: 無需參數: 直接發送 refreshmenu。\n'
     '限制: 僅影響發送者自己的 Rich Menu。\n'
     '示例: refreshmenu',
-    'score_recognition': '命令: ocr [-details]\n說明: 使用本地 OCR 識別完整成績；校驗通過後返回成績圖片，校正失敗時顯示原始識別資料和可複製的修正命令。不會自動呼叫 AI；AI 識別請使用 ai-rec。\n參數: 必須回覆一張成績圖；可選 -details，使用 Flex 卡片輸出。\n示例: ocr\nocr -details',
-    'ai_score_recognition': '命令: ai-rec [-details]\n說明: 使用 Codex AI 識別成績原圖，校驗通過後返回成績圖片。\n參數: 必須回覆一張成績圖；可選 -details，使用 Flex 卡片輸出。\n限制: 需要 AI 識別權限。一般 ocr 不會呼叫 AI。\n示例: ai-rec\nai-rec -details',
+    'score_recognition': 'ocr [-details]\n引用成績截圖傳送 ocr，辨識並驗證判定。加入 -details 查看詳情。驗證失敗時可編輯 fix-ocr 範本後重新傳送。',
     'search_by_artist': '命令: artist <關鍵詞> [頁碼]\n'
     '說明: 按藝術家名搜索歌曲。\n'
     '參數: 必填: <關鍵詞>，artist 後面的文本會作為藝術家名進行不區分大小寫的包含匹配。\n'
@@ -327,7 +321,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\n最近遊玩',
     'song': 'song L9\n搜尋曲名',
     'friend_rcd': 'fr 1 b50\n好友成績',
-    'lang': 'lang\n切換語言',
     'notice': 'notice\n最新公告',
     'status': '命令: status\n說明: 查看機器人服務狀態，包括運行時間、任務隊列和系統資源。\n參數: 無需參數: 直接發送 status。\n示例: status',
     'version_songs': '命令: ver <版本名>\n'

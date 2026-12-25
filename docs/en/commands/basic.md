@@ -22,15 +22,6 @@ settings
 
 Opens the settings page. It manages language, timezone, background, display settings, and Import Tokens. Full SEGA users and Import Token users can both use it.
 
-```text
-profile
-getme
-```
-
-Shows account profile and binding state.
-
-Send `unbind` in private chat, open the returned web page, and confirm there. The link expires in 10 minutes. Confirmation removes the JiETNG profile, Best/Recent, custom backgrounds, and nickname cache; there is no bot undo.
-
 ## Update
 
 ```text

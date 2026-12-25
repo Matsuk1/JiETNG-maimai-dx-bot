@@ -16,7 +16,6 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 | `bind` | 生成绑定链接，可绑定 SEGA 账号或选择 Import Token 导入模式 |
 | `rebind` | 修改已绑定 SEGA 账号的密码、版本、Aime |
 | `settings` | 打开设置页，修改偏好并管理 Import Token |
-| `profile` / `getme` | 查看账号资料与绑定状态 |
 | `unbind` | 解除绑定并删除数据 |
 | `maimai update` / `update` | 从 maimai NET 同步成绩 |
 | `export json` / `export xml` | 导出加工后的成绩数据 |
@@ -103,9 +102,8 @@ description: JiETNG 命令大全，包含舞萌DX / maimai B50、查分、レー
 | 命令 | 说明 |
 |---|---|
 | `ocr` / `ocr -details` | 回复引用成绩图，返回判定分析图片 / 卡片 |
-| `crop` | 回复引用图片，查看裁切区域 |
 | `info`（引用图片） | 识别曲名后查询歌曲 |
-| `fix-rcd 曲名`（多行） | 按修正模板提交判定；详见成绩命令 |
+| `fix-ocr 曲名`（多行） | 按修正模板提交判定；详见成绩命令 |
 | `refreshmenu` | 静默刷新 LINE 底部菜单 |
 
 `unbind` 打开网页确认，不是发送第二条确认命令。`friends` / `friend-rcd` 仅限私聊并需要 SEGA 绑定。`prog` 也支持歌曲分类。排行榜仅包含参与的 JiETNG 用户；@ 查询还受目标用户设置控制。`lv` 查询本人，账号操作遇到 @ 他人会被拒绝。

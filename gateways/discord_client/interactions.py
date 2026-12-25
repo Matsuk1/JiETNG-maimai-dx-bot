@@ -18,6 +18,7 @@ LABELS = {
     "filters": ("Filter reference", "筛选参数", "篩選參數", "絞り込み", "필터 옵션"),
     "options": ("Example: -lv 13+ -diff mas. See /filters", "示例 -lv 13+ -diff mas，详见 /filters", "範例 -lv 13+ -diff mas，詳見 /filters", "例 -lv 13+ -diff mas。詳細は /filters", "예시 -lv 13+ -diff mas. 자세한 내용은 /filters"),
     "mode": ("End with -uc, -up or -c. See /filters", "末尾可选 -uc、-up 或 -c，详见 /filters", "末尾可選 -uc、-up 或 -c，詳見 /filters", "末尾に -uc、-up、-c のいずれか。詳細は /filters", "끝에 -uc, -up 또는 -c. 자세한 내용은 /filters"),
+    "rank": ("Leaderboard", "排名", "排名", "ランキング", "순위"),
     "update": ("Sync scores", "同步成绩", "同步成績", "スコア同期", "기록 동기화"),
     "fr": ("Friend scores", "好友成绩", "好友成績", "フレンドのスコア", "친구 기록"),
     "friends": ("Friends", "好友", "好友", "フレンド", "친구"),
@@ -76,10 +77,11 @@ async def send_text(send, body):
 
 
 def guide_embed(groups, lang):
-    embed = discord.Embed(title="JiETNG · " + label("title", lang), colour=0xA65335,
+    embed = discord.Embed(title=label("title", lang), colour=0xB76B4B,
                           url=f"https://jietng.org/{lang}/guide/commands")
     for group in groups:
-        embed.add_field(name=group["title"], value="\n".join(lines(group, lang, discord=True)), inline=False)
+        commands = lines(group, lang, discord=True)
+        embed.add_field(name=group["title"], value="\n".join(commands), inline=group["key"] != "progress")
     embed.set_footer(text=label("discord", lang))
     return embed
 
@@ -95,19 +97,46 @@ def notice_view(channel, notice, lang):
             async def vote(ctx, choice=choice):
                 await ctx.response.defer(ephemeral=True, thinking=True)
                 voter = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
-                try:
-                    result, _ = await channel.run(voter, f"vote {notice['id']} {choice}")
-                except (RuntimeError, OSError, asyncio.TimeoutError):
-                    result = None
-                await ctx.followup.send(result or "JiETNG · /notice", ephemeral=True,
-                                        allowed_mentions=discord.AllowedMentions.none())
+                await private_reply(ctx, channel, voter, f"vote {notice['id']} {choice}")
 
             button.callback = vote
             actions.add_item(button)
     return actions
 
 
-async def send_cards(send, channel, data):
+def results_view(channel, subject, item, lang):
+    """Keep identifiers server-side. Only the requester can open a personal result."""
+    friends = item["type"] == "friends"
+    title = item.get("title") or label("play" if friends else "songs", lang)
+    options, commands = [], []
+    for index, row in enumerate(item["items"]):
+        if friends:
+            name, detail = row["name"], f'Rating {row["rating"]}'
+            command = f'friend-rcd {row["friend_id"]} b50'
+        else:
+            name, detail = row["title"], f'{row["type"].upper()} · #{row["id"]}'
+            command = "search-" + ("record" if item.get("mode") == "record" else "song") + " " + row["id"]
+            if item.get("target_profile"):
+                command += "&id_use=" + item["target_profile"]
+        commands.append(command)
+        options.append(discord.SelectOption(label=name[:100] or "—", description=detail[:100], value=str(index)))
+
+    select = discord.ui.Select(placeholder=title[:150], options=options)
+
+    async def select_result(ctx):
+        if str(ctx.user.id) != subject:
+            await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
+            return
+        command = commands[int(select.values[0])]
+        await ctx.response.defer(ephemeral=True, thinking=True)
+        event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
+        await private_reply(ctx, channel, event, command)
+
+    select.callback = select_result
+    return discord.ui.View(timeout=900).add_item(select)
+
+
+async def send_cards(send, channel, data, subject):
     lang = data["language"]
     if data.get("groups"):
         embed = guide_embed(data["groups"], lang)
@@ -119,6 +148,9 @@ async def send_cards(send, channel, data):
                 pass
         return await send_text(send, data["text"])
     for item in data["messages"]:
+        if item["type"] in ("friends", "search") and 0 < len(item["items"]) <= 25:
+            await send(None, view=results_view(channel, subject, item, lang))
+            continue
         if item["type"] == "notice":
             notice = item["notice"]
             content = select_text(notice["content"], language=lang)
@@ -140,17 +172,17 @@ def link_view(label, url):
     return actions
 
 
-def binding_prompt(subject, binding):
+def binding_prompt(subject, binding, lang):
     """A normal channel message cannot be ephemeral. Only post an interaction button."""
     actions = discord.ui.View(timeout=300)
     button = discord.ui.Button(label=binding["label"], style=discord.ButtonStyle.primary)
 
     async def show_link(ctx):
         if str(ctx.user.id) != subject:
-            await ctx.response.send_message("/bind", ephemeral=True)
+            await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
             return
         await ctx.response.send_message(
-            "JiETNG", view=link_view(binding["note"], binding["url"]), ephemeral=True
+            label("bind_hint", lang), view=link_view(binding["note"], binding["url"]), ephemeral=True
         )
 
     button.callback = show_link
@@ -177,18 +209,29 @@ async def deliver(channel, event, command, attachment, send, *, ephemeral=False)
         body, url = "JiETNG · ⚠️ /help", None
     if isinstance(body, dict) and body.get("discord_bind"):
         binding = body["discord_bind"]
+        lang = body.get("language", "en")
         view = (link_view(binding["note"], binding["url"]) if ephemeral
-                else binding_prompt(event["subject"], binding))
-        await send(body.get("prompt") or "JiETNG", view=view)
+                else binding_prompt(event["subject"], binding, lang))
+        await send(body.get("prompt") or label("bind_hint", lang), view=view)
     elif isinstance(body, dict) and body.get("prompt") and body.get("url"):
         await send(body["prompt"], view=link_view(body["note"], body["url"]))
     elif isinstance(body, dict):
-        await send_cards(send, channel, body)
+        await send_cards(send, channel, body, event["subject"])
     elif url:
-        await send("JiETNG", view=link_view(body, url))
+        await send(None, view=link_view(body, url))
     else:
         await send_text(send, body)
     return bool(url or body)
+
+
+async def private_reply(ctx, channel, event, command, attachment=None):
+    async def send(text, **kwargs):
+        await ctx.followup.send(
+            text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none(), **kwargs
+        )
+
+    if not await deliver(channel, event, command, attachment, send, ephemeral=True):
+        await ctx.delete_original_response()
 
 
 def install(tree, gateway):
@@ -197,19 +240,17 @@ def install(tree, gateway):
         guild = ctx.guild or (gateway.get_guild(ctx.guild_id) if ctx.guild_id else None)
         event = envelope(ctx.user, ctx.channel, ctx.id, True, guild)
 
-        async def send(text, **kwargs):
-            await ctx.followup.send(
-                text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none(), **kwargs
-            )
-
-        if not await deliver(gateway.channel, event, command, attachment, send, ephemeral=True):
-            await ctx.delete_original_response()
+        await private_reply(ctx, gateway.channel, event, command, attachment)
 
     def description(name):
         return app_commands.locale_str(LABELS[name][0], command=name)
 
     def add(name, spelling):
-        if name in QUERIES:
+        if name == "rank":
+            @app_commands.choices(region=[app_commands.Choice(name=v.upper(), value=v) for v in ("jp", "intl")])
+            async def invoke(ctx: discord.Interaction, region: str = ""):
+                await respond(ctx, f"rank {region}".strip())
+        elif name in QUERIES:
 
             async def invoke(ctx: discord.Interaction, query: str):
                 await respond(ctx, f"{name} {query.strip()}")

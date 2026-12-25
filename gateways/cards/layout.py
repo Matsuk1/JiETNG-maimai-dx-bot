@@ -127,15 +127,15 @@ def help_docs_footer(locale=None, *, commands=False):
     return {
         "type": "box",
         "layout": "vertical",
-        "paddingAll": "16px",
+        "paddingAll": "12px",
         "paddingTop": "0px",
         "contents": [
             {
                 "type": "box",
                 "layout": "vertical",
                 "backgroundColor": "#FAF0EB",
-                "cornerRadius": "10px",
-                "paddingAll": "12px",
+                "cornerRadius": "8px",
+                "paddingAll": "9px",
                 "contents": [
                     dict(type="text", text=f"{label}  ↗", align="center", weight="bold",
                          color="#A35535", size="sm", wrap=False),
@@ -156,7 +156,7 @@ def standard_bubble(contents, size="mega"):
             "type": "box",
             "layout": "vertical",
             "spacing": "none",
-            "paddingAll": "14px" if size == "kilo" else "18px",
+            "paddingAll": "12px" if size == "kilo" else "14px",
             "backgroundColor": COLOR_SURFACE,
             "contents": contents,
         },
@@ -189,25 +189,13 @@ def standard_header_box(title, subtitle=None, accent=COLOR_BRAND, title_color=CO
     ]
     if subtitle and subtitle != "JiETNG":
         contents.append(flex_text(subtitle, size="xs", color=COLOR_TEXT_MUTED, margin="xs"))
-    contents.append(
-        {
-            "type": "box",
-            "layout": "vertical",
-            "width": "32px",
-            "height": "3px",
-            "margin": "md",
-            "cornerRadius": "2px",
-            "backgroundColor": accent,
-            "contents": [{"type": "filler"}],
-        }
-    )
     return {
         "type": "box",
         "layout": "vertical",
         "spacing": "xs",
-        "paddingStart": "20px",
-        "paddingEnd": "20px",
-        "paddingTop": "18px",
+        "paddingStart": "14px",
+        "paddingEnd": "14px",
+        "paddingTop": "14px",
         "paddingBottom": "10px",
         "backgroundColor": COLOR_SURFACE,
         "contents": contents,
@@ -223,7 +211,7 @@ def standard_product_header(title, subtitle=None, accent=COLOR_BRAND):
         "paddingStart": "2px",
         "paddingEnd": "2px",
         "paddingTop": "2px",
-        "paddingBottom": "11px",
+        "paddingBottom": "6px",
         "contents": [
             flex_text(title, size="lg", color=COLOR_TEXT_PRIMARY, weight="bold"),
         ],
@@ -399,62 +387,32 @@ def compact_icon_action(
     return _square_icon_action(action, accessible_label, icon, bg_color, icon_color, "sm")
 
 
-def labeled_icon_action(label, action, icon="→", bg_color=COLOR_BRAND, icon_color=COLOR_TEXT_INVERSE):
-    """Keep the description outside an icon-only action target."""
-    return {
-        "type": "box",
-        "layout": "horizontal",
-        "spacing": "sm",
-        "alignItems": "center",
-        "contents": [
-            {**flex_text(label, size="xs", color=COLOR_TEXT_SECONDARY, weight="bold"), "flex": 1},
-            compact_icon_action(
-                action,
-                label,
-                icon=icon,
-                bg_color=bg_color,
-                icon_color=icon_color,
-            ),
-        ],
+def account_card(label, description, action, alt=None, *, danger=False):
+    """A single action with a full-width tap target, also used for missing accounts."""
+    button = {
+        "type": "box", "layout": "vertical", "cornerRadius": "8px", "paddingAll": "11px",
+        "backgroundColor": COLOR_DANGER if danger else COLOR_BRAND_STRONG,
+        "action": dict(action, label=label[:20]),
+        "contents": [flex_text(label, size="sm", color="#FFFFFF", weight="bold", align="center")],
     }
+    rows = [flex_text(description, color=COLOR_TEXT_SECONDARY)] if description and description != label else []
+    if rows:
+        button["margin"] = "md"
+    return flex_message(alt or label, standard_bubble([*rows, button], size="kilo"))
 
 
 def standard_action_bubble(
     title, subtitle, body_text, alt_text, actions=None, note_text=None, accent=COLOR_BRAND, locale=None
 ):
-    body_contents = [
-        standard_product_header(title, subtitle, accent=accent),
-        {
-            "type": "box",
-            "layout": "vertical",
-            "paddingStart": "2px",
-            "paddingEnd": "2px",
-            "paddingTop": "6px",
-            "paddingBottom": "10px",
-            "contents": [flex_text(body_text, size="xs", color=COLOR_TEXT_SECONDARY)],
-        },
-    ]
+    body_contents = [flex_text(title, size="md", color=accent, weight="bold")]
+    if subtitle and subtitle != "JiETNG":
+        body_contents.append(flex_text(subtitle, size="xs", color=COLOR_TEXT_MUTED, margin="sm"))
+    if body_text and body_text != title:
+        body_contents.append(flex_text(body_text, color=COLOR_TEXT_SECONDARY, margin="sm"))
     if note_text:
-        body_contents.extend(
-            [
-                {"type": "separator", "color": COLOR_BORDER, "margin": "sm"},
-                {
-                    "type": "box",
-                    "layout": "horizontal",
-                    "spacing": "sm",
-                    "alignItems": "flex-start",
-                    "paddingStart": "2px",
-                    "paddingEnd": "2px",
-                    "paddingTop": "10px",
-                    "contents": [
-                        flex_text("·", size="sm", color=accent, weight="bold", wrap=False),
-                        {**flex_text(note_text, size="xxs", color=COLOR_TEXT_MUTED), "flex": 1},
-                    ],
-                },
-            ]
-        )
+        body_contents.append(flex_text(note_text, size="xs", color=COLOR_TEXT_MUTED, margin="sm"))
 
-    size = "kilo" if len(body_text) <= 120 and not note_text else "mega"
+    size = "kilo" if len(body_text or "") <= 120 and not note_text else "mega"
     bubble = standard_bubble(body_contents, size)
     if actions:
         bubble["footer"] = {

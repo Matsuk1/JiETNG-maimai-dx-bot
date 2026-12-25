@@ -6,9 +6,6 @@ from .base import MESSAGE_TEXTS, flex_message
 from .layout import (
     COLOR_BORDER,
     COLOR_BRAND,
-    COLOR_DANGER,
-    COLOR_SUCCESS,
-    COLOR_SURFACE,
     COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY,
     COLOR_TIP,
@@ -90,71 +87,20 @@ def generate_notice_flex(notice_json, locale=None):
         action_button["margin"] = "md"
         body_contents.append(action_button)
 
-    # 基础bubble结构
-    bubble = standard_bubble(body_contents)
-    footer_contents = []
-
-    # 如果启用投票，添加投票按钮
     if voting_enabled and locale:
-        # 投票按钮文本
-        vote_labels = localized_catalog("message_manager.vote_labels")
-
-        support_label = select_text(vote_labels['support'], language=lang, default_language='ja')
-        oppose_label = select_text(vote_labels['oppose'], language=lang, default_language='ja')
-
-        # 如果已投票，标记选中状态
-        support_style = "primary"
-        oppose_style = "primary"
-        support_color = COLOR_SUCCESS
-        oppose_color = COLOR_DANGER
-
-        # 添加投票按钮
-        vote_buttons = {
-            "type": "box",
-            "layout": "horizontal",
-            "spacing": "sm",
-            "margin": "md",
+        labels = localized_catalog("message_manager.vote_labels")
+        body_contents.append({
+            "type": "box", "layout": "horizontal", "spacing": "sm", "margin": "md",
             "contents": [
-                {
-                    "type": "button",
-                    "action": {
-                        "type": "postback",
-                        "label": support_label,
-                        "data": f"action=vote_notice&notice_id={notice_id}&vote=support",
-                    },
-                    "style": support_style,
-                    "color": support_color,
-                    "height": "sm",
-                },
-                {
-                    "type": "button",
-                    "action": {
-                        "type": "postback",
-                        "label": oppose_label,
-                        "data": f"action=vote_notice&notice_id={notice_id}&vote=oppose",
-                    },
-                    "style": oppose_style,
-                    "color": oppose_color,
-                    "height": "sm",
-                },
+                flex_action_button({
+                    "type": "postback",
+                    "label": select_text(labels[choice], language=lang, default_language="ja"),
+                    "data": f"action=vote_notice&notice_id={notice_id}&vote={choice}",
+                }, style="secondary")
+                for choice in ("support", "oppose")
             ],
-        }
-
-        footer_contents.append(vote_buttons)
-        footer_contents.append({"type": "separator", "margin": "md"})
-
-    # 添加日期
-    if footer_contents:
-        bubble["footer"] = {
-            "type": "box",
-            "layout": "vertical",
-            "contents": footer_contents,
-            "paddingStart": "20px",
-            "paddingEnd": "20px",
-            "paddingBottom": "16px",
-            "backgroundColor": COLOR_SURFACE,
-        }
-
+        })
+    bubble = standard_bubble(body_contents, "kilo" if len(content) <= 100 else "mega")
     return flex_message(alt_text=title, contents=bubble)
 
 

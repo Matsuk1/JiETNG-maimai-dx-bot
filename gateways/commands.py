@@ -12,7 +12,7 @@ HELP_NAMES = {name: key for name, key, *_ in CHAT_COMMANDS}
 HELP_NAMES.update({name: "b_records" for names in RANK_COMMANDS for name in names})
 HELP_NAMES.update(help="help_index", artist="search_by_artist", designer="search_by_designer",
                   bpm="search_by_bpm", rank="ranking", calc="calc_notes",
-                  **{"ai-rec": "ai_score_recognition", "friend-rcd": "friend_rcd"})
+                  **{"friend-rcd": "friend_rcd"})
 
 
 def execute(call, provider, **payload):

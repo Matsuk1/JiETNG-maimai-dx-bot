@@ -1,11 +1,11 @@
 """Wire values used by both independently packaged gateways and the core."""
 
 PLAYER_COMMANDS = frozenset({
-    "language", "lang", "scores", "profile", "sync",
+    "scores", "sync",
     "b50", "recent", "song", "help", "bind", "settings",
 })
 SONG_ID_PATTERN = r"(?:[A-Za-z0-9_-]{6}|[0-9]{6}_[LR])"
-SCREENSHOT_COMMAND = r"(?:ai-rec|ocr)(?:\s+-details)?|crop|info"
+SCREENSHOT_COMMAND = r"ocr(?:\s+-details)?|crop|info"
 SCREENSHOT_LIMIT = 8 * 1024 * 1024
 
 RANK_COMMANDS = {
@@ -46,6 +46,7 @@ CHAT_COMMANDS = (
     ("ver", "version_songs", "PRiSM", "版本曲目"),
     ("prog", "level_rank_progress", "14 sss", "达成进度"),
     ("plate", "plate", "真極", "姓名框进度"),
+    ("rank", "ranking", "", "排名"),
     ("friends", "friend_list", "", "游戏好友"),
     ("fr", "friend_rcd", "1 b50", "好友成绩"),
     ("ocr", "score_recognition", "", "截图识别"),

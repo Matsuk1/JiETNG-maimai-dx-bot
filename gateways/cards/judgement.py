@@ -60,7 +60,7 @@ def build_fix_command(judgement, song_title, achievement):
         rows.append("/".join(str(nonnegative_count(row.get(field))) for field in JUDGEMENT_VALUES))
     title = re.sub(r"\s+", " ", song_title).strip() or '""'
     achievement_text = f"{achievement:.4f}%" if isinstance(achievement, (int, float)) else "0.0000%"
-    return "\n".join((f"fix-rcd {title}", achievement_text, *rows))
+    return "\n".join((f"fix-ocr {title}", achievement_text, *rows))
 
 
 def calc_status(validation, uncertain_cells, translate):

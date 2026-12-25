@@ -135,13 +135,13 @@ def parse_level_rank_progress(text):
 
 def parse_fix_record_command(command_text):
     lines = [line.strip() for line in str(command_text or "").splitlines() if line.strip()]
-    if not lines or lines[0].lower() == "fix-rcd-help":
+    if not lines or lines[0].lower() == "fix-ocr-help":
         return None
-    title_match = re.fullmatch(r"fix-rcd\s+(.+)", lines[0], re.IGNORECASE)
+    title_match = re.fullmatch(r"fix-ocr\s+(.+)", lines[0], re.IGNORECASE)
     if not title_match:
         return None
     if len(lines) != 7:
-        raise ValueError("fix-rcd requires a title, achievement, and five judgement rows")
+        raise ValueError("fix-ocr requires a title, achievement, and five judgement rows")
 
     title = re.sub(r"\s+\[(?:DX|STD)\]\s*$", "", title_match.group(1), flags=re.IGNORECASE).strip()
     if title in {'""', "''"}:

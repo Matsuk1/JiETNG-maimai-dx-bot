@@ -179,7 +179,7 @@ TEXTS["main"] = {
     'candidates_failed': 'アカウント一覧の取得に失敗しました。しばらくしてからもう一度お試しください。',
     'constant_out_of_range': '定数 {level} は範囲外です。1.0～15.0の範囲で入力してください。',
     'constant_precision': '定数 {level} は無効です。小数点以下は1桁まで入力可能です（例：13.2）。',
-    'correction_format_body': '7 行で入力してください。fix-rcd 曲名、達成率、TAP、HOLD、SLIDE、TOUCH、BREAK の順で、各判定行を '
+    'correction_format_body': '7 行で入力してください。fix-ocr 曲名、達成率、TAP、HOLD、SLIDE、TOUCH、BREAK の順で、各判定行を '
     'CP/PF/GR/GD/MS 形式にします。',
     'correction_format_title': '修正形式エラー',
     'fields_required': 'すべての項目を入力してください。',
@@ -260,11 +260,6 @@ TEXTS["command_help"] = {
     '形式: フィルターは末尾に置きます。省略時は全体の達成状況です。\n'
     '示例: plate 真極\n'
     'plate 真極 -uc',
-    'profile': '命令: profile\n'
-    '说明: 連携状態、サーバー、言語設定などの JiETNG アカウント情報を表示します。\n'
-    '参数: 引数なし: profile をそのまま送信します。\n'
-    '制限: 個人情報保護のため個人チャット専用です。\n'
-    '示例: profile',
     'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '说明: DX Rating の総合ランキングを表示します。\n'
@@ -285,8 +280,7 @@ TEXTS["command_help"] = {
     '参数: 引数なし: refreshmenu をそのまま送信します。\n'
     '制限: 送信者本人の Rich Menu のみに影響します。\n'
     '示例: refreshmenu',
-    'score_recognition': '命令: ocr [-details]\n说明: ローカル OCR でリザルトを認識します。検証に成功すると結果画像を返し、補正に失敗すると元の認識データとコピー可能な修正コマンドを表示します。AI は自動で呼び出しません。AI 認識には ai-rec を使用してください。\n参数: リザルト画像への返信が必須です。-details を付けると Flex カードで表示します。\n示例: ocr\nocr -details',
-    'ai_score_recognition': '命令: ai-rec [-details]\n说明: Codex AI で元のリザルト画像を認識し、検証に成功すると結果画像を返します。\n参数: リザルト画像への返信が必須です。-details を付けると Flex カードで表示します。\n制限: AI 認識の利用権限が必要です。通常の ocr は AI を呼び出しません。\n示例: ai-rec\nai-rec -details',
+    'score_recognition': 'ocr [-details]\nリザルト画像に ocr と返信してください。-details を付けると判定の内訳を表示します。検証に失敗した場合は fix-ocr の内容を修正して送信してください。',
     'search_by_artist': '命令: artist <キーワード> [ページ]\n'
     '说明: アーティスト名で楽曲を検索します。\n'
     '参数: 必須: <キーワード>。artist 後の文字列をアーティスト名に部分一致で検索します。\n'
@@ -326,7 +320,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\nプレイ履歴',
     'song': 'song L9\n曲名で検索',
     'friend_rcd': 'fr 1 b50\nフレンドのスコア',
-    'lang': 'lang\n言語を変更',
     'notice': 'notice\n最新のお知らせ',
     'status': '命令: status\n'
     '说明: 稼働時間、キュー、システムリソースなど Bot の状態を表示します。\n'

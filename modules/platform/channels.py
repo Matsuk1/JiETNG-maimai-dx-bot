@@ -128,9 +128,8 @@ def chat_help(private, rules, t, lang, *, provider=None):
         entries[name] = dict(name=trigger, label=t(label), command=name,
                              custom=bool(rule.get("alias") or rule.get("prefix")))
     groups = group_commands(entries, lang)
-    order = ("update", "b50", "recent", "friends", "notice", "random", "bind", "settings")
-    shortcuts = [entries[k] for k in order if k in entries and (k != "random" or not entries[k]["custom"])]
-    shortcuts = [dict(item, name=short_name("random")) if item["command"] == "random" else item for item in shortcuts]
+    order = ("update", "b50", "recent", "bind", "settings", "notice")
+    shortcuts = [entries[k] for k in order if k in entries]
     return guide_text(groups, lang), shortcuts, groups
 
 
@@ -170,7 +169,7 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         raise Invalid("平台身份无效")
     cmd, _, arg = text.strip().lstrip("/").partition(" ")
     cmd = ACCOUNT_ALIASES.get(cmd.lower(), cmd.lower())
-    if cmd not in COMMANDS:
+    if cmd not in COMMANDS and not (provider == "line" and cmd == "refreshmenu"):
         cmd = "help"
     discord_group_bind = provider == "discord" and not private and cmd == "bind"
     qq_group_bind = provider == "qq" and not private and cmd == "bind" and bool(conversation)
@@ -178,16 +177,6 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
     if account and cmd == "bind" and not qq_group_bind and get_user_field(account.user_id, "sega_id"):
         cmd = "settings"
     lang = preferred(provider, subject, account)
-    if cmd in ("language", "lang") and private and arg.lower() in locale.OPTIONS:
-        lang = arg.lower()
-        if account:
-            locale.save_preference(account.user_id, lang)
-        else:
-            store.change(
-                """INSERT INTO channel_locales VALUES (%s,%s)
-                ON DUPLICATE KEY UPDATE locale=%s""",
-                (store.digest(provider + ":" + subject), lang, lang),
-            )
 
     def t(key):
         return locale.translate(key, lang)
@@ -214,13 +203,8 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         return action
 
     try:
-        if cmd in ("lang", "language"):
-            if private and arg.lower() in locale.OPTIONS:
-                return output("✓ " + locale.OPTIONS[lang])
-            else:
-                return output(
-                    "\n".join("lang " + code + " · " + name for code, name in locale.OPTIONS.items())
-                )
+        if cmd == "refreshmenu":
+            return output("")
         if cmd == "help":
             message, shortcuts, groups = chat_help(private, rules or {}, t, lang, provider=provider)
             return output(message, shortcuts=shortcuts, groups=groups)
@@ -358,7 +342,7 @@ def message(provider):
             if decision.reply:
                 control.record(provider, dict(body, text=decision.reply), decision.name, out=True)
                 return jsonify(language=language, text=decision.reply)
-            text = "lang" if decision.name == "refreshmenu" else decision.text
+            text = "refreshmenu" if decision.name == "refreshmenu" else decision.text
         options = {"rules": rules} if dashboard else {}
         if provider == "qq" and body.get("private") is not True:
             options["conversation"] = body.get("conversation")

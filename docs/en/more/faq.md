@@ -63,7 +63,7 @@ Bot language and image language are separate: JP images use Japanese, INTL uses 
 
 ## Does ocr import my score?
 
-No. `ocr`, `ocr -details`, and `fix-rcd` analyze judgements without saving Best/Recent. Use `maimai update` or an Import Token upload to save records.
+No. `ocr`, `ocr -details`, and `fix-ocr` analyze judgements without saving Best/Recent. Use `maimai update` or an Import Token upload to save records.
 
 ## Where is my first Import Token?
 

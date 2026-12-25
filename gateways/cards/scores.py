@@ -241,7 +241,7 @@ def _score_header(data: _ScoreData, tr):
             {
                 "type": "box",
                 "layout": "vertical",
-                "cornerRadius": "999px",
+                "cornerRadius": "6px",
                 "paddingTop": "2px",
                 "paddingBottom": "2px",
                 "paddingStart": "8px",
@@ -301,7 +301,7 @@ def _score_header(data: _ScoreData, tr):
         "paddingStart": "2px",
         "paddingEnd": "2px",
         "paddingTop": "2px",
-        "paddingBottom": "13px",
+        "paddingBottom": "8px",
         "contents": [
             {
                 "type": "text",

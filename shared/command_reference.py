@@ -62,16 +62,6 @@ GROUPS = {
                 "ocr -details",
                 "以卡片显示|以卡片顯示|カードで表示|카드로 보기|Show as a card",
             ),
-            (
-                "ai_score_recognition",
-                "ai-rec",
-                "AI 识别（需权限）|AI 辨識（需權限）|AI 認識（要権限）|AI 인식 (권한 필요)|AI recognition (restricted)",
-            ),
-            (
-                "crop",
-                "crop",
-                "回复图片裁剪|回覆圖片裁切|画像に返信して切り抜き|이미지 자르기|Reply to crop an image",
-            ),
             ("rc", "rc 14.6", "计算 Rating|計算 Rating|Rating 計算|Rating 계산|Rating calculator"),
             ("calc_notes", "calc 500 50 80 20 30", "音符分值|音符分值|ノーツ配点|노트 배점|Points per note"),
         ],
@@ -81,12 +71,7 @@ GROUPS = {
         [
             ("friend_list", "friends", "游戏好友|遊戲好友|フレンド一覧|게임 친구|Game friends"),
             ("friend_rcd", "fr 1 b50", "好友成绩|好友成績|フレンドのスコア|친구 기록|Friend scores"),
-            ("ranking", "rank jp", "日服排名|日服排名|日本版ランキング|일본판 순위|Japan leaderboard"),
-            (
-                "ranking",
-                "rank intl",
-                "国际服排名|國際服排名|海外版ランキング|국제판 순위|International leaderboard",
-            ),
+            ("ranking", "rank", "排名|排名|ランキング|순위|Leaderboard"),
         ],
     ),
     "account": (
@@ -94,11 +79,14 @@ GROUPS = {
         [
             ("bind", "bind", "绑定账号|綁定帳號|アカウント連携|계정 연동|Link account"),
             ("settings", "settings", "账号设置|帳號設定|アカウント設定|계정 설정|Account settings"),
-            ("lang", "lang", "切换语言|切換語言|言語を変更|언어 변경|Change language"),
             ("notice", "notice", "最新公告|最新公告|最新のお知らせ|최신 공지|Latest notice"),
-            ("profile", "profile", "玩家资料|玩家資料|プレイヤー情報|플레이어 정보|Player details"),
-            ("refreshmenu", "menu", "刷新菜单|重新整理選單|メニューを更新|메뉴 새로고침|Refresh menu"),
             ("status", "status", "服务状态|服務狀態|稼働状況|서비스 상태|Service status"),
+        ],
+    ),
+    "line": (
+        "LINE 专属|LINE 專屬|LINE 限定|LINE 전용|LINE only",
+        [
+            ("refreshmenu", "menu", "刷新菜单|重新整理選單|メニューを更新|메뉴 새로고침|Refresh menu"),
         ],
     ),
 }
@@ -120,16 +108,15 @@ SPECS = {
     "lv": "<target>",
     "ver": "<version>",
     "ocr": "[-details]",
-    "ai-rec": "[-details]",
     "rc": "<constant>",
     "calc": "<tap> <hold> <slide> [touch] <break>",
     "fr": "<friend> [kind] [options]",
     "rank": "[region]",
-    "lang": "[locale]",
     "help": "[command]",
     "vote": "<id> <choice>",
 }
 EXAMPLES = {
+    "rank": ("rank jp", "rank intl"),
     "prog": ("prog 14 sss -uc", "prog touhou fc+ -c"),
     "plate": ("plate 真極 -up", "plate 檄将 -c"),
     "recent": ("recent 2",),
@@ -137,11 +124,9 @@ EXAMPLES = {
     "rcds": ("rcds 13.6",),
     "bpm": ("bpm 120-180 2",),
     "fr": ("fr 1 b50 -lv 13+",),
-    "lang": ("lang ja",),
     "rand": ("rand", "rand 13.6"),
     "help": ("help filters", "help prog"),
     "export": ("export xml",),
-    "ai-rec": ("ai-rec -details",),
     "vote": ("vote 123 oppose",),
 }
 EXTRA = {
@@ -149,7 +134,7 @@ EXTRA = {
         ("help", "help", "命令介绍|指令介紹|コマンド一覧|명령어 안내|Command reference"),
         ("vote", "vote 123 support", "公告投票|公告投票|お知らせの投票|공지 투표|Vote on a notice"),
     ],
-    "tools": [("fix", "fix-rcd", "手动校正|手動校正|手動修正|수동 수정|Manual correction")],
+    "tools": [("fix", "fix-ocr", "手动校正|手動校正|手動修正|수동 수정|Manual correction")],
 }
 PARAMETERS = {
     "level": "等级或定数。13 对应 13.0–13.5，13+ 对应 13.6–13.9，小数精确匹配|等級或定數。13 對應 13.0–13.5，13+ 對應 13.6–13.9，小數精確比對|13 は 13.0–13.5、13+ は 13.6–13.9、小数は定数の完全一致|13은 13.0–13.5, 13+는 13.6–13.9, 소수는 상수 일치|13 covers 13.0–13.5, 13+ covers 13.6–13.9. Decimals match an exact constant",
@@ -176,7 +161,6 @@ VALUES = {
     "format": "json xml",
     "choice": "support oppose",
     "region": "jp intl",
-    "locale": "zh zh-tw ja ko en",
     "constant": "1.0–15.0",
 }
 NOTES = {
@@ -186,10 +170,9 @@ NOTES = {
     "rcds": "查看个人成绩。查询全部谱面请用 lv。|查看個人成績。查詢全部譜面請用 lv。|個人スコアを表示。譜面一覧は lv。|개인 기록 조회. 전체 채보는 lv 사용.|Personal scores. Use lv for the chart list.",
     "rand": "省略等级时从当前区服随机选曲。|省略等級時從目前區服隨機選曲。|省略時は現在の地域からランダムに選曲。|생략 시 현재 지역에서 무작위 선택.|Omit the level to draw from all songs in this region.",
     "ocr": "LINE、QQ 回复自己的成绩截图。Discord 使用 /ocr 并附图。|LINE、QQ 回覆自己的成績截圖。Discord 使用 /ocr 並附圖。|LINE・QQ は自分の画像に返信。Discord は /ocr に添付。|LINE·QQ는 본인 이미지에 답장, Discord는 /ocr에 첨부.|Reply to your own screenshot on LINE or QQ. Attach it to /ocr on Discord.",
-    "fix-rcd": "编辑识别结果中的模板，保留曲名、达成率和五行判定，整段发送。|編輯辨識結果的範本，保留曲名、達成率與五行判定，整段傳送。|認識結果のテンプレートを編集し、曲名・達成率・判定 5 行をまとめて送信。|인식 결과 양식의 곡명, 달성률, 판정 5줄을 함께 전송하세요.|Edit the recognition template. Send the title, achievement and five judgement lines together.",
+    "fix-ocr": "编辑识别结果中的模板，保留曲名、达成率和五行判定，整段发送。|編輯辨識結果的範本，保留曲名、達成率與五行判定，整段傳送。|認識結果のテンプレートを編集し、曲名・達成率・判定 5 行をまとめて送信。|인식 결과 양식의 곡명, 달성률, 판정 5줄을 함께 전송하세요.|Edit the recognition template. Send the title, achievement and five judgement lines together.",
     "bind": "LINE 请私聊。Discord 频道使用 /bind，回复仅本人可见。QQ 群内 @机器人发送 bind，点击本人专属按钮，按官网提示回到原群确认。|LINE 請使用私訊。Discord 頻道使用 /bind，回覆僅本人可見。在 QQ 群 @機器人傳送 bind，點選專屬按鈕，再依官網指示回到原群確認。|LINE は個別チャットで送信します。Discord の /bind の返信は本人だけに表示されます。QQ グループでは Bot をメンションして bind を送り、専用ボタンからサイトを開いて元のグループで認証します。|LINE은 개인 채팅을 이용하세요. Discord 채널의 /bind 응답은 본인만 볼 수 있습니다. QQ 그룹에서는 봇을 멘션해 bind를 보내고 전용 버튼으로 웹사이트를 연 후 같은 그룹에서 인증하세요.|Use a DM on LINE. In Discord channels, /bind replies privately. In a QQ group, mention the bot with bind, open your personal button and follow the site instructions to confirm in that group.",
     "settings": "打开账号设置，更换或解除游戏绑定。|開啟帳號設定，更換或解除遊戲綁定。|アカウント設定でゲーム連携を変更・解除。|계정 설정에서 게임 연동 변경 또는 해제.|Open account settings to change or remove the game link.",
     "calc": "音符数量须为非负整数。四个值时省略 TOUCH。|音符數量須為非負整數。四個值時省略 TOUCH。|各ノーツ数は非負整数。4 個の場合は TOUCH を省略。|노트 수는 음이 아닌 정수. 값이 4개면 TOUCH 생략.|Use nonnegative note counts. With four values, TOUCH is omitted.",
-    "crop": "回复自己的截图|回覆自己的截圖|自分の画像に返信|본인의 이미지에 답장|Reply to your own screenshot",
-    "sync": "先绑定游戏账号，再同步个人成绩。|先綁定遊戲帳號，再同步個人成績。|ゲーム連携後にスコアを同期。|게임 계정 연동 후 기록 동기화.|Link a game account before syncing scores.",
+    "sync": "绑定游戏账号后，私聊和群聊均可同步自己的成绩。群聊仅显示同步结果。|綁定遊戲帳號後，私訊和群組均可同步自己的成績。群組僅顯示同步結果。|連携後は個別チャットとグループで自分のスコアを同期できます。グループには同期結果のみ表示します。|연동 후 개인 및 그룹 채팅에서 본인 기록을 동기화할 수 있습니다. 그룹에는 동기화 결과만 표시됩니다.|Sync your linked game account in a DM or group. Groups only show the sync status.",
 }

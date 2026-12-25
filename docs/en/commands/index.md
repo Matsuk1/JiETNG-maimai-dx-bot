@@ -16,7 +16,6 @@ Send `help` for the directory. Commands with help support accept `-help`, for ex
 | `bind` | Create a binding link for SEGA binding or import-only mode |
 | `rebind` | Update SEGA password, version, and Aime |
 | `settings` | Open settings and Import Token management |
-| `profile` / `getme` | Show account profile and binding state |
 | `unbind` | Delete stored user data |
 | `maimai update` / `update` | Sync records from maimai NET |
 | `export json` / `export xml` | Export processed score data |
@@ -85,9 +84,8 @@ Target and plate commands support `-uc`, `-up`, and `-c`.
 | Command | Description |
 |---|---|
 | `ocr` / `ocr -details` | Quote a result image for judgement analysis images / cards |
-| `crop` | Quote an image to preview cropped regions |
 | `info` (quoted image) | Recognize the song title and look it up |
-| `fix-rcd Song Title` (multiline) | Submit the judgement correction template |
+| `fix-ocr Song Title` (multiline) | Submit the judgement correction template |
 | `refreshmenu` | Silently refresh the LINE menu |
 
 `unbind` opens a web confirmation page, not a second chat confirmation command. `friends` / `friend-rcd` are private-chat only and require SEGA binding. `prog` also accepts song categories. Rankings include participating JiETNG users; mention queries respect the target's setting. `lv` uses your own account; self-only actions reject mentions of others.

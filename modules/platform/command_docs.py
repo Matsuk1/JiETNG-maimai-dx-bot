@@ -26,7 +26,7 @@ def reference(lang, spec):
         if kind:
             kinds.append((kind, item["label"], ""))
     result = []
-    for section in ("best", "lists", "scores", "songs", "social", "tools", "account"):
+    for section in ("best", "lists", "scores", "songs", "social", "tools", "account", "line"):
         title, items = GROUPS[section]
         if section == "best":
             result.append(
@@ -73,9 +73,7 @@ def reference(lang, spec):
                 if arg == "options":
                     desc = label("filters", lang) + " · b50"
                 params.append((arg, desc, VALUES.get(arg, ""), start == "<"))
-            if name == "rank":
-                examples.insert(0, "rank")
-            if name == "fix-rcd":
+            if name == "fix-ocr":
                 examples = []
 
             entries[name] = dict(
@@ -83,12 +81,12 @@ def reference(lang, spec):
                 kind=section,
                 title=tr(caption),
                 syntax=(name + " " + syntax).strip(),
-                private=name in {"fr", "friends", "export", "profile", "settings", "sync"},
-                platform="LINE" if name == "menu" else "",
+                private=name in {"fr", "friends", "export", "settings"},
+                group_title=tr(title) if section == "line" else "",
                 examples=examples,
                 notes=list(filter(None, notes)),
                 rows=params,
             )
         result.extend(entries.values())
-    result.append(dict(name="LINE", title=label("location", lang), notes=[label("location_hint", lang)]))
+    result.append(dict(name="LINE", kind="line", title=label("location", lang), notes=[label("location_hint", lang)]))
     return result

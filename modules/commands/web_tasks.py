@@ -25,7 +25,7 @@ from modules.user_db import get_user
 logger = logging.getLogger(__name__)
 
 
-async def maimai_update(user_id, ver="jp"):
+async def maimai_update(user_id, ver="jp", *, include_image=True):
     previous_rating = ((get_user(user_id) or {}).get("personal_info") or {}).get("rating")
     result = await sync_maimai_user_data(user_id, ver)
 
@@ -41,7 +41,8 @@ async def maimai_update(user_id, ver="jp"):
     extra_messages = []
 
     if (
-        result.get("func_status", {}).get("Best Records")
+        include_image
+        and result.get("func_status", {}).get("Best Records")
         and result.get("func_status", {}).get("User Info")
         and result.get("rating") is not None
         and str(result["rating"]) != str(previous_rating)
@@ -65,9 +66,9 @@ async def maimai_update(user_id, ver="jp"):
     return messages
 
 
-def _run_update(user_id, ver, trigger):
+def _run_update(user_id, ver, trigger, *, include_image):
     try:
-        reply = asyncio.run(maimai_update(user_id, ver))
+        reply = asyncio.run(maimai_update(user_id, ver, include_image=include_image))
     except Exception as exc:
         track_event(
             "sync_task",
@@ -80,7 +81,7 @@ def _run_update(user_id, ver, trigger):
 
 
 def async_maimai_update_task(ctx):
-    reply = _run_update(ctx.user_id, ctx.mai_ver, "user")
+    reply = _run_update(ctx.user_id, ctx.mai_ver, "user", include_image=ctx.source_type == "user")
     if ctx.reply_token:
         smart_reply(ctx.user_id, ctx.reply_token, reply, source_type=ctx.source_type)
 

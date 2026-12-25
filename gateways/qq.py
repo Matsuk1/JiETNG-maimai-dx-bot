@@ -120,8 +120,8 @@ def send(target, message_id, reply):
         sequence += 1
         text = text.replace(url, "")
     text = text.strip()
-    if reply.get("buttons") and sequence <= 5 and len(text) <= 1500:
-        heading = reply.get("heading") or text or "JiETNG"
+    heading = reply.get("heading") or text or "JiETNG"
+    if reply.get("buttons") and sequence <= 5 and len(heading) <= 1500:
         heading = re.sub(r"([\\\x60*_\[\]()<>#~|])", r"\\\1", heading)
         keyboard = {"content": {"rows": [{"buttons": row} for row in reply["buttons"]]}}
         if _try_rich_message(
@@ -181,7 +181,7 @@ def download_image(url):
 
 
 def normalize_screenshot(command):
-    return re.sub(r"^(ai-rec|ocr)\s+-flex$", r"\1 -details", command, flags=re.I)
+    return re.sub(r"^(ocr)\s+-flex$", r"\1 -details", command, flags=re.I)
 
 
 def attachment(d, identity, mid, command):

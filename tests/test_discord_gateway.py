@@ -89,6 +89,12 @@ def test_help_embed_and_notice_vote_use_the_clicking_member():
             assert vote["subject"] == "42"
             assert vote["action"] == dict(name="vote", vote="support", notice_id="news")
             assert ctx.followup.send.await_args.kwargs["ephemeral"]
+            binding = dict(label="Link", note="Link account", url="https://jietng.org/player/bind")
+            channel.post.return_value = dict(language="en", player=dict(discord_bind=binding),
+                                             messages=[dict(type="text", text="Link")])
+            await send.await_args.kwargs["view"].children[0].callback(ctx)
+            private = ctx.followup.send.await_args.kwargs
+            assert private["ephemeral"] and private["view"].children[0].url == binding["url"]
         finally:
             await channel.http.close()
 
@@ -134,15 +140,42 @@ def test_discord_group_bind_owner_and_slash_visibility():
                 await deliver(channel, event, command, None, send)
                 view = send.await_args.kwargs["view"]
                 assert not view.children[0].url and url not in str(view.to_components())
-                assert send.await_args.args == ("JiETNG",)
+                assert "Link your account" in send.await_args.args[0]
                 other = NS(user=NS(id=42), response=AsyncMock())
                 await view.children[0].callback(other)
-                other.response.send_message.assert_awaited_once_with("/bind", ephemeral=True)
+                assert "/bind" in other.response.send_message.await_args.args[0]
+                assert other.response.send_message.await_args.kwargs == {"ephemeral": True}
                 owner = NS(user=user, response=AsyncMock())
                 await view.children[0].callback(owner)
                 result = owner.response.send_message.await_args.kwargs
                 assert result["ephemeral"] and result["view"].children[0].url == url
         finally:
             await client.close()
+
+    asyncio.run(scenario())
+
+def test_discord_result_selection_is_private_and_owner_only():
+    async def scenario():
+        channel = NS(run=AsyncMock())
+        send = AsyncMock()
+        item = dict(type="friends", title="Friends", items=[dict(name="Player", rating=1234, friend_id="hidden")])
+        channel.run.return_value = (dict(language="en", messages=[item]), None)
+        await deliver(channel, dict(subject="12"), "friends", None, send)
+        view = send.await_args.kwargs["view"]
+        assert "hidden" not in str(view.to_components())
+        select = view.children[0]
+        assert select.options[0].label == "Player"
+        ctx = NS(user=NS(id=13, display_name="User", display_avatar=""), response=AsyncMock(),
+                 followup=AsyncMock(), id=123, guild=None, channel=NS(id=1, type=discord.ChannelType.private))
+        await select.callback(ctx)
+        assert ctx.response.send_message.await_args.kwargs["ephemeral"]
+        assert channel.run.await_count == 1
+        ctx.user.id = 12
+        channel.run.return_value = ("Done", None)
+        from unittest.mock import PropertyMock, patch
+        with patch.object(type(select), "values", new_callable=PropertyMock, return_value=["0"]):
+            await select.callback(ctx)
+        assert channel.run.await_args.args[1] == "friend-rcd hidden b50"
+        assert ctx.followup.send.await_args.kwargs["ephemeral"]
 
     asyncio.run(scenario())

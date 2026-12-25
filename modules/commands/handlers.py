@@ -32,7 +32,6 @@ from modules.platform.actions import account_action_url
 from modules.query_handlers import (
     _private_chat_warning,
     get_ranking,
-    get_user_info,
     handle_export_command,
     handle_rc_command,
     search_by_artist,
@@ -68,10 +67,6 @@ def cmd_notice(ctx):
 
 def cmd_status(ctx):
     return service_status(**bot_status_data(ctx.user_id))
-
-
-def cmd_profile(ctx):
-    return get_user_info(ctx.user_id, ctx.source_type)
 
 
 def cmd_ranking(ctx):

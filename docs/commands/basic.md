@@ -33,19 +33,6 @@ settings
 
 发送设置页链接。可修改语言、时区、背景、显示设置，并管理 Import Token。完整绑定用户与导入模式用户均可使用。仅限私聊。
 
-### profile / getme
-
-```text
-profile
-getme
-```
-
-查看当前账号资料、绑定状态与服务器版本。
-
-### unbind
-
-在 LINE 私聊发送 `unbind`，打开 Bot 返回的解绑网页并确认。链接有效期为 10 分钟；过期后重新发送 `unbind`。确认后删除 JiETNG 用户资料、Best/Recent 成绩、自定义背景及昵称缓存，无法通过 Bot 撤销。
-
 ## 数据更新
 
 ```text

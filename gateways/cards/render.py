@@ -15,7 +15,9 @@ def _render(m, lang):
             url = account_url("bind", "")
             action = (dict(type="uri", label=label, uri=url) if url
                       else dict(type="message", label=label, text="bind"))
-            reply["quickReply"] = dict(items=[dict(type="action", action=action)])
+            from .layout import account_card
+
+            return account_card(label, m["text"], action)
         return reply
     if kind == "image":
         if m.get("song_id"):

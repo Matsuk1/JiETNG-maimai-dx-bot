@@ -15,7 +15,7 @@ from .layout import (
     COLOR_WARNING,
     compact_icon_action,
     flex_text,
-    labeled_icon_action,
+    account_card,
     metric_card,
     standard_action_bubble,
     standard_bubble,
@@ -45,54 +45,31 @@ def generate_status_flex(title_text, body_text, locale=None, alt_text=None, tone
 def generate_account_action_flex(action_type, url, locale=None):
     configs = {
         "bind": {
-            "title": MESSAGE_TEXTS["sega_bind_title_text"],
             "body": MESSAGE_TEXTS["sega_bind_description_text"],
             "button": MESSAGE_TEXTS["sega_bind_button_text"],
             "alt": MESSAGE_TEXTS["sega_bind_alt_text"],
-            "accent": COLOR_BRAND,
         },
         "rebind": {
-            "title": MESSAGE_TEXTS["rebind_title_alt_text"],
             "body": MESSAGE_TEXTS["rebind_description_text"],
             "button": MESSAGE_TEXTS["rebind_button_text"],
             "alt": MESSAGE_TEXTS["rebind_title_alt_text"],
-            "accent": COLOR_BRAND,
         },
         "unbind": {
-            "title": MESSAGE_TEXTS["unbind_title_alt_text"],
             "body": MESSAGE_TEXTS["unbind_description_text"],
             "button": MESSAGE_TEXTS["unbind_button_text"],
             "alt": MESSAGE_TEXTS["unbind_title_alt_text"],
-            "accent": COLOR_DANGER,
         },
         "settings": {
-            "title": MESSAGE_TEXTS["settings_title_alt_text"],
             "body": MESSAGE_TEXTS["settings_description_text"],
             "button": MESSAGE_TEXTS["settings_button_text"],
             "alt": MESSAGE_TEXTS["settings_title_alt_text"],
-            "accent": COLOR_BRAND,
         },
     }
     config = configs[action_type]
-    title = select_text(config["title"], locale)
     body = select_text(config["body"], locale)
     button = select_text(config["button"], locale)
     alt = select_text(config["alt"], locale)
-    return standard_action_bubble(
-        title=title,
-        subtitle="JiETNG",
-        body_text=body,
-        alt_text=alt,
-        actions=[
-            labeled_icon_action(
-                button,
-                {"type": "uri", "uri": url},
-                bg_color=config["accent"],
-            )
-        ],
-        accent=config["accent"],
-        locale=locale,
-    )
+    return account_card(button, body, {"type": "uri", "uri": url}, alt, danger=action_type == "unbind")
 
 
 def generate_export_flex(locale, meta):

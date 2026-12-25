@@ -121,7 +121,9 @@ def test_qq_line_and_text_render_same_wire_data(lang, monkeypatch):
         assert qq["text"] and "hidden" not in str(qq)
         if item is search:
             assert target in qq["buttons"][0][0]["action"]["data"]
-        if item["type"] in {"account", "profile", "sync", "export"}:
+        if item["type"] == "sync":
+            assert qq_ui.results(payload, private=False)["text"] == qq["text"]
+        if item["type"] in {"account", "profile", "export"}:
             group = qq_ui.results(payload, private=False)
             assert not group.get("buttons") and not group["images"]
             assert "https://" not in group["text"] and "Music" not in group["text"]
@@ -244,6 +246,7 @@ def test_unbound_sega_action_is_not_an_authentication_failure(monkeypatch, lang)
     missing = text.segaid_error()
     assert missing["prompt"] == "bind" and "SEGA" in missing["text"]
     reply = messages(dict(language=lang, messages=[missing]))[0]
-    action = reply["quickReply"]["items"][0]["action"]
+    assert reply["type"] == "flex" and reply["contents"]["size"] == "kilo"
+    action = reply["contents"]["body"]["contents"][-1]["action"]
     assert action["type"] == "uri" and action["uri"] == "https://liff.line.me/fixture/?action=bind"
     assert "prompt" not in text.sega_auth_error()

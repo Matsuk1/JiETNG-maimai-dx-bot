@@ -7,6 +7,7 @@
   <label class="search-box">{{glyph('search')}}<input type="search" data-api-search autocomplete="off" placeholder="{{t('搜索命令、参数或用途')}}" aria-label="{{t('搜索命令、参数或用途')}}"></label>
   <div class="paper endpoints">
     {% for item in reference %}
+    {% if item.group_title %}<h3 class="line-command-heading">{{item.group_title}}</h3>{% endif %}
     <details class="endpoint" data-kind="{{item.kind}}" name="command" id="cmd-{{item.name}}">
       <summary class="setting"><b class="verb">{{item.name}}</b>
         <span>{{item.title}}{% if item.syntax and item.syntax!=item.name %}<code>{{item.syntax}}</code>{% endif %}</span>

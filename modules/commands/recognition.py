@@ -23,7 +23,6 @@ from modules.runtime.workers import image_queries
 from modules.score_recognition.recognizer import (
     build_score_crop_preview_image,
     recognize_score_image_bytes,
-    recognize_score_with_ai,
     score_recognition_needs_manual_fix,
     validate_recognized_judgement,
 )
@@ -140,15 +139,8 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
             )
         else:
             ver = get_user_field(user_id, "version", "jp") or "jp"
-            if command == "ai-rec":
-                result = recognize_score_with_ai(image_bytes, ver=ver)
-            else:
-                result = recognize_score_image_bytes(image_bytes, ver=ver)
-                result = validate_recognized_judgement(
-                    result,
-                    ver=ver,
-                    image_bytes=image_bytes,
-                )
+            result = recognize_score_image_bytes(image_bytes, ver=ver)
+            result = validate_recognized_judgement(result, ver=ver, image_bytes=image_bytes)
             result_variants = expand_score_recognition_calc_variants(result)
             if details or (
                 len(result_variants) == 1 and score_recognition_needs_manual_fix(result_variants[0])
@@ -216,12 +208,12 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
 
 def handle_recognize_command(event, cleaned_text: str) -> bool:
     command_text = cleaned_text.strip().lower()
-    command_match = re.fullmatch(r"(?P<command>ai-rec|ocr|crop)(?:\s+(?P<suffix>-details))?", command_text)
+    command_match = re.fullmatch(r"(?P<command>ocr|crop)(?:\s+(?P<suffix>-details))?", command_text)
     if not command_match:
         return False
     command = command_match.group("command")
     details = bool(command_match.group("suffix"))
-    if details and command not in {"ocr", "ai-rec"}:
+    if details and command != "ocr":
         return False
 
     user_id = event.user_id

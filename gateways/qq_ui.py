@@ -60,13 +60,16 @@ def player(data, private, subject=None):
                 and (url in (origin + "/player/settings", origin + "/player/bind")
                      or url.startswith(origin + "/account/qq/link?lang=") and "&group=1#" in url)):
             reply["buttons"] = [[button(binding["label"], url, url=True, owner=subject)]]
-            reply["heading"] = "JiETNG · " + binding["label"]
+            reply["heading"] = guide_label("bind_hint", data.get("language", "zh"))
     elif data.get("url"):
         if not private:
             return {"text": "", "images": []}
         label = data.get("label") or labels[0 if command == "settings" else 1]
         link(reply, data["url"], label, private)
-        reply["heading"] = data.get("prompt") or data.get("note") or label
+        reply["heading"] = data.get("prompt") or (
+            guide_label(command + "_hint", data.get("language", "zh")) if command in {"bind", "settings"}
+            else data.get("note") or label
+        )
     elif command == "help":
         rows = []
         for item in data.get("shortcuts", [])[:9]:
@@ -79,17 +82,19 @@ def player(data, private, subject=None):
                          button(guide_label("manual", lang), f"https://jietng.org/{lang}/guide/commands", url=True)])
         if rows:
             reply["buttons"] = rows
-    elif command in ("lang", "language") and "lang zh" in text:
-        reply["buttons"] = [
-            [button(code, "lang " + code) for code in group]
-            for group in (("zh", "zh-tw", "en"), ("ja", "ko"))
-        ]
+            if data.get("groups"):
+                reply["heading"] = "\n".join(
+                    group["title"] + " · " + "  ".join(item["name"] for item in group["items"])
+                    for group in data["groups"]
+                )
     elif data.get("songs"):
+        reply["heading"] = guide_label("songs", data.get("language", "zh"))
         reply["buttons"] = [[button(s["title"], "search-song " + s["id"])] for s in data["songs"][:5]]
         reply["text"] = "\n".join(f"{s['title']} · /search-song {s['id']}" for s in data["songs"][:5])
     elif data.get("total"):
         if not data["records"]:
             reply["text"] = text.splitlines()[0] + "\n/" + command + " 1"
+            reply["heading"] = text.splitlines()[0]
             reply["buttons"] = [[button("1", command + " 1")]]
             return reply
         offset = data["offset"]
@@ -100,6 +105,7 @@ def player(data, private, subject=None):
             if 0 <= start < data["total"]:
                 steps.append(button(label, f"{command} {start // 5 + 1}"))
         if steps:
+            reply["heading"] = "\n".join([lines[0], *visible])
             reply["buttons"] = [steps]
             visible.append(" · ".join("/" + b["action"]["data"] for b in steps))
         reply["text"] = "\n".join([lines[0], *visible])
@@ -145,10 +151,13 @@ def shortcuts(item, lang="zh"):
         mode = "record" if item.get("mode") == "record" else "song"
         suffix = "&id_use=" + item["target_profile"] if item.get("target_profile") else ""
         for song in item["items"]:
-            yield [button(song["title"], f"search-{mode} {song['id']}{suffix}")]
+            chart = song.get("type", "").upper()
+            title = (chart + " · " if chart else "") + song["title"]
+            yield [button(title, f"search-{mode} {song['id']}{suffix}")]
     elif kind == "friends":
         for friend in item["items"]:
-            yield [button(friend["name"], f"friend-rcd {friend['friend_id']} b50")]
+            title = f'{friend["rating"]} · {friend["name"]}'
+            yield [button(title, f"friend-rcd {friend['friend_id']} b50")]
     elif kind == "image" and item.get("song_id"):
         sid = item["song_id"]
         action = item["action"]["name"]
@@ -172,7 +181,7 @@ def results(data, private, subject=None):
     if data.get("player"):
         return player(data["player"], private, subject)
     if not private and any(
-        item["type"] in {"account", "profile", "export", "sync"} for item in data["messages"]
+        item["type"] in {"account", "profile", "export"} for item in data["messages"]
     ):
         return {"text": PRIVATE_ONLY.get(data.get("language"), PRIVATE_ONLY["zh"]), "images": []}
     messages = data["messages"]
@@ -193,6 +202,12 @@ def results(data, private, subject=None):
             link(reply, item["file"]["url"], item["file"]["fmt"].upper(), private)
             reply["heading"] = reply["text"].splitlines()[0]
     rows = [row for item in messages for row in shortcuts(item, data["language"])]
+    if len(messages) == 1 and rows and len(rows) <= 5:
+        # The plain version still carries copyable commands if QQ rejects keyboards.
+        if item["type"] in ("friends", "search", "songs") and not (
+            item["type"] == "songs" and item["page"] * 15 < item["total"]
+        ):
+            reply["heading"] = item.get("title") or guide_label("songs", data["language"])
     if len(messages) == 1 and item["type"] == "notice" and rows:
         notice = item["notice"]
         if not notice.get("button") or len(rows[0]) > (2 if notice.get("voting_enabled") else 0):

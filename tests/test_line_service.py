@@ -348,6 +348,12 @@ def test_line_sync_shortcuts_and_song_detail(client, monkeypatch):
             line.core, "line", operation="command", subject=UID, scope="user", text="update"
         )
         execute.reset_mock()
+    line.process(dict(event, type="message", message=dict(text="sync"),
+                      source=dict(type="group", groupId="room", userId=UID)))
+    execute.assert_called_once_with(
+        line.core, "line", operation="command", subject=UID, scope="group", conversation="room", text="update"
+    )
+    execute.reset_mock()
     result = dict(language="ja", command="song", songs=[dict(id="abc123", title="Flare", type="dx")])
     monkeypatch.setattr(line, "core", Mock(return_value=Mock(status_code=200, json=lambda: result)))
     execute.return_value = dict(messages=[{"type": "text", "text": "Flare"}], language="ja")

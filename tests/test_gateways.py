@@ -166,10 +166,10 @@ def test_line_menu_command_and_help_stay_in_gateway(client, monkeypatch):
     for command in ("home", "/menu", "/refreshmenu"):
         core.reset_mock()
         line.process(dict(event, type="message", message={"text": command}))
-        core.assert_called_once_with("channels/line", subject=uid, text="lang", private=True, refresh_menu=True)
+        core.assert_called_once_with("channels/line", subject=uid, text="refreshmenu", private=True, refresh_menu=True)
     line.send.assert_not_called()
     line.process(dict(event, type="postback", postback={"data": "help refreshmenu"}))
     assert core.call_args.args == ("channels/line",)
-    assert core.call_args.kwargs["text"] == "lang"
+    assert core.call_args.kwargs["text"] == "refreshmenu"
     assert line.send.call_args.kwargs["messages"][0]["type"] == "flex"
     assert "local-token" not in str(core.call_args_list)

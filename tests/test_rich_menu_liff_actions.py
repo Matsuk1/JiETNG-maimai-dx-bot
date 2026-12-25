@@ -26,7 +26,7 @@ def test_account_buttons_are_liff_uri_actions():
     }
     assert start[1]["data"] == "notice"
     assert profile[0]["uri"].endswith("?action=settings")
-    assert [a.get("data") for a in profile] == [None, "friends", "player:help", "notice", "player:lang"]
+    assert [a.get("data") for a in profile] == [None, "friends", "player:help", "notice"]
 
 
 def test_query_actions_prefill_only_the_prefix():

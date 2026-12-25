@@ -44,10 +44,12 @@ def test_account_and_status_cards_use_shared_layout():
         message = generate_account_action_flex(kind, 'https://example.test/action')
         bubble = message["contents"]
         assert bubble['type'] == 'bubble'
-        action_row = bubble['footer']['contents'][0]
-        icon_action = action_row['contents'][-1]
-        assert icon_action['action']['uri'] == 'https://example.test/action'
-        assert icon_action['contents'][0]['text'] == '→'
+        assert bubble['size'] == 'kilo'
+        assert 'footer' not in bubble
+        button = bubble['body']['contents'][-1]
+        assert button['action']['uri'] == 'https://example.test/action'
+        assert button['contents'][0]['text'] == button['action']['label']
+        assert button['contents'][0]['align'] == 'center'
     for tone in ('info', 'success', 'error'):
         message = generate_status_flex('Status', 'Body', tone=tone)
-        assert message["contents"]['body']['contents'][0]['contents'][0]['text'] == 'Status'
+        assert [row['text'] for row in message['contents']['body']['contents']] == ['Status', 'Body']

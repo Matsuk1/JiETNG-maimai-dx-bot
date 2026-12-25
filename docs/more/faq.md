@@ -88,7 +88,7 @@ Bot 交互语言与成绩图片语言分开：JP 图片为日文，INTL 为英�
 
 ## `ocr` 可以代替导入吗？
 
-不可以。`ocr`、`ocr -details`、`fix-rcd` 用于判定分析，不写入 Best/Recent。保存成绩需要 `maimai update` 或 Import Token 上传。
+不可以。`ocr`、`ocr -details`、`fix-ocr` 用于判定分析，不写入 Best/Recent。保存成绩需要 `maimai update` 或 Import Token 上传。
 
 ## 新用户的 Import Token 从哪里来？
 

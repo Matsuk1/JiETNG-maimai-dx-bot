@@ -277,7 +277,10 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
             assert not any(n.get("type") == "message" or n.get("data","").startswith("help ") for n in walk(card))
             assert any(n.get("clipboardText") for n in walk(card))
         codes = {n["clipboardText"] for n in walk(menu) if "clipboardText" in n}
-        assert {"sync", "rcd Last Samurai", "rcds 14+ 2", "rand 14+", "fr 1 b50"} <= codes
+        assert "menu" in {n.get("clipboardText") for n in walk(menu["contents"]["contents"][-1])}
+        assert menu["quickReply"]["items"][0]["action"]["type"] == "location"
+        assert not {"ai-rec", "ai-ocr", "lang", "login", "profile", "crop"} & {c.split()[0] for c in codes}
+        assert {"sync", "rank", "rcd Last Samurai", "rcds 14+ 2", "rand 14+", "fr 1 b50"} <= codes
         assert not {"record", "records", "random", "friend-rcd", "update"} & {c.split()[0] for c in codes}
         assert {f"prog 14 sss {flag}" for flag in ("-uc", "-up", "-c")} <= codes
         assert parse_action("help filters")["topic"] in HELP_TOPICS
@@ -299,3 +302,16 @@ def test_notice_and_tip_keep_the_same_localized_action():
         expected = {'type': kind, field: value, 'label': 'Open →'}
         for payload in (notice, tip):
             assert any(node.get('action') == expected for node in walk(payload))
+
+def test_song_navigation_is_one_row_and_vote_actions_have_no_empty_footer():
+    page = songs.generate_song_list_flex("zh", "Songs", [dict(id="000001", title="Song")],
+                                         2, "artist", "Example", total=35)
+    controls = page["contents"]["body"]["contents"][-1]
+    assert controls["layout"] == "horizontal"
+    actions = [box["contents"][0]["action"] for box in controls["contents"]]
+    assert actions[0]["data"] == "artist Example 1"
+    assert actions[1]["type"] == "uri"
+    assert actions[2]["data"] == "artist Example 3"
+    notice = notices.generate_notice_flex(dict(content="Test", voting_enabled=True, id="news"), "zh")
+    assert "footer" not in notice["contents"]
+    assert len(notice["contents"]["body"]["contents"][-1]["contents"]) == 2

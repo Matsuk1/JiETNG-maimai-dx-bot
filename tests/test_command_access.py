@@ -72,8 +72,7 @@ def recognize(monkeypatch):
 @pytest.mark.parametrize(
     'text,command,flex',
     [
-        ('ai-rec', 'ai-rec', False),
-        ('AI-REC -details', 'ai-rec', True),
+        ('OCR -details', 'ocr', True),
         ('ocr', 'ocr', False),
         ('crop', 'crop', False),
     ],
@@ -95,16 +94,11 @@ def test_routes_explicit_recognition_commands(monkeypatch, recognize, text, comm
     )
 
 
-def test_denied_ai_request_does_not_enter_queue(monkeypatch, recognize):
-    monkeypatch.setenv('JIETNG_AI_REC_ALLOWED_USERS', '')
-    event = SimpleNamespace(
-        user_id='user', source_type='user',
-        quoted_message_id='image',
-        reply_token='reply',
-    )
-    assert recognize.handle_recognize_command(event, 'ai-rec')
+@pytest.mark.parametrize("text", ["ai-rec", "AI-REC -details", "ai-ocr", "ai-ocr -details"])
+def test_removed_ai_commands_do_not_enter_queue(recognize, text):
+    assert not recognize.handle_recognize_command(SimpleNamespace(), text)
     recognize.enqueue_command_task.assert_not_called()
-    recognize.smart_reply.assert_called_once()
+    recognize.smart_reply.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -169,7 +163,7 @@ def test_generated_fix_command_round_trip():
 
 
 def test_comma_percentage_and_legacy_chart_suffix():
-    command = '\n'.join(['fix-rcd Alpha [DX]', '100,5000%', *(['1/2/3/4/5'] * 5)])
+    command = '\n'.join(['fix-ocr Alpha [DX]', '100,5000%', *(['1/2/3/4/5'] * 5)])
     title, score, rows = parse_fix_record_command(command)
     assert (title, score) == ('Alpha', 100.5)
     assert rows['break']['miss'] == 5
@@ -177,17 +171,17 @@ def test_comma_percentage_and_legacy_chart_suffix():
 
 @pytest.mark.parametrize('achievement', ['102%', '-1', 'nan', '99.12345%'])
 def test_invalid_fix_achievement(achievement):
-    command = '\n'.join(['fix-rcd Alpha', achievement, *(['0/0/0/0/0'] * 5)])
+    command = '\n'.join(['fix-ocr Alpha', achievement, *(['0/0/0/0/0'] * 5)])
     with pytest.raises(ValueError, match='achievement'):
         parse_fix_record_command(command)
 
 
 def test_invalid_fix_rows_and_non_commands():
-    for command in ('', 'fix-rcd-help', 'info Alpha'):
+    for command in ('', 'fix-ocr-help', 'info Alpha'):
         assert parse_fix_record_command(command) is None
     with pytest.raises(ValueError, match='five judgement rows'):
-        parse_fix_record_command('fix-rcd Alpha\n100%')
-    command = '\n'.join(['fix-rcd Alpha', '100%', '1/2/3/4', *(['0/0/0/0/0'] * 4)])
+        parse_fix_record_command('fix-ocr Alpha\n100%')
+    command = '\n'.join(['fix-ocr Alpha', '100%', '1/2/3/4', *(['0/0/0/0/0'] * 4)])
     with pytest.raises(ValueError, match='slash-separated integers'):
         parse_fix_record_command(command)
 
@@ -224,3 +218,35 @@ def test_level_list_and_scores_are_separate(monkeypatch):
         route.handler(SimpleNamespace(user_id="self", id_use="self", mai_ver="jp", mai_ver_use="jp", text=text))
     listing.assert_awaited_once_with("self", "self", "13+", ver="jp")
     records.assert_awaited_once_with("self", "self", "13.6", "jp", 1)
+
+@pytest.mark.parametrize("provider", ["line", "qq", "discord"])
+@pytest.mark.parametrize("text", ["sync", "update", "maimai update"])
+def test_public_sync_is_sender_only(monkeypatch, provider, text):
+    from unittest.mock import AsyncMock
+    from modules.commands import web_tasks
+    from modules.commands.registry import CORE_COMMANDS
+    from modules.platform import control
+    from shared.channel_protocol import chat_command
+
+    event = dict(scope="group", subject="sender", mentioned=True, text=text)
+    decision = control.match({}, event, "zh", provider=provider)
+    assert decision.name == "maimai_update" and decision.allowed and not decision.reply
+    rules = {"maimai_update": dict(control.DEFAULT, group=False)}
+    assert not control.match(rules, event, "zh", provider=provider).allowed
+    command = next(cmd for cmd in CORE_COMMANDS if cmd.name == decision.name)
+    assert command.try_match(chat_command(decision.text)) is not None
+    assert dispatch._mention_error(command, SimpleNamespace(has_other_mention=True)) is not None
+    ctx = SimpleNamespace(user_id="sender", source_type="group", mai_ver="intl", reply_token="reply")
+    sync = AsyncMock(return_value=dict(success=True, rating=15800, func_status={"Best Records":True, "User Info":True}))
+    image = AsyncMock()
+    reply = Mock()
+    monkeypatch.setattr(web_tasks, "sync_maimai_user_data", sync)
+    monkeypatch.setattr(web_tasks, "get_user", lambda _: {})
+    monkeypatch.setattr(web_tasks, "sync_result", lambda **kwargs: {"type": "sync"})
+    monkeypatch.setattr(web_tasks, "track_event", Mock())
+    monkeypatch.setattr(web_tasks, "smart_reply", reply)
+    monkeypatch.setattr(web_tasks, "generate_records", image)
+    command.handler(ctx)
+    sync.assert_awaited_once_with("sender", "intl")
+    image.assert_not_awaited()
+    assert reply.call_args.args[2] == [{"type": "sync"}]

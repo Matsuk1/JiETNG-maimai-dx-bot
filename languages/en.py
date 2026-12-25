@@ -207,7 +207,7 @@ TEXTS["main"] = {
     'candidates_failed': 'Failed to fetch the account list. Please try again later.',
     'constant_out_of_range': 'Constant {level} is out of range. Please enter a value between 1.0 and 15.0.',
     'constant_precision': 'Constant {level} is invalid. Only one decimal place is allowed (e.g., 13.2).',
-    'correction_format_body': 'Use 7 lines: fix-rcd TITLE, achievement, then TAP, HOLD, SLIDE, TOUCH, '
+    'correction_format_body': 'Use 7 lines: fix-ocr TITLE, achievement, then TAP, HOLD, SLIDE, TOUCH, '
     'and BREAK. Each row must be CP/PF/GR/GD/MS.',
     'correction_format_title': 'Invalid Correction Format',
     'fields_required': 'Please fill in all fields.',
@@ -293,12 +293,6 @@ TEXTS["command_help"] = {
     'Format: put the filter at the end; omit it to show full completion.\n'
     '示例: plate 真極\n'
     'plate 真極 -uc',
-    'profile': '命令: profile\n'
-    '说明: Show your JiETNG account profile, including binding status, server, and language '
-    'settings.\n'
-    '参数: No arguments: send profile as-is.\n'
-    'Restriction: private chat only to avoid exposing personal information.\n'
-    '示例: profile',
     'random_song': 'rand [level]\nrand\nrand 13+\nrand 13.6',
     'ranking': '命令: rank [jp|intl]\n'
     '说明: Show the global DX Rating ranking.\n'
@@ -319,8 +313,7 @@ TEXTS["command_help"] = {
     '参数: No arguments: send refreshmenu as-is.\n'
     "Restriction: only affects the sender's Rich Menu.\n"
     '示例: refreshmenu',
-    'score_recognition': '命令: ocr [-details]\n说明: Uses local OCR to recognize scores. Returns a result image after validation, or the original OCR data and a copyable correction command if correction fails. Never calls AI automatically; use ai-rec for AI recognition.\n参数: Reply to a score image. Optional: -details to return a Flex card.\n示例: ocr\nocr -details',
-    'ai_score_recognition': '命令: ai-rec [-details]\n说明: Uses Codex AI to recognize the original score image and returns a result image after validation.\n参数: Reply to a score image. Optional: -details to return a Flex card.\nRestriction: requires AI recognition access. Regular ocr does not call AI.\n示例: ai-rec\nai-rec -details',
+    'score_recognition': 'ocr [-details]\nReply to a score screenshot with ocr. Add -details for the judgement breakdown. If validation fails, edit and send the fix-ocr template.',
     'search_by_artist': '命令: artist <keyword> [page]\n'
     '说明: Search songs by artist name.\n'
     '参数: Required: <keyword>; text after artist is matched against artist names, '
@@ -366,7 +359,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\nRecent plays',
     'song': 'song L9\nSearch by title',
     'friend_rcd': 'fr 1 b50\nFriend scores',
-    'lang': 'lang\nChange language',
     'notice': 'notice\nLatest notice',
     'status': '命令: status\n'
     '说明: Show bot service status, including uptime, task queues, and system resources.\n'

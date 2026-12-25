@@ -270,30 +270,10 @@ def generate_update_result_flex(
     failed_statuses = {func_name: status for func_name, status in func_status.items() if not status}
     tz_str = format_timezone_string(timezone)
     accent = COLOR_SUCCESS if success else COLOR_DANGER
+    title = select_text(texts['title_success'] if success else texts['title_error'], language=lang)
     body_contents = [
-        standard_product_header(
-            select_text(texts['title_success'] if success else texts['title_error'], language=lang),
-            "JiETNG",
-            accent=accent,
-        ),
-        {
-            "type": "box",
-            "layout": "vertical",
-            "spacing": "sm",
-            "contents": metric_grid(
-                [
-                    metric_card(
-                        f"{select_text(texts['update_time_label'], language=lang)} {tz_str}",
-                        update_time,
-                    ),
-                    metric_card(
-                        select_text(texts['elapsed_time_label'], language=lang),
-                        elapsed_str,
-                        value_color=accent,
-                    ),
-                ]
-            ),
-        },
+        flex_text(title, size="md", color=accent, weight="bold"),
+        flex_text(f"{update_time} {tz_str} · {elapsed_str}", size="xs", color=COLOR_TEXT_SECONDARY, margin="sm"),
     ]
     if failed_statuses:
         failed_rows = []
@@ -316,7 +296,7 @@ def generate_update_result_flex(
     body_contents.extend(tip_ad_boxes(lang, tips))
 
     alt_text = texts['alt_text_success'] if success else texts['alt_text_error']
-    bubble = standard_bubble(body_contents)
+    bubble = standard_bubble(body_contents, "mega" if failed_statuses or tips else "kilo")
     return flex_message(
         alt_text=select_text(alt_text, language=lang),
         contents=bubble,
@@ -526,9 +506,9 @@ def generate_friend_buttons(locale, alt_text, friend_list, group_size=None):
             "size": "mega",
             "header": standard_header_box(
                 alt_text,
-                f"Page {page_num}/{total_pages} · {len(group)} friends",
+                f"{page_num} / {total_pages}" if total_pages > 1 else None,
             ),
-            "body": {"type": "box", "layout": "vertical", "contents": friend_rows, "paddingAll": "16px"},
+            "body": {"type": "box", "layout": "vertical", "contents": friend_rows, "paddingAll": "14px"},
         }
 
         bubbles.append(bubble)

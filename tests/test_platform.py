@@ -332,7 +332,6 @@ def test_all_locales_web_and_line(app):
             assert f'lang="{html_lang}"' in page.text
         with app.test_request_context("/"):
             for name in (
-                "lang",
                 "help",
                 "b50",
                 "recent",
@@ -354,7 +353,8 @@ def test_all_locales_web_and_line(app):
                 assert len(json.dumps(flex["contents"], ensure_ascii=False).encode()) < (50000 if name=="help" else 30000)
                 assert flex["type"] == "flex" and flex["contents"]["type"] == ("carousel" if name=="help" else "bubble")
                 assert sub not in flex["altText"]
-    assert channels.execute("line", sub, "lang ko")["language"] == "ko"
+    assert c.post("/player/language", data=dict(language="ko", csrf_token=csrf(c.get("/")))).status_code == 204
+    assert channels.execute("line", sub, "help")["language"] == "ko"
     assert '<html lang="ko">' in c.get("/").text
 
 
@@ -440,16 +440,12 @@ def test_channel_command_contract_and_async_isolation(app, monkeypatch):
         ("help", dict(text="commands")),
         ("help", dict(operation="action", action=dict(name="help", topic="calc_notes"))),
         ("calculation", dict(text="calc 100 10 20 30 5")),
-        ("profile", dict(text="getme")),
-        ("status", dict(text="getme", scope="group", conversation="g")),
     ]:
         responses = [send(p, **fields) for p in providers]
         assert all(r.status_code == 200 and r.headers["Cache-Control"] == "no-store" for r in responses)
         first = responses[0].json
         assert all(r.json == first for r in responses)
         assert first["language"] == "ko" and first["messages"][0]["type"] == kind
-        if kind == "profile":
-            assert first["messages"][0]["account_id"] == aid
         assert messages(first)[0]["type"] == "flex" and view(first)["text"]
         for key in ("contents", "altText", "quickReply", "line.me", *subjects.values()):
             assert key not in str(first)
@@ -494,7 +490,7 @@ def test_first_line_login_over_https(app, monkeypatch, language):
     monkeypatch.setenv("JIETNG_PUBLIC_URL", origin)
     subject = "U" + secrets.token_hex(16)
     assert accounts.by_identity("line", subject) is None
-    channels.execute("line", subject, "lang " + language)
+    store.change("INSERT INTO channel_locales VALUES (%s,%s)", (store.digest("line:" + subject), language))
     code = channels.login_ticket("line", subject, None)
     parts = urlsplit(f"{origin}/enter?lang={language}#{code}")
     assert parts.query == "lang=" + language and len(parts.fragment) == 43
@@ -617,7 +613,7 @@ def test_player_navigation_and_motion(app, monkeypatch):
     origin = f"http://127.0.0.1:{server.server_port}"
     monkeypatch.setenv("JIETNG_PUBLIC_URL", origin)
     subject = "U" + secrets.token_hex(16)
-    channels.execute("line", subject, "lang en")
+    store.change("INSERT INTO channel_locales VALUES (%s,%s)", (store.digest("line:" + subject), "en"))
     login = origin + "/enter?lang=en#" + channels.login_ticket("line", subject, None)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -1774,7 +1770,7 @@ def test_console_policy_and_private_inbox(app, monkeypatch):
     current=c.get("/admin/core/rules/qq").json
     url="/admin/core/rules/qq"
     update=dict(revision=current["revision"],rules={
-        "profile":dict(enabled=False),
+        "status":dict(enabled=False),
         "best50":dict(prefix="!",aliases=["成绩"],mention=True,help={"zh":"查分帮助"}),
         "help":dict(help={"zh":"欢迎使用"}),
         "song_info":dict(aliases=["查询 {arg}"])})
@@ -1788,9 +1784,9 @@ def test_console_policy_and_private_inbox(app, monkeypatch):
         assert control.match(rules,dict(text="查询 song",scope="user"),"zh").text=="info song"
         assert not control.match(rules,dict(text="/b50",scope="user"),"zh").allowed
         assert control.match(rules,dict(text="!b50-help",scope="user"),"zh").reply=="查分帮助"
-        assert control.match({},dict(text="profile",scope="user"),"zh").allowed
+        assert control.match({},dict(text="status",scope="user"),"zh").allowed
         data=dict(scope="group",conversation=secrets.token_hex(12),subject=secrets.token_hex(8),
-                  text="getme",message_id="1",display=dict(sender="Alice",title="测试群聊",picture="https://a.qlogo.cn/g"))
+                  text="status",message_id="1",display=dict(sender="Alice",title="测试群聊",picture="https://a.qlogo.cn/g"))
         auth={"Authorization":"Bearer "+"q"*32}
         res=c.post("/internal/v3/channels/qq/commands",headers=auth,json=data)
         assert res.json["suppressed"]
@@ -2334,7 +2330,7 @@ def test_qq_private_links_and_shares_account(app, monkeypatch):
     assert "解除 QQ 机器人关联" in settings and 'href="/account/qq"' not in settings
     assert "QQ Bot" in settings.split(">客户端</h2>")[1]
     assert "聊天客户端" not in settings and ">登录方式</h2>" not in settings
-    for cmd in ("rebind", "update", "export json"):
+    for cmd in ("rebind", "export json"):
         decision = control.match({}, dict(scope="group", text=cmd), "zh", provider="qq")
         assert "私聊" in decision.reply
 
@@ -2518,7 +2514,7 @@ def test_qq_group_cannot_execute_account_writes_even_without_dashboard(app, monk
     monkeypatch.setattr(control, "outgoing", Mock())
     # Channel routes are mounted only when a key exists at app creation.
     client = create_app().test_client()
-    for command in ("update", "maimai update", "rebind", "unbind", "export xml", "成绩导出 json"):
+    for command in ("rebind", "unbind", "export xml", "成绩导出 json"):
         response = client.post(
             "/internal/v3/channels/qq/commands",
             headers={"Authorization": "Bearer " + key},
@@ -2600,7 +2596,7 @@ def test_discord_channel_binding_respects_group_policy(app, monkeypatch, dashboa
         assert run("bind")["suppressed"]
         assert run("!connect", "/commands")["player"]["discord_bind"]["url"].endswith("?to=bind")
         rules.clear()
-    for cmd in ("settings", "export json", "update"):
+    for cmd in ("settings", "export json"):
         assert control.match({}, dict(payload, text=cmd), "zh", provider="discord").reply
     assert not control.match({}, dict(payload, text="bind"), "zh", provider="qq", player=True).reply
     from modules.user_db import update_user_field

@@ -8,7 +8,7 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | --- | --- |
 | `bind` | 关联当前客户端。已关联时可继续绑定游戏，已绑定游戏则打开账号设置 |
 | `settings` | 打开账号设置，调整偏好、更换绑定、解绑或管理客户端 |
-| `sync` | 同步成绩 |
+| `sync` | 同步本人已绑定的游戏成绩。支持私聊和群聊，群聊仅显示同步状态 |
 | `recent` | 最近游玩，发 `recent 2` 查看第 2 页 |
 | `song L9` | 按曲名搜索 |
 | `rcd Last Samurai` | 查自己的单曲成绩 |
@@ -24,7 +24,6 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 
 首次在 QQ 私聊发送 `bind` 后，点开专属链接，在官网登录或注册并确认关联。链接限本人使用，15 分钟内有效，不能重复使用。LINE 和 Discord 从各自的授权页进入。Discord 也可在频道里 @机器人发送 `bind`，频道内显示按钮，仅发起人点击后会收到授权入口。
 
-**附近机厅**仅在 LINE 直接发送位置消息时触发。QQ 官方机器人和 Discord 没有公开的原生位置消息字段。无需输入经纬度。
 
 ## 成绩图
 
@@ -57,12 +56,17 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | 进度筛选 | `prog 14 sss -uc`、`plate 真極 -up`。在末尾三选一，省略显示全部。`-uc` 未达成（含未游玩）、`-up` 未游玩、`-c` 已完成 |
 | 好友成绩和排名 | `fr 1 b50`、`rank`、`rank jp`、`rank intl` |
 | Rating 和判定分值 | `rc 13.6`、`calc 500 50 80 20 30`，数字依次为 TAP、HOLD、SLIDE、TOUCH、BREAK |
-| 图片工具 | `ocr -details`、`ai-rec`（需权限）、`ai-rec -details`、`crop`、`info`。校正使用机器人返回的 `fix-rcd` 模板 |
-| 资料、语言、服务状态 | `profile`、`lang zh`、`status`。语言另有 `zh-tw`、`ja`、`ko`、`en` |
+| 图片工具 | `ocr -details`、`info`。校正使用机器人返回的 `fix-ocr` 模板 |
+| 服务状态 | `status` |
 | 私聊导出 | `export json`、`export xml` |
 
 ## 旧入口如何处理
 
 - `link` 合并到 `bind`，`rebind` 和 `unbind` 转到 `settings`。发命令本身不会解除绑定或删除成绩。
-- `account` 归入 `settings`，`sync` 和 `maimai update` 归入 `sync`。统一使用前缀，例如 `info L9`、`record L9`、`prog 14 sss`、`plate 真極`。截图识别改用 `ocr`。
+- `account` 归入 `settings`，`update` 和 `maimai update` 归入 `sync`。统一使用前缀，例如 `info L9`、`record L9`、`prog 14 sss`、`plate 真極`。截图识别改用 `ocr`。
 - 文字缩写包括 `rcd`（record）、`rcds`（records）、`rand`（random）、`fr`（friend-rcd）。Discord 可通过 `/jietng` 使用这些缩写。
+
+## LINE 专属
+
+- `menu` 刷新当前账号的菜单。
+- 发送位置消息即可查询附近机厅。

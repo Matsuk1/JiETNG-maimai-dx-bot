@@ -45,8 +45,6 @@ class Channel:
             in {
                 "settings",
                 "bind",
-                "language",
-                "lang",
                 "song",
                 "scores",
                 "recent",
@@ -59,6 +57,9 @@ class Channel:
             if result.get("discord_bind") or (result.get("prompt") and result.get("url")):
                 return result, None
             if result.get("url"):
+                if result.get("command") in ("bind", "settings"):
+                    from shared.chat_guide import label
+                    return dict(result, prompt=label(result["command"] + "_hint", result["language"])), None
                 return result["note"], result["url"]
             if result.get("groups"):
                 return result, None
@@ -82,6 +83,6 @@ class Channel:
             action = await self.post("", dict(event, text="bind", private=event["scope"] == "user"))
             if action.get("url") or action.get("discord_bind"):
                 return dict(action, prompt=view(result)["text"]), None
-        if any(m["type"] == "notice" for m in result["messages"]):
+        if any(m["type"] in ("notice", "friends", "search") for m in result["messages"]):
             return result, None
         return view(result)["text"], None

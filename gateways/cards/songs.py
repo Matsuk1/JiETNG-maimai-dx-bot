@@ -113,7 +113,7 @@ def _song_list_message(title, subtitle, rows):
             "type": "box",
             "layout": "vertical",
             "contents": rows,
-            "paddingAll": "16px",
+            "paddingAll": "14px",
             "backgroundColor": COLOR_SURFACE,
         },
         "styles": {"body": {"backgroundColor": COLOR_SURFACE}},
@@ -199,7 +199,6 @@ def generate_song_list_flex(
 
     start = (page - 1) * page_size
     end = start + page_size
-    has_next = end < total
 
     page_songs = matching_songs if paged else matching_songs[start:end]
     song_rows = []
@@ -215,42 +214,24 @@ def generate_song_list_flex(
             )
         )
 
-    # 翻页按钮
-    if has_next:
-        song_rows.append({"type": "separator", "margin": "sm"})
-        next_page = page + 1
-        song_rows.append(
-            pill_action_box(
-                f"Next Page ({next_page}/{total_pages})",
-                {
-                    "type": "postback",
-                    "label": f"Next Page ({next_page}/{total_pages})",
-                    "data": f"{command_prefix} {query} {next_page}",
-                    "displayText": f"{command_prefix} {query} {next_page}",
-                },
-                bg_color=COLOR_BRAND,
-                margin="md",
-            )
-        )
-
-    # 跳转按钮（多页时显示）
     if total_pages > 1:
         jump_text = f"{command_prefix} {query} "
-        song_rows.append(
-            pill_action_box(
-                f"Go to ... (1~{total_pages})",
-                {
-                    "type": "uri",
-                    "label": f"Go to ... (1~{total_pages})",
-                    "uri": f"https://line.me/R/oaMessage/{LINE_ACCOUNT_ID}/?{quote(jump_text)}",
-                },
-                bg_color=COLOR_BRAND_SOFT,
-                text_color=COLOR_BRAND,
-                margin="sm",
-            )
-        )
+        controls = [pill_action_box(
+            f"{page} / {total_pages}",
+            {"type": "uri", "uri": f"https://line.me/R/oaMessage/{LINE_ACCOUNT_ID}/?{quote(jump_text)}"},
+            bg_color=COLOR_BRAND_SOFT, text_color=COLOR_BRAND,
+        )]
+        for target, icon in ((page - 1, "←"), (page + 1, "→")):
+            if 1 <= target <= total_pages:
+                command = jump_text + str(target)
+                controls.insert(0 if target < page else len(controls), pill_action_box(
+                    f"{icon} {target}" if target < page else f"{target} {icon}",
+                    {"type": "postback", "data": command, "displayText": command},
+                ))
+        song_rows.append({"type": "box", "layout": "horizontal", "spacing": "sm",
+                          "margin": "md", "contents": controls})
 
-    return _song_list_message(title, f"Page {page}/{total_pages} · {total} songs", song_rows)
+    return _song_list_message(title, None, song_rows)
 
 
 def generate_rc_flex(level: float, rc_data: list, locale=None):
@@ -343,8 +324,8 @@ def generate_rc_flex(level: float, rc_data: list, locale=None):
     bubble = {
         "type": "bubble",
         "size": "mega",
-        "header": standard_header_box(title_text, "Rating Constant", accent=COLOR_BRAND),
-        "body": {"type": "box", "layout": "vertical", "contents": content_rows, "paddingAll": "16px"},
+        "header": standard_header_box(title_text),
+        "body": {"type": "box", "layout": "vertical", "contents": content_rows, "paddingAll": "14px"},
     }
 
     return flex_message(alt_text=title_text, contents=bubble)

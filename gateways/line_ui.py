@@ -2,6 +2,8 @@
 
 import re
 
+from shared.chat_guide import label as guide_label
+
 from shared.channel_protocol import ACCOUNT_ALIASES, SONG_ID_PATTERN
 
 CODES = ("zh", "zh-tw", "ja", "ko", "en")
@@ -16,7 +18,6 @@ COPY = {
     ),
     "copy": ("复制关联码", "複製連結碼", "コードをコピー", "코드 복사", "Copy code"),
     "recent": ("最近成绩", "最近成績", "プレイ履歴", "최근 기록", "Recent"),
-    "lang": ("语言", "語言", "言語", "언어", "Language"),
     "bind": ("绑定账号", "綁定帳號", "アカウント連携", "계정 연동", "Link Account"),
     "settings": ("设置", "設定", "設定", "설정", "Settings"),
     "sync": ("同步成绩", "同步成績", "スコアを更新", "기록 동기화", "Sync"),
@@ -30,7 +31,7 @@ COPY = {
     "more": ("更多命令", "更多指令", "コマンドを見る", "더 보기", "All commands"),
     "error": ("操作未完成", "操作未完成", "処理できません", "작업 실패", "Action incomplete"),
 }
-ACTIONS = {**ACCOUNT_ALIASES, "scores": "b50", "language": "lang", "maimai update": "sync"}
+ACTIONS = {**ACCOUNT_ALIASES, "scores": "b50", "maimai update": "sync"}
 
 
 def command(event):
@@ -48,7 +49,7 @@ def command(event):
     if text in ACTIONS:
         return ACTIONS[text]
     if re.fullmatch(
-        r"(settings|bind|help|sync|lang|b50|recent|song|lang (zh|zh-tw|ja|ko|en)|(b50|recent) [0-9]{1,2})",
+        r"(settings|bind|help|sync|b50|recent|song|(b50|recent) [0-9]{1,2})",
         text,
     ):
         return text
@@ -75,10 +76,10 @@ def button(label, cmd=None, *, primary=False, custom=None):
     return box(
         [text(label, "sm", "#FFFFFF" if primary else "#923B20", weight="bold", align="center", wrap=True)],
         action=custom or action(label, cmd),
-        backgroundColor="#20201D" if primary else "#F6EFE8",
-        cornerRadius="12px",
-        paddingTop="13px",
-        paddingBottom="13px",
+        backgroundColor="#A84D31" if primary else "#F6EFE8",
+        cornerRadius="8px",
+        paddingTop="10px",
+        paddingBottom="10px",
         paddingStart="8px",
         paddingEnd="8px",
         justifyContent="center",
@@ -108,12 +109,11 @@ def view(data):
     controls = []
     if data.get("failed"):
         return [dict(type="text", text=data["text"][:4700])]
-    elif cmd == "lang":
-        title = tr("lang")
-        for i, label in enumerate(("简体中文", "繁體中文", "日本語", "한국어", "English")):
-            controls.append(
-                button(("✓ " if i == index else "") + label, "lang " + CODES[i], primary=i == index)
-            )
+    elif cmd in ("bind", "settings") and data.get("url"):
+        from .cards.layout import account_card
+
+        return [account_card(tr(cmd), data.get("prompt") or guide_label(cmd + "_hint", data["language"]),
+                             dict(type="uri", uri=data["url"]))]
     elif data.get("url") or data.get("code"):
         title = tr(cmd)
         body = [text(data.get("prompt") or data["note"], wrap=True)] if data["note"] != title or data.get("prompt") else []
@@ -226,15 +226,15 @@ def view(data):
             return [dict(type="text", text=data["text"][:4700])]
     else:
         return [dict(type="text", text=data["text"][:4700])]
-    compact = cmd in {"bind", "settings", "lang"}
+    compact = cmd in {"bind", "settings"}
     content = box(
         [
-            text(title, "lg" if compact else "xl", weight="bold", wrap=True),
+            text(title, "md" if compact else "lg", weight="bold", wrap=True),
             *body,
         ],
-        backgroundColor="#F4F1E9",
+        backgroundColor="#FFFDF9",
         spacing="md",
-        paddingAll="14px" if compact else "18px",
+        paddingAll="12px" if compact else "14px",
     )
     bubble = dict(type="bubble", size="kilo" if compact else "mega", body=content)
     if controls:
@@ -252,13 +252,12 @@ def group_welcome():
     # Group events do not identify an account or its preferred locale.
     content = box(
         [
-            text("JiETNG", "xl", weight="bold"),
-            text(" / ".join(COPY["help"]), wrap=True),
+            text("JiETNG", "md", weight="bold"),
             button("help", custom=dict(type="message", label="help", text="help"), primary=True),
         ],
-        backgroundColor="#F4F1E9",
+        backgroundColor="#FFFDF9",
         spacing="md",
-        paddingAll="18px",
+        paddingAll="12px",
     )
     return [
         dict(

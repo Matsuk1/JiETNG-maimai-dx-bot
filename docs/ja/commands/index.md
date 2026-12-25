@@ -16,7 +16,6 @@ description: JiETNG の maimai B50、スコア管理、レート内訳、プレ�
 | `bind` | SEGA 連携または Import Token モードのリンクを作成 |
 | `rebind` | SEGA パスワード、サーバー、Aime を更新 |
 | `settings` | 設定と Import Token 管理 |
-| `profile` / `getme` | プロフィールと連携状態 |
 | `unbind` | 保存データを削除 |
 | `maimai update` / `update` | maimai NET から同期 |
 | `export json` / `export xml` | 加工済み成績を出力 |
@@ -85,9 +84,8 @@ description: JiETNG の maimai B50、スコア管理、レート内訳、プレ�
 | コマンド | 説明 |
 |---|---|
 | `ocr` / `ocr -details` | リザルト画像を引用し、判定分析の画像 / カードを表示 |
-| `crop` | 引用画像の切り抜き領域を表示 |
 | `info`（画像引用） | 曲名を認識して楽曲検索 |
-| `fix-rcd 曲名`（複数行） | 判定修正テンプレートを送信 |
+| `fix-ocr 曲名`（複数行） | 判定修正テンプレートを送信 |
 | `refreshmenu` | LINE メニューを無返信で更新 |
 
 `unbind` は Web 確認ページを開きます。2 回目の確認テキストは不要です。`friends` / `friend-rcd` は個別チャット・SEGA 連携が必要。`prog` は曲カテゴリにも対応。ランキングは参加許可済み JiETNG ユーザーが対象で、メンション検索は相手の設定に従います。`lv` は本人のデータ、本人専用操作で他人をメンションすると拒否されます。
