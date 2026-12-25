@@ -1,12 +1,13 @@
 import os
 import re
+import unicodedata
 
+from modules.catalog import song_stats
 from modules.config_loader import PLATES_DIR, VERSIONS_DIR
 from modules.i18n import image_language, image_text
 from modules.images.composition import compose_generated_images, resize_by_width
 from modules.images.records import cover_html, difficulty_color
 from modules.images.skins import DEFAULT_USER_SKIN, skinnable
-from modules.score_rules import JUDGEMENT_ROWS
 
 
 def _song_text(key, language):
@@ -57,7 +58,7 @@ def _render_basic_info_image(song_json, language="en"):
 
 def _generate_song_table_image(song_json, scale_width=1.5, scale_height=2.0, language="en"):
     from modules.images.renderer import render_template
-    from modules.score_rules import DIFFICULTY_LABELS
+    from shared.score_rules import DIFFICULTY_LABELS
 
     header_keys = (
         "chart_type",
@@ -83,82 +84,36 @@ def _generate_song_table_image(song_json, scale_width=1.5, scale_height=2.0, lan
         values += [notes.get(key) or "-" for key in ("total", "tap", "hold", "slide", "touch", "break")]
         values += ["✓" if regions.get(key) else "✕" for key in ("jp", "intl", "usa")]
         rows.append((difficulty_color(sheet.get("difficulty", "")), values))
-    from modules.record_manager import get_single_ra
-
-    thresholds = [("SSS+", 100.5), ("SSS", 100.0), ("SS+", 99.5), ("SS", 99.0), ("S+", 98.0), ("S", 97.0)]
     rating_rows = []
     for difficulty in ("expert", "master", "remaster"):
         for sheet in song_json["sheets"]:
             if sheet.get("difficulty") != difficulty:
                 continue
             constant = sheet.get("internalLevelValue")
-            ratings = [
-                get_single_ra(constant, score) if isinstance(constant, (int, float)) and constant > 0 else "—"
-                for _, score in thresholds
-            ]
             rating_rows.append(
                 dict(
                     label=DIFFICULTY_LABELS[difficulty],
                     color=difficulty_color(difficulty),
                     text_color="#72148d" if difficulty == "remaster" else "white",
                     designer=sheet.get("noteDesigner") or "—",
-                    ratings=ratings,
+                    ratings=song_stats.ratings(constant),
                 )
             )
-    from modules.score_calculator import get_note_score
-
     loss_cards = []
     for difficulty in ("master", "remaster"):
         for sheet in song_json["sheets"]:
             if sheet.get("difficulty") != difficulty:
                 continue
-            counts = sheet.get("noteCounts") or {}
-            notes = {key: counts.get(key) or 0 for key in JUDGEMENT_ROWS}
-            scores = get_note_score(notes)
-            if not scores:
+            stats = song_stats.losses(sheet.get("noteCounts") or {})
+            if not stats:
                 continue
-            normal = [
-                (
-                    key.upper(),
-                    notes.get(key, 0),
-                    [
-                        scores.get(f"{key}_{judgement}") if notes.get(key) else None
-                        for judgement in ("great", "good", "miss")
-                    ],
-                )
-                for key in ("tap", "hold", "slide", "touch")
-            ]
-            breaks = [
-                (label, scores.get(f"break_{key}") if notes.get("break") else None)
-                for label, key in (
-                    ("P1", "high_perfect"),
-                    ("P2", "low_perfect"),
-                    ("G1", "high_great"),
-                    ("G2", "middle_great"),
-                    ("G3", "low_great"),
-                    ("GOOD", "good"),
-                    ("MISS", "miss"),
-                )
-            ]
-            tap_loss = scores.get("tap_great", 0)
-            tolerance = (
-                [
-                    (target, int(allowed / tap_loss))
-                    for target, allowed in (("100.5000%", 0.5), ("100.0000%", 1.0))
-                ]
-                if tap_loss > 0 and notes.get("tap")
-                else []
-            )
             loss_cards.append(
                 dict(
                     label=DIFFICULTY_LABELS[difficulty],
                     level=sheet.get("internalLevelValue"),
                     color=difficulty_color(difficulty),
                     text_color="#72148d" if difficulty == "remaster" else "white",
-                    normal=normal,
-                    breaks=breaks,
-                    break_count=notes.get("break", 0),
-                    tolerance=tolerance,
+                    **stats,
                 )
             )
     # Fractional tracks include the border in the original total width.
@@ -171,7 +126,7 @@ def _generate_song_table_image(song_json, scale_width=1.5, scale_height=2.0, lan
         headers=[_song_text(f"headers.{key}", language) for key in header_keys],
         rows=rows,
         rating_rows=rating_rows,
-        thresholds=thresholds,
+        thresholds=song_stats.THRESHOLDS,
         loss_cards=loss_cards,
         loss_texts={
             key: _song_text(f"note_loss.{key}", language)
@@ -188,7 +143,7 @@ def _generate_song_table_image(song_json, scale_width=1.5, scale_height=2.0, lan
 def _makeup_played_data(played_data, song_json, language="en"):
     from modules.images.records import cover_html, thumbnail_html
     from modules.images.renderer import render_template
-    from modules.score_rules import DIFFICULTY_LABELS
+    from shared.score_rules import DIFFICULTY_LABELS
 
     records = {record.get('difficulty'): record for record in played_data}
     # Only charts in the song definition get slots. Never invent Re:MASTER.
@@ -266,7 +221,7 @@ def generate_version_list(songs_json, version_info=None, ver="jp"):
             )
         )
     info = version_info or {}
-    title = info.get("version") or ""
+    title = unicodedata.normalize("NFC", info.get("version") or "")
     match = re.search(r"（(.+?)）|\((.+?)\)", info.get("abbr") or "")
     kanji = (match.group(1) or match.group(2)) if match else None
     plate_order = {"極": 0, "将": 1, "神": 2, "舞舞": 3}

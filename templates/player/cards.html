@@ -1,0 +1,25 @@
+{% set colors={'basic':'#3a9a5b','advanced':'#d39a1c','expert':'#d9505a','master':'#9254c4','remaster':'#b98ad8','utage':'#b3579d'} %}
+{% macro scores(rows,offset=0) %}
+<ul class="rec-grid">
+{% for r in rows %}
+<li>
+<a href="{{url_for('player.score',title=r.name,type=r.type,diff=r.difficulty,friend=friend_id or None,member=game_key or None,play=r.play_index if r.play_index is defined else None)}}" data-score-sheet aria-haspopup="dialog" class="rec-card" style="--diff:{{colors.get(r.difficulty,'#b3579d')}}" data-font-common>
+<span class="rec-card-top">
+<span class="rec-cover"><img alt="" src="{{'/jackets/' ~ r.cover_name if r.cover_name and r.cover_name!='UNKNOWN' else '/static/cover-fallback.svg'}}" loading="lazy"></span>
+<span class="rec-card-tags"><span class="rec-card-line"><span class="rec-type rec-type-{{r.type}}">{{r.type|upper}}</span><span class="rec-rank">#{{r.position or loop.index+offset}}</span></span>
+<span class="rec-diff">{{'Re:MASTER' if r.difficulty=='remaster' else r.difficulty|upper}} {{'%.1f'|format(r.internalLevelValue|float)}}</span></span>
+</span>
+<span class="rec-title">{{r.name}}</span>
+{% set score=('%.4f'|format(r.score|replace('%','')|float)).split('.') %}
+<span class="rec-ach-row"><span class="rec-ach">{{score[0]}}<small>.{{score[1]}}%</small></span>
+{% if r.score_icon in ['d','c','b','bb','bbb','a','aa','aaa','s','sp','ss','ssp','sss','sssp'] %}<img class="rec-score-rank" src="/static/icon/score/{{r.score_icon}}.png" alt="{{r.score_icon|upper}}">{% endif %}</span>
+<span class="rec-card-foot rec-score-footer"><span class="rec-clear-group">
+{% for kind,badge,valid in [('combo',r.combo_icon,['fc','fcp','ap','app']),('sync',r.sync_icon,['sync','fs','fsp','fdx','fdxp'])] %}
+{% if badge in valid %}<img class="rec-clear-icon" src="/static/icon/{{kind}}/{{badge}}.png" alt="{{badge|upper}}">{% else %}<span class="rec-clear-icon rec-clear-placeholder"></span>{% endif %}
+{% endfor %}
+</span><span class="rec-dx"><span class="rec-dx-stars">{% for _ in range(r.dx_star|default(0)|int) %}<i class="rec-dx-star"></i>{% endfor %}</span><span class="rec-dx-score">{{r.dx_score|replace(' ','')}}</span></span>
+{% if r.type!="utage" %}<span class="rec-inline-rating"><span class="rec-rating">{{r.ra}}</span><small>Rating</small></span>{% endif %}</span>
+</a></li>
+{% else %}<li>{{t('暂无成绩')}}</li>{% endfor %}
+</ul>
+{% endmacro %}

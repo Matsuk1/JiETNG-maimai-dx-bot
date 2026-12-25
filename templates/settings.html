@@ -1,533 +1,16 @@
-<!DOCTYPE html>
-<html lang="{{ user_language or default_language }}">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"/>
-  <title id="page-title">設定 | JiETNG</title>
-  <link rel="icon" type="image/png" href="/static/pics/logo.png">
-  {% include 'common_styles.html' %}
-
-  <style media="not all">
-    body {
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 56px 24px;
-      padding-top: calc(56px + env(safe-area-inset-top));
-      min-height: 100vh;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 520px;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      padding: 42px 34px 34px;
-      box-shadow: var(--shadow-lg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    h2 {
-      text-align: center;
-      font-size: 28px;
-      font-weight: 750;
-      color: var(--text-color);
-      margin-bottom: 32px;
-      letter-spacing: 0;
-      line-height: 1.16;
-    }
-
-    .settings-header {
-      position: relative;
-      min-height: 40px;
-      margin-bottom: 32px;
-    }
-
-    .settings-header h2 {
-      margin-bottom: 0;
-    }
-
-    #submit-btn {
-      position: absolute;
-      top: -4px;
-      right: 0;
-      display: none;
-      padding: 10px 16px;
-      background: var(--info-color);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition-base);
-      box-shadow: var(--shadow-sm);
-    }
-
-    #submit-btn.visible {
-      display: block;
-    }
-
-    #submit-btn:hover {
-      background: var(--accent-hover);
-      box-shadow: var(--shadow-md);
-    }
-
-    #submit-btn:active {
-      transform: scale(0.98);
-    }
-
-    /* Toggle switch */
-    .toggle-switch {
-      position: relative;
-      display: inline-block;
-      width: 51px;
-      height: 31px;
-      flex-shrink: 0;
-    }
-
-    .toggle-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .toggle-slider {
-      position: absolute;
-      cursor: pointer;
-      inset: 0;
-      background: rgba(120, 120, 128, 0.22);
-      border-radius: 31px;
-      transition: background var(--transition-base);
-    }
-
-    .toggle-slider::before {
-      content: '';
-      position: absolute;
-      width: 27px;
-      height: 27px;
-      left: 2px;
-      bottom: 2px;
-      background: #fff;
-      border-radius: 50%;
-      transition: transform var(--transition-base);
-      box-shadow: 0 3px 8px rgba(0,0,0,0.18);
-    }
-
-    .toggle-switch input:checked + .toggle-slider {
-      background: var(--success-color);
-    }
-
-    .toggle-switch input:checked + .toggle-slider::before {
-      transform: translateX(20px);
-    }
-
-    /* 背景图选择面板 */
-    .bg-grid {
-      display: flex;
-      gap: 8px;
-      padding: 12px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
-    }
-
-    .bg-grid::-webkit-scrollbar {
-      height: 4px;
-    }
-
-    .bg-grid::-webkit-scrollbar-thumb {
-      background: var(--border-color);
-      border-radius: 2px;
-    }
-
-    .bg-option {
-      position: relative;
-      border-radius: var(--radius-md);
-      overflow: hidden;
-      cursor: pointer;
-      border: 2px solid var(--border-color);
-      transition: border-color var(--transition-base);
-      aspect-ratio: 9 / 16;
-      flex: 0 0 90px;
-    }
-
-    .bg-option.selected {
-      border-color: var(--accent-color);
-      box-shadow: 0 0 0 4px var(--accent-light);
-    }
-
-    .bg-option img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .bg-option .check-mark {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: var(--accent-color);
-      color: #fff;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: bold;
-    }
-
-    .bg-option.selected .check-mark {
-      display: flex;
-    }
-
-    .bg-option .bg-delete-btn {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      width: 100%;
-      border: 0;
-      background: var(--danger-color);
-      color: #fff;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 10px;
-      text-align: center;
-      padding: 2px 0;
-    }
-
-    .bg-preview {
-      position: relative;
-      height: 150px;
-      margin: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      background: var(--input-bg);
-    }
-
-    .bg-preview::before,
-    .bg-preview::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-    }
-
-    .bg-preview::before {
-      background-image: var(--preview-bg, none);
-      background-size: cover;
-      background-position: center;
-      background-repeat: no-repeat;
-      filter: blur(var(--preview-blur, 20px));
-    }
-
-    .bg-preview::after {
-      background: rgba(255, 255, 255, var(--preview-overlay, 0.31));
-    }
-
-    .bg-preview.disabled::before {
-      background-image: none;
-    }
-
-    .bg-preview-card {
-      position: absolute;
-      left: 24px;
-      right: 24px;
-      top: 50%;
-      z-index: 1;
-      height: 58px;
-      transform: translateY(-50%);
-      border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.88);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .bg-hint {
-      padding: 8px 12px;
-      font-size: 12px;
-      color: var(--text-tertiary);
-    }
-
-    .range-control {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-      max-width: 260px;
-    }
-
-    .range-control input[type="range"] {
-      flex: 1;
-      min-width: 0;
-      accent-color: var(--accent-color);
-    }
-
-    .range-value {
-      min-width: 28px;
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
-
-    .bind-type-help {
-      display: none;
-      color: var(--text-tertiary);
-      font-size: 11px;
-      line-height: 1.45;
-    }
-
-    .bind-type-help.active {
-      display: flex;
-    }
-
-    /* ファイルアップロード */
-    .upload-area {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 20px 16px;
-      border: 1px dashed var(--border-hover);
-      border-radius: var(--radius-lg);
-      margin: 12px;
-      cursor: pointer;
-      transition: border-color var(--transition-base), background var(--transition-base);
-    }
-
-    .upload-area:hover {
-      border-color: var(--accent-color);
-      background: var(--accent-light);
-    }
-
-    .upload-area .upload-icon {
-      font-size: 28px;
-      color: var(--text-tertiary);
-    }
-
-    .upload-area .upload-text {
-      font-size: 13px;
-      color: var(--text-secondary);
-      text-align: center;
-    }
-
-    .upload-area .upload-text-sub {
-      font-size: 11px;
-      color: var(--text-tertiary);
-    }
-
-    .upload-area.has-file {
-      border-color: var(--success-color);
-      background: rgba(52, 199, 89, 0.05);
-    }
-
-    .upload-area.has-file .upload-icon {
-      color: var(--success-color);
-    }
-
-    .upload-area input[type="file"] {
-      display: none;
-    }
-
-    .upload-btn {
-      display: none;
-      width: calc(100% - 24px);
-      margin: 0 12px 12px;
-      padding: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #fff;
-      background: var(--accent-color);
-      border: none;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: opacity var(--transition-base);
-    }
-
-    .upload-btn:hover {
-      opacity: 0.85;
-    }
-
-    .upload-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    /* 加载遮罩 */
-    #loading-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: var(--surface-bg);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      z-index: 9999;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #loading-overlay.active {
-      display: flex;
-    }
-
-    #loading-overlay .spinner {
-      width: 56px;
-      height: 56px;
-      border: 4px solid var(--border-color);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .token-panel {
-      margin-top: 28px;
-      background: var(--card-bg);
-    }
-
-    .perm-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .token-panel .list-panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .token-help {
-      max-width: 280px;
-      color: var(--text-tertiary);
-      font-size: 11px;
-      font-weight: 500;
-      line-height: 1.45;
-      text-align: right;
-    }
-
-    .token-action-btn {
-      appearance: none;
-      -webkit-appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--accent-color);
-      font: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 1.2;
-      padding: 4px 0;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .token-action-btn:hover {
-      opacity: 0.75;
-    }
-
-    .token-action-btn:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-    }
-
-    .token-result {
-      display: none;
-    }
-
-    .token-result.active {
-      display: flex;
-    }
-
-    .token-result .list-item-info {
-      gap: 6px;
-    }
-
-    .token-value {
-      width: 100%;
-      color: var(--text-secondary);
-      font-size: 12px;
-      line-height: 1.45;
-      word-break: break-all;
-      user-select: all;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    }
-
-    .token-empty {
-      padding: 12px 16px;
-      color: var(--text-tertiary);
-      font-size: 13px;
-      background: var(--card-bg);
-    }
-
-    @media (max-width: 600px) {
-      body {
-        padding: 16px;
-        padding-top: calc(16px + env(safe-area-inset-top));
-      }
-
-      .container {
-        padding: 34px 22px 24px;
-      }
-
-      h2 {
-        font-size: 24px;
-      }
-
-      .settings-header {
-        margin-bottom: 24px;
-      }
-
-      #submit-btn {
-        top: -6px;
-        padding: 9px 13px;
-        font-size: 13px;
-      }
-
-      .token-panel .list-panel-header {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .token-help {
-        max-width: none;
-        text-align: left;
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
-</head>
-<body class="user-portal portal-settings-page">
-  <div id="loading-overlay"><div class="spinner"></div></div>
+{% extends 'player/account_page.html' %}
+{% block editor_content %}
+  {% macro trash_icon() -%}
+    <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 6.5h18M9 6.5V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M5.5 6.5l.8 12.4A2.2 2.2 0 0 0 8.5 21h7a2.2 2.2 0 0 0 2.2-2.1l.8-12.4M10 10.5v6.3m4-6.3v6.3"/>
+    </svg>
+  {%- endmacro %}
+  <template id="trash-template">{{ trash_icon() }}</template>
   <div class="container portal-card portal-settings-card">
-    <header class="portal-brandbar">
-      <div class="ui-brand" aria-label="JiETNG">
-        <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-        <span class="ui-brand-copy"><span class="ui-brand-name">JiETNG</span><span class="ui-brand-context">Account</span></span>
-      </div>
-      <span class="ui-pill">Connected</span>
-    </header>
-    <div class="settings-header">
-      <h2 id="page-heading">設定</h2>
-      <button type="submit" id="submit-btn" form="settings-form" aria-label="保存" title="保存">
-        <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>
-      </button>
-    </div>
     <form method="POST" id="settings-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
-      <div class="list-panel portal-section" style="margin-bottom: 20px;">
+      <div class="list-panel portal-section preferences-general">
         <div class="list-item">
           <label for="language" id="label-language">言語</label>
           <select id="language" name="language" required>
@@ -536,10 +19,6 @@
             {% endfor %}
           </select>
         </div>
-        <div class="list-item bind-type-help active" id="language-platform-hint">
-          言語設定は LINE 以外の外部プラットフォームには反映されない場合があります。
-        </div>
-
         <div class="list-item">
           <label for="timezone" id="label-timezone">タイムゾーン</label>
           <select id="timezone" name="timezone" required>
@@ -574,22 +53,21 @@
         </div>
       </div>
 
-      <section class="list-panel portal-section" id="appearance-settings" aria-labelledby="skin-section-title" style="margin-bottom: 20px;">
+      <section class="list-panel portal-section" id="appearance-settings" aria-labelledby="skin-section-title">
         <div class="list-panel-header" id="skin-section-title">スキンと背景</div>
-        <div class="list-item">
-          <label for="image_skin" id="label-image-skin">スキン</label>
-          <select id="image_skin" name="image_skin" onchange="updateSkinSettings()">
-            {% for supports_bg in [true, false] %}
-              <optgroup data-uses-background="{{ 'true' if supports_bg else 'false' }}" label="{{ '背景画像を使用' if supports_bg else '背景画像なし' }}">
-                {% for skin in image_skins if skin.uses_background == supports_bg %}
-                  <option value="{{ skin.id }}" data-uses-background="{{ 'true' if skin.uses_background else 'false' }}" {% if skin.id == image_skin %}selected{% endif %}>{{ skin.label }}</option>
-                {% endfor %}
-              </optgroup>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="list-item"><span class="list-item-meta" id="skin-background-note"></span></div>
-        <div class="list-item">
+        <fieldset class="skin-choices" aria-labelledby="skin-section-title" aria-describedby="skin-background-note">
+          {% for skin in image_skins|sort(attribute="uses_background") %}
+          <label class="skin-choice">
+            <input type="radio" name="image_skin" value="{{ skin.id }}" data-uses-background="{{ 'true' if skin.uses_background else 'false' }}" {% if skin.id == image_skin %}checked{% endif %} onchange="updateSkinSettings()">
+            <span class="skin-sample {{ 'with-image' if skin.uses_background }}" aria-hidden="true">
+              <span class="sample-score"><i></i><i></i><i></i></span>
+            </span>
+            <span class="skin-name">{{ skin.label }}<svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <p id="skin-background-note" aria-live="polite"></p>
+        <div class="list-item" id="bg-toggle-row" hidden>
           <label for="bg_enabled_toggle" id="label-bg-enabled">背景画像を使用</label>
           <label class="toggle-switch">
             <input type="checkbox" id="bg_enabled_toggle" {% if bg_enabled %}checked{% endif %} onchange="toggleBgEnabled(this.checked)">
@@ -597,22 +75,15 @@
           </label>
         </div>
 
-        <div id="bg-settings-area" {% if not bg_enabled %}style="display: none;"{% endif %}>
+        <div id="bg-settings-area" hidden>
           <div class="bg-preview" id="bg-preview"><div class="bg-preview-card"></div></div>
-          <div class="list-item">
-            <label for="bg_blur" id="label-bg-blur">背景ぼかし</label>
-            <div class="range-control">
-              <input type="range" id="bg_blur" name="bg_blur" min="0" max="40" step="1" value="{{ bg_blur | default(20) }}" oninput="updateBgBlurValue(this.value)" />
-              <span class="range-value" id="bg-blur-value">{{ bg_blur | default(20) }}</span>
-            </div>
+          {% for field, maximum, setting in [('blur', 40, bg_blur|default(20)), ('overlay', 120, bg_overlay|default(40))] %}
+          <div class="range-control">
+            <label for="bg_{{field}}" id="label-bg-{{field}}">{{'背景ぼかし' if field=='blur' else '背景フェード'}}</label>
+            <output for="bg_{{field}}" class="range-value" id="bg-{{field}}-value">{{setting}}</output>
+            <input type="range" id="bg_{{field}}" name="bg_{{field}}" min="0" max="{{maximum}}" step="1" value="{{setting}}">
           </div>
-          <div class="list-item">
-            <label for="bg_overlay" id="label-bg-overlay">背景フェード</label>
-            <div class="range-control">
-              <input type="range" id="bg_overlay" name="bg_overlay" min="0" max="120" step="1" value="{{ bg_overlay | default(40) }}" oninput="updateBgOverlayValue(this.value)" />
-              <span class="range-value" id="bg-overlay-value">{{ bg_overlay | default(40) }}</span>
-            </div>
-          </div>
+          {% endfor %}
           <div class="bg-hint" style="display:flex; justify-content:space-between; align-items:center;">
             <span id="bg-hint-text">選択しない場合、すべての背景からランダムに選ばれます。</span>
             <span id="bg-count-text" style="flex-shrink:0; margin-left:8px;">{{ user_bg_files | length }}/{{ bg_files | length }}</span>
@@ -626,7 +97,7 @@
               <button type="button" class="bg-delete-btn delete-custom-bg-btn portal-icon-action portal-icon-danger"
                       aria-label="削除" title="削除"
                       onclick='event.stopPropagation(); deleteCustomBg({{ file | tojson }}, this)'>
-                <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path></svg>
+                {{ trash_icon() }}
               </button>
               {% endif %}
             </div>
@@ -651,7 +122,7 @@
         </div>
       </section>
 
-      <div class="list-panel portal-section" style="margin-bottom: 20px;">
+      <div class="list-panel portal-section">
         <div class="list-panel-header" id="privacy-panel-title">プライバシー設定</div>
         <div class="list-item">
           <div class="list-item-info">
@@ -659,21 +130,18 @@
             <span class="list-item-meta" id="meta-mention-score-query">他のユーザーがあなたをメンションして成績を表示できます。</span>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" name="allow_mention_score_query" value="1" {% if allow_mention_score_query %}checked{% endif %}>
+            <input type="checkbox" aria-labelledby="label-mention-score-query" name="allow_mention_score_query" value="1" {% if allow_mention_score_query %}checked{% endif %}>
             <span class="toggle-slider"></span>
           </label>
         </div>
-      </div>
 
-      <div class="list-panel portal-section" style="margin-bottom: 20px;">
-        <div class="list-panel-header" id="ranking-panel-title">ランキング設定</div>
         <div class="list-item">
           <div class="list-item-info">
             <span class="list-item-label" id="label-global-ranking">総合ランキングに参加</span>
-            <span class="list-item-meta" id="meta-global-ranking">rank / ranking の総合ランキングに表示されます。</span>
+            <span class="list-item-meta" id="meta-global-ranking">総合ランキングで他のプレイヤーに順位が公開されます。</span>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" name="participate_global_ranking" value="1" {% if participate_global_ranking %}checked{% endif %}>
+            <input type="checkbox" aria-labelledby="label-global-ranking" name="participate_global_ranking" value="1" {% if participate_global_ranking %}checked{% endif %}>
             <span class="toggle-slider"></span>
           </label>
         </div>
@@ -684,43 +152,12 @@
 
     </form>
 
-    {% if perm_list is defined and perm_list %}
-    <section class="list-panel portal-section permission-panel">
-      <div class="list-panel-header" id="perm-panel-title">アクセス権限の管理</div>
-      {% for item in perm_list %}
-      <div class="list-item" id="perm-item-{{ item.token_id }}">
-        <div class="list-item-info">
-          <span class="list-item-label {% if item.is_owner %}dim{% endif %}">{{ item.note }}</span>
-          <span class="list-item-meta">{{ item.token_id }}</span>
-        </div>
-        {% if item.is_owner %}
-        <div class="perm-actions">
-          <span class="badge perm-owner-label">作成者</span>
-          <button class="btn-danger portal-icon-action portal-icon-danger"
-                  onclick="revokePermission('{{ item.token_id }}', this)"
-                  id="perm-btn-{{ item.token_id }}" aria-label="撤廃" title="撤廃">
-            <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path></svg>
-          </button>
-        </div>
-        {% else %}
-        <button class="btn-danger portal-icon-action portal-icon-danger"
-                onclick="revokePermission('{{ item.token_id }}', this)"
-                id="perm-btn-{{ item.token_id }}" aria-label="撤廃" title="撤廃">
-          <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path></svg>
-        </button>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </section>
-    {% endif %}
-
-    <div class="list-panel token-panel portal-section">
-      <div class="list-panel-header">
+    <details class="list-panel token-panel portal-section" {% if request.args.get('entry') == 'imports' %}open{% endif %}>
+      <summary class="list-panel-header">
         <span id="import-token-title">成績インポートToken</span>
-        <span class="token-help" id="import-token-help">
-          外部ツールから加工済みの成績JSONをJiETNGへアップロードするためのTokenです。
-        </span>
-      </div>
+        <svg viewBox="0 0 24 24" class="portal-action-icon" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <p class="token-help" id="import-token-help"></p>
       <div class="list-item token-result" id="import-token-result">
         <div class="list-item-info">
           <span class="list-item-label" id="import-token-result-title">Token（今回のみ表示）</span>
@@ -754,17 +191,17 @@
               <span class="list-item-meta">{{ item.token_id }} · {{ item.created_at or "-" }}{% if item.last_used %} · last {{ item.last_used }}{% endif %}</span>
             </div>
             {% if item.revoked %}
-            <div class="perm-actions">
+            <div class="token-actions">
               <span class="badge import-token-revoked-label">Revoked</span>
               <button type="button" class="btn-danger import-token-delete-btn portal-icon-action portal-icon-danger"
                       onclick="deleteImportToken('{{ item.token_id }}', this)" aria-label="削除" title="削除">
-                <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path></svg>
+                {{ trash_icon() }}
               </button>
             </div>
             {% else %}
             <button type="button" class="btn-danger import-token-revoke-btn portal-icon-action portal-icon-danger"
                     onclick="revokeImportToken('{{ item.token_id }}', this)" aria-label="撤廃" title="撤廃">
-              <svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path></svg>
+              {{ trash_icon() }}
             </button>
             {% endif %}
           </div>
@@ -773,14 +210,13 @@
           <div class="token-empty" id="import-token-empty">まだTokenはありません。</div>
         {% endif %}
       </div>
-    </div>
+    </details>
   </div>
 
   <script>
     const defaultLanguage = {{ default_language | tojson }};
     const translations = {{ i18n_catalog('web.settings') | tojson }};
 
-    const permTranslations = {{ i18n_catalog('web.settings_permissions') | tojson }};
 
     function translationFor(catalog, lang) {
       return catalog[lang] || catalog[defaultLanguage] || Object.values(catalog)[0];
@@ -798,6 +234,7 @@
       if (!form) return data;
       form.querySelectorAll('input, select, textarea').forEach(el => {
         if (!el.name || el.type === 'file' || el.name === 'csrf_token') return;
+        if (el.type === 'radio' && !el.checked) return;
         if (el.type === 'checkbox') {
           data[el.name || el.id] = el.checked ? '1' : '0';
         } else {
@@ -811,7 +248,9 @@
       const btn = document.getElementById('submit-btn');
       if (!btn || !initialSettingsSnapshot) return;
       const current = JSON.stringify(getSettingsSnapshot());
-      btn.classList.toggle('visible', current !== initialSettingsSnapshot);
+      const dirty = current !== initialSettingsSnapshot;
+      btn.classList.toggle('visible', dirty || btn.disabled);
+      if (dirty) document.getElementById('settings-saved').hidden = true;
     }
 
     function captureInitialSettingsSnapshot() {
@@ -825,7 +264,7 @@
 
     function updateBgPreview() {
       const preview = document.getElementById('bg-preview');
-      if (!preview) return;
+      if (!preview || document.getElementById('bg-settings-area').hidden) return;
       const enabled = document.getElementById('bg_enabled_hidden').value === '1';
       const file = selectedBgFiles[0] || document.querySelector('.bg-option img')?.alt || '';
       const image = Array.from(document.querySelectorAll('.bg-option img')).find(el => el.alt === file);
@@ -852,19 +291,15 @@
     }
 
     function updateSkinSettings(lang = document.getElementById('language').value || defaultLanguage) {
-      const selected = document.getElementById('image_skin').selectedOptions[0];
+      const selected = document.querySelector('input[name=image_skin]:checked');
       const supportsBackground = selected?.dataset.usesBackground === 'true';
       const t = translationFor(translations, lang);
       document.getElementById('skin-section-title').textContent = t.skinSection;
-      document.getElementById('label-image-skin').textContent = t.labelSkin;
-      document.querySelectorAll('#image_skin optgroup').forEach(group => {
-        group.label = group.dataset.usesBackground === 'true' ? t.skinUsesBackground : t.skinNoBackground;
-        group.hidden = !group.children.length;
-      });
+      document.getElementById('bg-toggle-row').hidden = !supportsBackground;
       document.getElementById('skin-background-note').textContent = supportsBackground ? t.skinBackgroundHint : t.skinNoBackgroundHint;
       document.getElementById('bg_enabled_toggle').disabled = !supportsBackground;
       const enabled = document.getElementById('bg_enabled_hidden').value === '1';
-      document.getElementById('bg-settings-area').style.display = supportsBackground && enabled ? '' : 'none';
+      document.getElementById('bg-settings-area').hidden = !(supportsBackground && enabled);
       updateBgPreview();
       updateSaveButtonVisibility();
     }
@@ -872,33 +307,36 @@
     function toggleBgEnabled(checked) {
       document.getElementById('bg_enabled_hidden').value = checked ? '1' : '0';
       updateSkinSettings();
-      updateBgPreview();
-      updateSaveButtonVisibility();
     }
 
-    function updateBgBlurValue(value) {
-      document.getElementById('bg-blur-value').textContent = value;
-      updateBgPreview();
-      updateSaveButtonVisibility();
+    function syncSlider(input) {
+      const percent = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+      input.style.setProperty('--fill', percent * 100 + '%');
+      input.closest('.range-control').querySelector('output').value = input.value;
     }
 
-    function updateBgOverlayValue(value) {
-      document.getElementById('bg-overlay-value').textContent = value;
+    const sliders = document.querySelectorAll('#bg-settings-area input[type=range]');
+    sliders.forEach(input => {
+      syncSlider(input);
+      input.addEventListener('input', () => {
+        syncSlider(input);
+        updateBgPreview();
+      });
+    });
+    window.addEventListener('pageshow', () => {
+      sliders.forEach(syncSlider);
       updateBgPreview();
-      updateSaveButtonVisibility();
-    }
+    });
 
     function updateLanguage(lang) {
+      document.documentElement.lang = lang;
       const t = translationFor(translations, lang);
-      document.getElementById('page-title').textContent = t.pageTitle;
-      document.getElementById('page-heading').textContent = t.heading;
+      updatePortalHeader(lang);
       document.getElementById('label-language').textContent = t.labelLanguage;
-      document.getElementById('language-platform-hint').textContent = t.languagePlatformHint;
       document.getElementById('label-timezone').textContent = t.labelTimezone;
       document.getElementById('label-bg-enabled').textContent = t.labelBgEnabled;
       updateSkinSettings(lang);
       document.getElementById('privacy-panel-title').textContent = t.privacyPanelTitle;
-      document.getElementById('ranking-panel-title').textContent = t.rankingPanelTitle;
       document.getElementById('label-mention-score-query').textContent = t.labelMentionScoreQuery;
       document.getElementById('meta-mention-score-query').textContent = t.metaMentionScoreQuery;
       document.getElementById('label-global-ranking').textContent = t.labelGlobalRanking;
@@ -926,8 +364,8 @@
       if (uploadBtn) uploadBtn.textContent = t.uploadBtn;
       document.getElementById('submit-btn').setAttribute('aria-label', t.submitBtn);
       document.getElementById('submit-btn').title = t.submitBtn;
+      document.querySelector('#submit-btn span').textContent = t.submitBtn;
       updateImportTokenPanel(lang);
-      updatePermPanel(lang);
     }
 
     function updateImportTokenPanel(lang) {
@@ -971,52 +409,6 @@
       });
     }
 
-    function updatePermPanel(lang) {
-      const pt = translationFor(permTranslations, lang);
-      const panelTitle = document.getElementById('perm-panel-title');
-      if (panelTitle) panelTitle.textContent = pt.panelTitle;
-      document.querySelectorAll('.perm-owner-label').forEach(el => el.textContent = pt.ownerLabel);
-      document.querySelectorAll('[id^="perm-btn-"]').forEach(el => {
-        if (!el.disabled) {
-          el.setAttribute('aria-label', pt.revokeBtn);
-          el.title = pt.revokeBtn;
-        }
-      });
-    }
-
-    async function revokePermission(tokenId, btn) {
-      const lang = document.getElementById('language').value || defaultLanguage;
-      const pt = translationFor(permTranslations, lang);
-      if (!confirm(pt.revokeConfirm)) return;
-
-      btn.disabled = true;
-      try {
-        const res = await fetch('/linebot/perms/revoke', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            perm_token: '{{ perm_token | default("") }}',
-            token_id: tokenId,
-          }),
-        });
-        if (res.ok) {
-          const item = document.getElementById('perm-item-' + tokenId);
-          if (item) {
-            const panel = item.closest('.list-panel');
-            item.remove();
-            // パネル内にアイテムがなくなったら非表示
-            if (panel && !panel.querySelector('.list-item')) panel.remove();
-          }
-        } else {
-          alert(pt.revokeError);
-          btn.disabled = false;
-        }
-      } catch (e) {
-        alert(pt.revokeError);
-        btn.disabled = false;
-      }
-    }
-
     function settingsToken() {
       return new URLSearchParams(window.location.search).get('token') || '';
     }
@@ -1034,9 +426,7 @@
     }
 
     function portalTrashIcon() {
-      return '<svg class="portal-action-icon" viewBox="0 0 24 24" aria-hidden="true">'
-        + '<path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"></path>'
-        + '</svg>';
+      return document.getElementById('trash-template').innerHTML;
     }
 
     async function createImportToken() {
@@ -1046,7 +436,7 @@
       const noteInput = document.getElementById('import-token-note');
       const note = (noteInput && noteInput.value ? noteInput.value : '').trim();
       if (!note) {
-        alert(t.importTokenNoteRequired);
+        portalUI.error(t.importTokenNoteRequired);
         if (noteInput) noteInput.focus();
         return;
       }
@@ -1064,6 +454,7 @@
         const displayNote = data.note || note;
 
         const result = document.getElementById('import-token-result');
+        result.dataset.id = data.token_id;
         document.getElementById('import-token-value').textContent = data.token;
         result.classList.add('active');
         if (noteInput) noteInput.value = '';
@@ -1086,7 +477,7 @@
         });
         list.prepend(item);
       } catch (e) {
-        alert(t.importTokenCreateError + (e.message ? '\n' + e.message : ''));
+        portalUI.error(t.importTokenCreateError + (e.message ? '\n' + e.message : ''));
       } finally {
         btn.disabled = false;
         btn.classList.remove('is-loading');
@@ -1099,7 +490,13 @@
       const t = translationFor(translations, lang);
       const value = document.getElementById('import-token-value').textContent;
       if (!value) return;
-      await navigator.clipboard.writeText(value);
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        const selection = window.getSelection();
+        selection.selectAllChildren(document.getElementById('import-token-value'));
+        return;
+      }
       const btn = document.getElementById('import-token-copy-btn');
       btn.dataset.copied = '1';
       btn.setAttribute('aria-label', t.importTokenCopied);
@@ -1114,7 +511,7 @@
     async function revokeImportToken(tokenId, btn) {
       const lang = document.getElementById('language').value || defaultLanguage;
       const t = translationFor(translations, lang);
-      if (!confirm(t.importTokenRevokeConfirm)) return;
+      if (!(await portalUI.ask(t.importTokenRevokeConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
         const res = await fetch('/linebot/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
@@ -1123,6 +520,11 @@
           body: JSON.stringify({ token_id: tokenId }),
         });
         if (!res.ok) throw new Error();
+        const result = document.getElementById('import-token-result');
+        if (result.dataset.id === tokenId) {
+          result.classList.remove('active');
+          document.getElementById('import-token-value').textContent = '';
+        }
         const item = document.getElementById('import-token-item-' + tokenId);
         if (item) item.remove();
         const list = document.getElementById('import-token-list');
@@ -1134,7 +536,7 @@
           list.appendChild(empty);
         }
       } catch (e) {
-        alert(t.importTokenRevokeError);
+        portalUI.error(t.importTokenRevokeError);
         btn.disabled = false;
       }
     }
@@ -1142,7 +544,7 @@
     async function deleteImportToken(tokenId, btn) {
       const lang = document.getElementById('language').value || defaultLanguage;
       const t = translationFor(translations, lang);
-      if (!confirm(t.importTokenDeleteConfirm)) return;
+      if (!(await portalUI.ask(t.importTokenDeleteConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
         const res = await fetch('/linebot/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
@@ -1151,6 +553,11 @@
           body: JSON.stringify({ token_id: tokenId, action: 'delete' }),
         });
         if (!res.ok) throw new Error();
+        const result = document.getElementById('import-token-result');
+        if (result.dataset.id === tokenId) {
+          result.classList.remove('active');
+          document.getElementById('import-token-value').textContent = '';
+        }
         const item = document.getElementById('import-token-item-' + tokenId);
         if (item) item.remove();
         const list = document.getElementById('import-token-list');
@@ -1162,7 +569,7 @@
           list.appendChild(empty);
         }
       } catch (e) {
-        alert(t.importTokenDeleteError);
+        portalUI.error(t.importTokenDeleteError);
         btn.disabled = false;
       }
     }
@@ -1170,7 +577,7 @@
     async function deleteCustomBg(filename, btn) {
       const lang = document.getElementById('language').value || defaultLanguage;
       const t = translationFor(translations, lang);
-      if (!confirm(t.deleteCustomBgConfirm)) return;
+      if (!(await portalUI.ask(t.deleteCustomBgConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
 
       if (btn) btn.disabled = true;
 
@@ -1205,7 +612,7 @@
     async function deleteAllCustomBg() {
       const lang = document.getElementById('language').value || defaultLanguage;
       const t = translationFor(translations, lang);
-      if (!confirm(t.deleteAllCustomBgConfirm)) return;
+      if (!(await portalUI.ask(t.deleteAllCustomBgConfirm, t.deleteAllCustomBgBtn))) return;
 
       const btn = document.getElementById('delete-all-custom-bg-btn');
       btn.disabled = true;
@@ -1311,7 +718,7 @@
           updateBgCount();
           updateBgPreview();
         } catch (e) {
-          alert(translationFor(translations, lang).uploadFailed + (e.message ? '\n' + e.message : ''));
+          portalUI.error(translationFor(translations, lang).uploadFailed + (e.message ? '\n' + e.message : ''));
           btn.textContent = btnText;
           btn.disabled = false;
         }
@@ -1319,22 +726,34 @@
       reader.readAsDataURL(file);
     }
 
-    // 提交时使用 fetch 避免 WKWebView 冻结
+    let savedTimer;
     document.getElementById('settings-form').addEventListener('submit', async function(event) {
       event.preventDefault();
-      document.getElementById('loading-overlay').classList.add('active');
-      document.getElementById('submit-btn').classList.remove('visible');
+      const button = document.getElementById('submit-btn');
+      if (button.disabled || !button.classList.contains('visible')) return;
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      const snapshot = JSON.stringify(getSettingsSnapshot());
       try {
-        const response = await fetch(window.location.href, {
+        const response = await fetch(location.href, {
           method: 'POST',
+          headers: { 'X-JiETNG-Fragment': 'settings' },
           body: new FormData(this)
         });
-        const html = await response.text();
-        document.open();
-        document.write(html);
-        document.close();
-      } catch (e) {
-        document.getElementById('loading-overlay').classList.remove('active');
+        const data = await response.json();
+        if (!response.ok || !data.saved) return portalUI.error(data.error);
+        // New edits made while saving must stay dirty.
+        initialSettingsSnapshot = snapshot;
+        const status = document.getElementById('settings-saved');
+        status.textContent = data.saved;
+        status.hidden = false;
+        clearTimeout(savedTimer);
+        savedTimer = setTimeout(() => { status.hidden = true; }, 2000);
+      } catch {
+        portalUI.error();
+      } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
         updateSaveButtonVisibility();
       }
     });
@@ -1359,5 +778,4 @@
       captureInitialSettingsSnapshot();
     });
   </script>
-</body>
-</html>
+{% endblock %}

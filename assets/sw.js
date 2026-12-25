@@ -22,9 +22,9 @@ self.addEventListener('notificationclick', e => {
     e.notification.close();
     e.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-            const target = '/admin/panel#notifications';
+            const target = '/#notifications';
             for (const client of list) {
-                if (client.url.includes('/admin/panel')) {
+                if (new URL(client.url).pathname === '/') {
                     client.focus();
                     client.postMessage({ type: 'OPEN_TAB', tab: 'notifications' });
                     return;

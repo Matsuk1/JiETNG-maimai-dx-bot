@@ -1,0 +1,51 @@
+@import url("/static/noteshub/jietng-song-rows.css?v=1");
+.score-panel .cl-song { --diff:#b3579d; --diff-text:white; }
+.score-panel .basic { --diff:#75b520; }
+.score-panel .advanced { --diff:#efa508; }
+.score-panel .expert { --diff:#cc4d59; }
+.score-panel .master { --diff:#9f51dc; }
+.score-panel .remaster { --diff:#e9d4f3; --diff-text:#72148d; }
+.score-panel .song-result-difficulty strong { color:inherit; }
+.score-panel .rec-sheet-head { touch-action:none; }
+.score-panel .rec-grabber { flex:none; touch-action:none; }
+.score-panel .rec-icon-button { padding:0; min-height:40px; border:1px solid var(--line); color:var(--ink); background:var(--rec-surface); border-radius:50%; }
+.score-panel .rec-icon-button svg { flex-shrink:0; }
+.score-panel .rec-song-hero { gap:12px; }
+.score-panel .rec-song-heading h3 { letter-spacing:-.03em; }
+.score-panel .rec-song-artist { color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+.score-panel .rec-section-head h3 { font-size:16px; }
+.score-panel .rec-grid-detail { container-type:inline-size; margin:0; padding:0; }
+/* Scale the full NotesHub row, including its font metrics, on iOS WebKit. */
+.score-panel .cl-song { height:calc(148px * var(--rec-row-scale)); overflow:clip; }
+.score-panel .rec-original-row .song-result-row {
+  zoom:1; transform-origin:top left; transform:scale(var(--rec-row-scale)); -webkit-text-size-adjust:none;
+}
+.score-panel .song-result-difficulty span { font-size:18px; letter-spacing:-.5px; }
+.score-panel .song-result-difficulty strong { font-size:36px; }
+.score-panel .rec-original-row .inline-record-dx { flex-wrap:nowrap; gap:6px; margin-top:4px; font-size:18px; }
+.score-panel .rec-original-row .inline-record-star { width:76px; height:21px; }
+.score-panel .rec-original-row .inline-record-history { margin-top:3px; font-size:17px; }
+.score-panel .rec-original-row .inline-record-ra-label { font-size:16px; }
+.score-panel .rec-original-row .song-result-empty { font-size:23px; }
+.score-panel .rec-original-row .rec-open-chart { display:flex; justify-content:flex-end; align-items:flex-start; }
+.score-panel .rec-original-row .rec-open-chart::before { inset:0 0 -84px -70px; }
+
+.score-panel .rec-fetch { background:transparent; padding:0; }
+.score-panel .rec-fetch p { padding-left:6px; overflow-wrap:anywhere; }
+.score-panel .rec-song .rec-fetch .rec-button { white-space:normal; min-height:44px; }
+.score-panel .rec-fetch p:empty { display:none; }
+
+.score-panel .rec-fetch .binding-icon { color:currentColor; flex:none; }
+.score-panel .rec-fetch [disabled] svg { animation:score-spin 1s linear infinite; }
+@keyframes score-spin { to {transform:rotate(360deg)} }
+.standalone-score { max-width:720px; margin:auto; padding-top:16px; }
+.standalone-score .rec-grabber { display:none; }
+.rec-card[aria-busy] { opacity:.65; }
+@media(max-width:719px) {
+  dialog.rec-song-sheet.rec-sheet .score-panel .rec-sheet-body { padding-bottom:calc(20px + env(safe-area-inset-bottom,0px)); }
+}
+@media(max-width:365px) {
+  .score-panel .rec-sheet-body { padding-inline:14px; }
+  .score-panel .rec-cover-large { width:72px; height:72px; flex-basis:72px; }
+  .score-panel .rec-fetch { flex-wrap:wrap; }
+}

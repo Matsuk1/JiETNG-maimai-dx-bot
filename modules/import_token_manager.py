@@ -8,7 +8,7 @@ import secrets
 import threading
 from datetime import datetime
 
-from modules.user_db import get_user, save_user
+from modules.user_db import get_user, update_user_fields
 
 TOKEN_PREFIX = "jit_"
 TOKEN_BYTES = 32
@@ -25,6 +25,12 @@ def _hash_token(token):
 def _user_tokens(user_data):
     tokens = user_data.get("import_tokens", [])
     return [item for item in tokens if isinstance(item, dict)] if isinstance(tokens, list) else []
+
+
+def _save_tokens(user_id, data):
+    return update_user_fields(
+        user_id, {"import_tokens": data["import_tokens"]}, revision=data.get("game_revision", "legacy")
+    )
 
 
 def _load_index():
@@ -87,7 +93,7 @@ def create_import_token(user_id, note=""):
             }
         )
         user_data["import_tokens"] = tokens
-        if not save_user(user_id, user_data):
+        if not _save_tokens(user_id, user_data):
             return None
 
         index = _load_index()
@@ -144,7 +150,7 @@ def revoke_import_token(user_id, token_id=None):
             item.update(revoked=True, revoked_at=revoked_at)
 
         user_data["import_tokens"] = tokens
-        if not save_user(user_id, user_data):
+        if not _save_tokens(user_id, user_data):
             return 0
         index = _load_index()
         for item in changed:
@@ -168,7 +174,7 @@ def delete_revoked_import_token(user_id, token_id):
             return False
 
         user_data["import_tokens"] = [item for item in tokens if item is not target]
-        if not save_user(user_id, user_data):
+        if not _save_tokens(user_id, user_data):
             return False
         index = _load_index()
         index.pop(token_id, None)
@@ -205,5 +211,9 @@ def verify_import_token(token):
             return None
 
         item["last_used"] = datetime.now().strftime(TIMESTAMP_FORMAT)
-        save_user(user_id, user_data)
-        return {"user_id": user_id, "token_id": token_id, "note": item.get("note", "")}
+        if not _save_tokens(user_id, user_data):
+            return None
+        return {
+            "user_id": user_id, "token_id": token_id, "note": item.get("note", ""),
+            "game_revision": user_data.get("game_revision", "legacy"),
+        }

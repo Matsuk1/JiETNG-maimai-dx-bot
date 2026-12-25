@@ -3,10 +3,10 @@ from unittest.mock import patch
 
 import pytest
 
+from gateways.cards.scores import generate_score_recognition_flex
 from modules.commands.command_parsers import parse_fix_record_command
 from modules.i18n import localized_catalog, select_text
-from modules.messages.scores import generate_score_recognition_flex
-from modules.score_rules import JUDGEMENT_ROWS
+from shared.score_rules import JUDGEMENT_ROWS
 
 
 def result_fixture():
@@ -53,8 +53,8 @@ def test_validation_hint_and_copy_command(consistent, complete, inferred, manual
     if inferred:
         result['validation']['calc_corrections'] = [{'inferred_row': True}]
     original = copy.deepcopy(result)
-    with patch('modules.messages.scores.get_user_language', return_value='en'):
-        payload = generate_score_recognition_flex(result).to_dict()
+    with patch('gateways.cards.scores.normalize_language', return_value='en'):
+        payload = generate_score_recognition_flex(result)
     catalog = localized_catalog('message_manager.score_recognition')
 
     def text(key):
@@ -76,9 +76,9 @@ def test_missing_row_and_empty_result():
     result = result_fixture()
     del result['parsed']['sub_judgement']['break']
     result['validation']['uncertain_cells'] = [{'row': 'break', 'row_missing': True}]
-    payload = generate_score_recognition_flex(result).to_dict()
+    payload = generate_score_recognition_flex(result)
     assert sum(node.get('text') == '-?' for node in nodes(payload)) == 5
-    assert 'footer' not in generate_score_recognition_flex({}).contents.to_dict()
+    assert 'footer' not in generate_score_recognition_flex({})["contents"]
 
 
 def test_candidate_carousel_keeps_order_and_labels():
@@ -86,12 +86,12 @@ def test_candidate_carousel_keeps_order_and_labels():
     for index, result in enumerate(results, 1):
         result['validation'].update(calc_completion_candidate_index=index, calc_completion_candidate_count=2)
     message = generate_score_recognition_flex(results)
-    assert message.alt_text == 'Alpha Beta #1/2 / Alpha Beta #2/2'
-    assert len(message.contents.to_dict()['contents']) == 2
+    assert message["altText"] == 'Alpha Beta #1/2 / Alpha Beta #2/2'
+    assert len(message["contents"]['contents']) == 2
 
 
 def test_failed_correction_displays_and_copies_original_ocr():
-    from modules.messages.scores import _prepare_score
+    from gateways.cards.scores import _prepare_score
     from modules.score_recognition import recognizer
 
     result = result_fixture()
@@ -115,7 +115,7 @@ def test_failed_correction_displays_and_copies_original_ocr():
     assert data.judgement == expected['sub_judgement']
     assert data.song_title == expected['title']
     assert not data.validation.get('calc_corrections')
-    payload = generate_score_recognition_flex(result).to_dict()
+    payload = generate_score_recognition_flex(result)
     clipboard = next(node['clipboardText'] for node in nodes(payload) if node.get('type') == 'clipboard')
     assert parse_fix_record_command(clipboard) == (
         expected['title'],
@@ -126,7 +126,7 @@ def test_failed_correction_displays_and_copies_original_ocr():
 
 
 def test_successful_correction_still_displays_validated_data():
-    from modules.messages.scores import _prepare_score
+    from gateways.cards.scores import _prepare_score
 
     result = result_fixture()
     result['raw_parsed'] = {'title': 'Raw title', 'sub_judgement': {}}
@@ -141,8 +141,8 @@ def test_inferred_note_counts_show_undetermined_chart_without_manual_fix():
         chart_metadata_confirmed=False,
         inferred_note_count_rows=list(JUDGEMENT_ROWS),
     )
-    with patch('modules.messages.scores.get_user_language', return_value='ja'):
-        payload = generate_score_recognition_flex(result).to_dict()
+    with patch('gateways.cards.scores.normalize_language', return_value='ja'):
+        payload = generate_score_recognition_flex(result)
 
     displayed = [node.get('text') for node in nodes(payload)]
     catalog = localized_catalog('message_manager.score_recognition')

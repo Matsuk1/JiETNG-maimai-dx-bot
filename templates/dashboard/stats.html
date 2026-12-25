@@ -1,0 +1,151 @@
+    <div id="stats-tab" class="tab-content">
+      <div class="monitor-board">
+        <section class="overview-signal" id="overview-signal" aria-live="polite">
+          <span class="overview-signal-icon" aria-hidden="true"><svg><use href="#icon-activity"></use></svg></span>
+          <span class="overview-signal-copy">
+            <strong id="overview-signal-title">读取运行状态</strong>
+            <span id="overview-signal-detail">正在加载…</span>
+          </span>
+          <span class="overview-signal-time" id="overview-updated">更新于 {{ stats.timestamp }}</span>
+          <button class="quiet" type="button" onclick="refreshStats(this)" aria-label="Refresh statistics" title="Refresh statistics"><svg aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        </section>
+
+        <section class="kpi-strip" aria-label="Key metrics">
+          <div class="kpi">
+            <div class="kpi-label">用户总数</div>
+            <div class="kpi-value" id="overview-total-users">{{ stats.total_users }}</div>
+            <div class="kpi-note"><span class="kpi-delta" id="overview-user-delta">+{{ stats.today_new_users }} today</span></div>
+            <div class="kpi-note" id="overview-user-regions">JP {{ stats.jp_users }} · INTL {{ stats.intl_users }}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">日活跃</div>
+            <div class="kpi-value" id="overview-dau">{{ stats.dau }}</div>
+            <div class="kpi-note" id="overview-dau-note"></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">周活跃</div>
+            <div class="kpi-value" id="overview-wau">{{ stats.wau }}</div>
+            <div class="kpi-note" id="overview-wau-note"></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">月活跃</div>
+            <div class="kpi-value" id="overview-mau">{{ stats.mau }}</div>
+            <div class="kpi-note" id="overview-stickiness">DAU/MAU {{ stats.stickiness }}%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">同步成功率</div>
+            <div class="kpi-value" id="overview-sync">{{ stats.sync_success_rate }}%</div>
+            <div class="kpi-note" id="overview-sync-note"></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">任务成功率</div>
+            <div class="kpi-value" id="summary-task-success">—</div>
+            <div class="kpi-note" id="summary-task-note"></div>
+            <div class="kpi-note">本次运行期间</div>
+          </div>
+        </section>
+
+        <div class="monitor-grid">
+          <section class="monitor-card">
+            <div class="panel-heading">
+              <h2>活跃趋势</h2>
+              <span id="overview-trend-summary">近 30 天</span>
+            </div>
+            <div class="chart-panel">
+              <div id="dau-tooltip" class="chart-tooltip" hidden></div>
+              <div id="dau-chart"></div>
+            </div>
+            <p class="chart-hint">选择一天查看详情。</p>
+          </section>
+
+          <section class="monitor-card health-panel">
+            <div class="panel-heading">
+              <h2>资源占用</h2>
+              <span id="summary-queue-backlog"></span>
+            </div>
+            <div class="health-group-label">资源</div>
+            <div class="health-row">
+              <div class="health-label">CPU</div>
+              <div class="health-track"><div class="health-fill" id="overview-cpu-fill" style="width: {{ stats.cpu_percent }}%;"></div></div>
+              <div class="health-value" id="overview-cpu">{{ stats.cpu_percent }}%</div>
+            </div>
+            <div class="health-row">
+              <div class="health-label">内存</div>
+              <div class="health-track"><div class="health-fill" id="overview-memory-fill" style="width: {{ stats.memory_percent }}%;"></div></div>
+              <div class="health-value" id="overview-memory">{{ stats.memory_used_gb }}/{{ stats.total_memory }} GB</div>
+            </div>
+            {% for component in stats.memory_components %}
+            <div class="health-row" title="{{ component.description }}" data-memory-component="{{ component.key }}">
+              <div class="health-label">{{ component.name }}</div>
+              <div class="health-track"><div class="health-fill" style="width: {{ component.percent }}%;"></div></div>
+              <div class="health-value">{{ (component.memory_mb|string + ' MiB') if component.memory_mb is not none else 'N/A' }}</div>
+            </div>
+            {% endfor %}
+            <div class="health-group-label">任务队列</div>
+            <div class="health-row">
+              <div class="health-label">生成图片</div>
+              <div class="health-track"><div class="health-fill" id="overview-image-queue-fill"></div></div>
+              <div class="health-value" id="overview-image-queue">{{ stats.image_queue_size }}/{{ stats.max_queue_size }}</div>
+            </div>
+            <div class="health-row">
+              <div class="health-label">图片查询</div>
+              <div class="health-track"><div class="health-fill" id="overview-image-query-queue-fill"></div></div>
+              <div class="health-value" id="overview-image-query-queue">{{ stats.image_query_queue_size }}/{{ stats.max_queue_size }}</div>
+            </div>
+            <div class="health-row">
+              <div class="health-label">Web</div>
+              <div class="health-track"><div class="health-fill" id="overview-web-queue-fill"></div></div>
+              <div class="health-value" id="overview-web-queue">{{ stats.web_queue_size }}/{{ stats.max_queue_size }}</div>
+            </div>
+            <div class="last-failure" id="overview-last-failure" hidden>
+              <div class="health-group-label">最近失败</div>
+              <div class="last-failure-meta" id="overview-last-failure-meta"></div>
+              <div class="last-failure-error" id="overview-last-failure-error"></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="monitor-card day-report">
+          <div class="panel-heading">
+            <h2 id="activity-title">今日活动</h2>
+            <div class="day-controls">
+              <button class="act" type="button" id="overview-today-btn" hidden>今天</button>
+              <label class="day-picker"><span hidden>统计日期</span><input type="date" id="hourly-date"></label>
+            </div>
+          </div>
+          <div class="day-grid">
+            <div class="day-stats">
+              <div class="mini-stat"><div class="mini-label">图片调用</div><div class="mini-value" id="stat-image-calls"></div></div>
+              <div class="mini-stat"><div class="mini-label">回调次数</div><div class="mini-value" id="stat-webhook-msgs"></div></div>
+              <div class="mini-stat"><div class="mini-label">同步次数</div><div class="mini-value" id="stat-sync"></div><div class="mini-note" id="stat-sync-rate"></div></div>
+              <div class="mini-stat"><div class="mini-label">绑定次数</div><div class="mini-value" id="stat-bindings"></div><div class="mini-note" id="stat-unbinds"></div></div>
+              <div class="mini-stat"><div class="mini-label">导出次数</div><div class="mini-value" id="stat-record-exports"></div></div>
+              <div class="mini-stat"><div class="mini-label">导入次数</div><div class="mini-value" id="stat-record-imports"></div></div>
+            </div>
+            <section class="sync-failures" id="sync-failures" hidden>
+              <div class="workbar"><h3>同步失败原因</h3><small id="failure-total"></small></div>
+              <div id="sync-failure-list" class="row-list"></div>
+            </section>
+            <div class="day-block">
+              <div class="day-block-head"><h3>分时活动</h3><span id="hourly-summary"></span></div>
+              <div id="hourly-chart"></div>
+            </div>
+            <div class="day-block">
+              <div class="day-block-head"><h3>图片命令</h3></div>
+              <div class="command-list" id="breakdown-chart"></div>
+            </div>
+          </div>
+
+        </section>
+
+        <h2>系统信息</h2><div class="system-summary" aria-label="System summary">
+          <div class="summary-tile"><div class="summary-label">运行时长</div><div class="summary-value" id="summary-uptime">{{ stats.uptime }}</div></div>
+          <div class="summary-tile"><div class="summary-label">进程内存</div><div class="summary-value" id="summary-process-memory">{{ stats.process_memory_mb }} MB</div></div>
+          <div class="summary-tile"><div class="summary-label">线程数</div><div class="summary-value" id="summary-threads">{{ stats.thread_count }}</div></div>
+          <div class="summary-tile"><div class="summary-label">丢弃事件</div><div class="summary-value" id="stat-event-dropped">{{ stats.event_dropped }}</div></div>
+          <div class="summary-tile"><div class="summary-label">运行环境</div><div class="summary-value" id="summary-runtime">Python {{ stats.python_version }}</div></div>
+          <div class="summary-tile"><div class="summary-label">主机</div><div class="summary-value" id="summary-host">{{ stats.hostname }}:{{ stats.port }}</div></div>
+        </div>
+      </div>
+      <script type="application/json" id="overview-initial-stats">{{ stats | tojson }}</script>
+    </div>

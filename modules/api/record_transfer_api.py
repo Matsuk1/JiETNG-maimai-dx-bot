@@ -1,54 +1,18 @@
 import logging
-from urllib.parse import quote
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from modules.api.api_auth import (
     api_error_boundary,
-    check_user_permission,
     maimai_session_cors,
-    require_dev_token,
     require_import_token,
 )
 from modules.event_tracker import track_event
-from modules.export_manager import _build_friendly_name, build_payload, to_json_bytes, to_xml_bytes
 from modules.import_manager import ImportValidationError, import_processed_payload
 from modules.task_runtime import check_rate_limit
 
 logger = logging.getLogger(__name__)
 record_transfer_api = Blueprint("record_transfer_api", __name__)
-
-
-@record_transfer_api.get("/api/v2/users/<user_id>/export")
-@require_dev_token
-@api_error_boundary
-def export_records(user_id):
-    token = request.token_info
-    allowed, user = check_user_permission(user_id, token["token_id"])
-    if not allowed:
-        return user
-    if "personal_info" not in user:
-        return jsonify({"error": "User info not found, please sync first"}), 404
-
-    fmt = (request.args.get("fmt", "json") or "json").strip().lower()
-    if fmt not in ("json", "xml"):
-        return jsonify({"error": "Invalid format", "message": "fmt must be 'json' or 'xml'"}), 400
-    payload = build_payload(user_id)
-    records = payload.get("records", {}) or {}
-    if not records.get("best") and not records.get("recent"):
-        return jsonify({"error": "No records to export, please sync first"}), 404
-
-    content = to_json_bytes(payload) if fmt == "json" else to_xml_bytes(payload)
-    filename = _build_friendly_name(payload.get("profile"), fmt)
-    track_event("record_export", user_id=user_id, metadata={"format": fmt, "source": "api"})
-    return Response(
-        content,
-        mimetype=f"application/{fmt}",
-        headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
-            "Content-Length": str(len(content)),
-        },
-    )
 
 
 @record_transfer_api.route("/api/v2/import/records", methods=["POST", "OPTIONS"])
@@ -75,6 +39,7 @@ def import_records():
             user_id,
             request.get_json(force=True, silent=False),
             source=f"import_token:{token.get('token_id')}",
+            revision=token["game_revision"],
         )
         logger.info(
             "[API] Import records: user_id=%s, token_id=%s, best=%s, recent=%s",

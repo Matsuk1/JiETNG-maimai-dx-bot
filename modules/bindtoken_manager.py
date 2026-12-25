@@ -8,7 +8,6 @@ import time
 from modules.config_loader import BIND_TOKEN_KEY
 
 TOKEN_EXPIRE_SECONDS = 120
-PERM_TOKEN_EXPIRE_SECONDS = 600
 SETTINGS_TOKEN_EXPIRE_SECONDS = 1800
 UNBIND_TOKEN_EXPIRE_SECONDS = 600
 
@@ -69,11 +68,3 @@ def get_user_id_from_unbind_token(token: str) -> str:
     return _verify_token(
         token, purpose="unbind", expires=UNBIND_TOKEN_EXPIRE_SECONDS, error_label="unbind token"
     )
-
-
-def generate_perm_token(user_id: str) -> str:
-    return _generate_token(user_id, "perm")
-
-
-def get_user_id_from_perm_token(token: str) -> str:
-    return _verify_token(token, purpose="perm", expires=PERM_TOKEN_EXPIRE_SECONDS, error_label="perm token")

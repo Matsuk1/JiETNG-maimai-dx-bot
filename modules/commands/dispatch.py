@@ -12,11 +12,10 @@ from modules.commands.command_help import (
 )
 from modules.commands.command_parsers import PROGRESS_RANK_PATTERN
 from modules.commands.command_router import QUEUE_IMAGE, QUEUE_SYNC, QUEUE_WEB, Command, CommandContext
-from modules.commands.mention_parser import has_non_bot_mention, registered_mentioned_user_id
 from modules.commands.registry import get_commands
+from modules.commands.tasks import enqueue_command_task
 from modules.event_tracker import track_event
-from modules.line_client import configuration
-from modules.line_messenger import smart_reply
+from modules.messages.replies import smart_reply
 from modules.messages.text import (
     access_error,
     cannot_do_for_others,
@@ -25,17 +24,17 @@ from modules.messages.text import (
     mention_not_allowed,
     rate_limit_msg,
 )
-from modules.runtime.workers import count_sync_reply, enqueue_line_task, image_tasks, web_tasks
+from modules.runtime.workers import count_sync_reply, image_tasks, web_tasks
 from modules.task_runtime import check_rate_limit
 from modules.user_db import get_user
 
 
 def build_command_context(event, cleaned_text: str) -> CommandContext:
     """Resolve the sender and the requested account before queueing."""
-    user_id = event.source.user_id
-    source_type = getattr(event.source, 'type', 'user')
-    mentioned_user_id = registered_mentioned_user_id(event, user_id)
-    has_other = has_non_bot_mention(event)
+    user_id = event.user_id
+    source_type = event.source_type
+    mentioned_user_id = event.target
+    has_other = event.has_target
 
     sender = get_user(user_id)
     if sender:
@@ -69,7 +68,9 @@ HELP_B_COMMAND_WORDS = rank_command_words(hidden=HIDDEN_HELP_COMMAND_WORDS)
 
 def _run_sync_handler(cmd, ctx, *, count_completion=True):
     if cmd.queue == QUEUE_SYNC:
-        track_event("sync_cmd", user_id=ctx.user_id, metadata={"command": cmd.name, "source": "line"})
+        track_event(
+            "sync_cmd", user_id=ctx.user_id, metadata={"command": cmd.name, "source": ctx.event.provider}
+        )
     reply = cmd.handler(ctx)
     if reply is not None:
         if count_completion:
@@ -78,14 +79,15 @@ def _run_sync_handler(cmd, ctx, *, count_completion=True):
             ctx.user_id,
             ctx.reply_token,
             reply,
-            configuration,
             cmd.addition,
             source_type=ctx.source_type,
         )
 
 
 def _image_worker_task(cmd, ctx):
-    track_event("image_gen", user_id=ctx.user_id, metadata={"command": cmd.name, "source": "line"})
+    track_event(
+        "image_gen", user_id=ctx.user_id, metadata={"command": cmd.name, "source": ctx.event.provider}
+    )
     _run_sync_handler(cmd, ctx, count_completion=False)
 
 
@@ -106,14 +108,12 @@ def _reply_command_help_if_needed(ctx: CommandContext) -> bool:
             reply = input_error(ctx.user_id)
     else:
         key = detect_missing_param_help_key(ctx.text)
-        if not key or (key == "song_info" and getattr(ctx.event.message, "quoted_message_id", None)):
+        if not key or (key == "song_info" and getattr(ctx.event, "quoted_message_id", None)):
             return False
         reply = command_help_message(key, ctx.user_id)
 
     count_sync_reply()
-    smart_reply(
-        ctx.user_id, ctx.reply_token, reply, configuration, addition=False, source_type=ctx.source_type
-    )
+    smart_reply(ctx.user_id, ctx.reply_token, reply, addition=False, source_type=ctx.source_type)
     return True
 
 
@@ -137,7 +137,6 @@ def _dispatch_match(cmd: Command, ctx: CommandContext) -> None:
             ctx.user_id,
             ctx.reply_token,
             access_error(ctx.user_id),
-            configuration,
             addition=False,
             source_type=ctx.source_type,
         )
@@ -149,7 +148,6 @@ def _dispatch_match(cmd: Command, ctx: CommandContext) -> None:
             ctx.user_id,
             ctx.reply_token,
             error_message(ctx.user_id),
-            configuration,
             source_type=ctx.source_type,
         )
         return
@@ -159,7 +157,6 @@ def _dispatch_match(cmd: Command, ctx: CommandContext) -> None:
             ctx.user_id,
             ctx.reply_token,
             rate_limit_msg(ctx.user_id),
-            configuration,
             source_type=ctx.source_type,
         )
         return
@@ -167,11 +164,11 @@ def _dispatch_match(cmd: Command, ctx: CommandContext) -> None:
     if cmd.queue == QUEUE_SYNC:
         _run_sync_handler(cmd, ctx)
     elif cmd.queue == QUEUE_IMAGE:
-        enqueue_line_task(
+        enqueue_command_task(
             image_tasks, ctx.event, cmd.name or cmd.handler.__name__, _image_worker_task, (cmd, ctx)
         )
     elif cmd.queue == QUEUE_WEB:
-        enqueue_line_task(web_tasks, ctx.event, cmd.name or cmd.handler.__name__, cmd.handler, (ctx,))
+        enqueue_command_task(web_tasks, ctx.event, cmd.name or cmd.handler.__name__, cmd.handler, (ctx,))
 
 
 def dispatch_command(ctx: CommandContext) -> bool:

@@ -6,26 +6,30 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "templates"
 
 USER_PORTAL_TEMPLATES = (
-    "settings.html",
-    "bind_form.html",
+    "player/account_page.html",
     "success.html",
     "error.html",
     "unbind_form.html",
     "loading.html",
-    "liff_bootstrap.html",
+    ROOT / "gateways/templates/liff_bootstrap.html",
 )
 
 
 def test_every_user_portal_page_uses_the_current_shared_stylesheet():
     for filename in USER_PORTAL_TEMPLATES:
         source = (TEMPLATES / filename).read_text()
-        assert "/static/user-portal.css?v=20261105-3" in source
+        version = "20261224-4" if filename == "player/account_page.html" else "20261224-3"
+        assert f"/static/user-portal.css?v={version}" in source
 
 
 def test_every_html_brand_surface_uses_the_project_logo_asset():
-    filenames = (*USER_PORTAL_TEMPLATES, "admin_login.html", "admin_panel.html")
+    filenames = (*USER_PORTAL_TEMPLATES, "admin_login.html", "admin_panel.html", "player/base.html")
     for filename in filenames:
         source = (TEMPLATES / filename).read_text()
+        if filename == "player/account_page.html":
+            source += (TEMPLATES / "player/base.html").read_text()
+        if filename == "admin_panel.html":
+            source += (TEMPLATES / "player/desk.html").read_text()
         assert 'src="/static/pics/logo.png"' in source
         assert 'href="/static/pics/logo.png"' in source
         assert "logo-padded.png" not in source
@@ -38,30 +42,33 @@ def test_shared_and_admin_stylesheets_have_current_cache_versions():
     admin_panel = (TEMPLATES / "admin_panel.html").read_text()
 
     assert "/static/ui-system.css?v=20261105-2" in common
-    assert "/static/admin-login.css?v=20261105-2" in admin_login
-    assert "/static/admin-control-center.css?v=20261105-6" in admin_panel
-    assert "/static/admin-panel.js?v=20261223-2" in admin_panel
-    assert "/static/admin-overview.js?v=20261105-3" in admin_panel
+    assert "/static/dashboard.css?v=1" in admin_login
+    assert "player/desk.html" in admin_panel and "admin-control-center.css" not in admin_panel
+    admin_panel = (TEMPLATES / "dashboard/scripts.html").read_text()
+    assert "/static/admin-panel.js?v=20261224-11" in admin_panel
+    assert "/static/admin-catalog.js?v=20261224-11" in admin_panel
+    assert "/static/admin-overview.js?v=20261224-10" in admin_panel
 
 
 def test_logo_css_preserves_transparency_and_safe_space():
     shared = (ROOT / "assets" / "ui-system.css").read_text()
     portal = (ROOT / "assets" / "user-portal.css").read_text()
-    admin = (ROOT / "assets" / "admin-control-center.css").read_text()
+    console = (ROOT / "assets" / "console.css").read_text()
+    assert ".desk-head .brand img" in console and "object-fit:contain" in console.replace(" ", "")
 
-    for source in (shared, portal, admin):
+    for source in (shared, portal):
         assert "object-fit: contain" in source
         assert "background: transparent" in source
         assert "border-radius: 0" in source
 
 
-def test_mobile_settings_layout_is_flat_and_uses_single_arrow_selects():
+def test_mobile_settings_layout_groups_fields_and_uses_single_arrow_selects():
     shared = (ROOT / "assets" / "ui-system.css").read_text()
     portal = (ROOT / "assets" / "user-portal.css").read_text()
-    settings = (TEMPLATES / "settings.html").read_text()
+    settings = (TEMPLATES / "player/base.html").read_text()
 
     assert "appearance: none" in shared
-    assert ".user-portal { padding: 0; background: var(--portal-paper); }" in portal
+    assert ".portal-settings-page #settings-form { display: grid;" in portal
     assert "border: 0; border-radius: 0; box-shadow: none" in portal
     assert '<button type="submit" id="submit-btn"' in settings
     assert '<input type="submit" id="submit-btn"' not in settings
@@ -94,16 +101,16 @@ def test_admin_web_app_icon_uses_transparent_logo_and_paper_palette(monkeypatch)
 
 
 def test_admin_panel_uses_flat_monitor_layout_and_icon_actions():
-    panel = (TEMPLATES / "admin_panel.html").read_text()
-    styles = (ROOT / "assets" / "admin-control-center.css").read_text()
+    panel = "".join(part.read_text() for part in (TEMPLATES / "dashboard").glob("*.html"))
+    styles = (ROOT / "assets" / "dashboard-tools.css").read_text()
     script = (ROOT / "assets" / "admin-monitor.js").read_text()
 
-    assert ".tab-content { display: none; width: min(100%,1280px); margin-inline: auto; }" in styles
-    assert ".chart-panel { min-height: 0; }" in styles
-    assert "grid-template-columns: repeat(2,minmax(0,1fr))" in styles
+    assert ".tab-content:not(.active)" in styles
+    assert ".chart-panel{position:relative;min-height:0}" in styles
+    assert "grid-template-columns:repeat(2,minmax(0,1fr))" in styles
     assert 'id="ai-monitor-send" type="submit" aria-label="Send diagnosis"' in panel
-    assert 'id="create-backup-btn" onclick="createBackup()" aria-label="Create backup"' in panel
-    assert 'id="notice-save-btn" aria-label="Save notice"' in panel
+    assert 'id="create-backup-btn" onclick="createBackup()"' in panel
+    assert 'id="notice-save-btn"' in panel
     assert "setAdminIconButtonState(button, busy ? 'Stop diagnosis' : 'Send diagnosis'" in script
 
     forbidden_text_actions = (
@@ -120,24 +127,23 @@ def test_admin_panel_uses_flat_monitor_layout_and_icon_actions():
 
 
 def test_admin_mobile_safe_area_and_user_list_hierarchy():
-    panel = (TEMPLATES / "admin_panel.html").read_text()
-    styles = (ROOT / "assets" / "admin-control-center.css").read_text()
+    panel = "".join(part.read_text() for part in (TEMPLATES / "dashboard").glob("*.html"))
     script = (ROOT / "assets" / "admin-users.js").read_text()
 
     assert "navigator.standalone" not in panel
     assert "document.body.style.paddingTop" not in panel
-    assert "padding-top: 0 !important" in styles
+    assert "safe-area-inset-top" in (ROOT / "assets/console.css").read_text()
     assert 'id="user-result-count"' in panel
-    assert 'class="user-search-field"' in panel
-    assert 'class="user-identity"' in script
-    assert 'class="user-id-row"' in script
-    assert 'class="user-meta-row"' in script
-    assert 'class="user-link-state ${linked ? \'is-linked\' : \'is-unbound\'}"' in script
-    assert "toggleIcon?.classList.toggle('is-open', expanded)" in script
+    assert 'class="find-field"' in panel
+    assert '<button class="user-header" aria-expanded="false"' in script
+    assert 'class="user-score"' in script
+    assert script.index('class="user-data"') < script.index('<dt>JiETNG</dt>')
+    assert script.index('class="user-data"') < script.index('aria-label="Delete user"')
+    assert "header?.setAttribute('aria-expanded'" in script
 
 
 def test_admin_overview_elements_match_its_script():
-    panel = (TEMPLATES / "admin_panel.html").read_text()
+    panel = "".join(part.read_text() for part in (TEMPLATES / "dashboard").glob("*.html"))
     script = (ROOT / "assets" / "admin-overview.js").read_text()
     panel_script = (ROOT / "assets" / "admin-panel.js").read_text()
 
@@ -156,3 +162,21 @@ def test_admin_overview_elements_match_its_script():
     assert "function refreshStats" not in panel_script
     assert "_cmdLabels" not in panel_script
     assert "Rendered {{" not in panel
+
+
+def test_player_chinese_font_and_line_menu_branding():
+    css = (ROOT / "assets/noteshub/base.css").read_text()
+    assert '--font-system: "PingFang SC",' in css
+    assert '--font-common: "NotesHub Sans"' in css
+    from gateways.line_ui import view
+
+    card = view(
+        {
+            "command": "home",
+            "language": "zh",
+            "linked": False,
+            "origin": "https://example.org",
+            "text": "hello",
+        }
+    )
+    assert "/static/pics/logo" not in str(card) and "maimai DX" not in str(card)

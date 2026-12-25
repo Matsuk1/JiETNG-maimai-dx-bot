@@ -1,96 +1,52 @@
-# Getting Started
+# User guide
 
-JiETNG supports two data sources: automatic sync from a bound SEGA account, or processed record uploads through an Import Token and the bookmarklet.
+Sign in with LINE or your username. If you already use JiETNG on LINE, sign in with the same LINE account to keep your scores.
 
-## Add JiETNG on LINE
+<div class="guide-steps">
 
-Add JiETNG using the button below, then start binding in a private chat.
+## Link your game account
+
+Open Account details and choose **Link or import**. Select Japan (JP) or International (INTL), sign in with your SEGA ID and select your Aime. Skip this step if you already linked your account.
+
+<a href="/player/security" target="_self">Account details</a>
+
+## Sync scores
+
+After playing, tap **Sync scores** on your home page. The time below your player card shows when the last update finished.
+
+<a href="/player/overview" target="_self">Home</a>
+
+## Check your scores
+
+**All songs** shows your best score for each chart. **Recent** lists your latest plays. Tap a score card to see the song details.
+
+<a href="/player/records" target="_self">Scores</a>
+
+</div>
+
+## Other ways to use JiETNG
+
+<details>
+<summary>Can I import scores without linking a SEGA ID?</summary>
+
+Choose import mode under **Link or import** and save your Import Token. It appears only once. Install the [bookmarklet](/en/bookmarklet), sign in to the official game site, run the bookmarklet, enter your token and tap **Upload**. If you lose the token, create a new one and revoke the old one.
+
+</details>
+
+<details>
+<summary>How do I generate score images in LINE?</summary>
+
+Add JiETNG as a friend and send `bind` in a private chat. Once linked, send `maimai update` to sync scores and `b50` or `rct50` to generate an image. See the [command reference](/en/commands/) for more options.
 
 <LineFriendButton />
 
-## Requirements
+</details>
 
-- A LINE account
-- One data source:
-  - SEGA ID and maimai NET account for `maimai update`
-  - or a JiETNG Import Token for bookmarklet uploads
+<details>
+<summary>How do I update or unlink my game account?</summary>
 
-## Bind
+Open Account details to update your login information. Unlinking your game account removes saved credentials and import tokens and revokes app access. Your score history stays available.
 
-Send this in a private chat:
+</details>
 
-```text
-bind
-```
-
-The web page lets you choose:
-
-- **Bind a SEGA account**: enter SEGA ID, password, server version (`jp` or `intl`), language, and Aime.
-- **Use Import Token without SEGA binding**: create an account that only receives imported records.
-
-Binding links expire. Send `bind` again to get a new link.
-
-## Sync or Import Records
-
-### SEGA Account
-
-```text
-maimai update
-update
-```
-
-The bot syncs profile, Best records, Recent records, and related data from the selected maimai NET version. This command is self-only.
-
-### Import Token
-
-```text
-settings
-```
-
-Save the Import Token from the setup success page, or create a new one in settings, then install the [bookmarklet](/en/bookmarklet). Open the official maimai mobile site, click the bookmarklet, generate a B50 / AP50 image, and click **Upload** when you want to upload best / recent / profile data.
-
-Import Token plaintext is shown only once. The settings page can list tokens, revoke active tokens, and delete revoked tokens.
-
-## Common Commands
-
-```text
-b50
-rct50
-13.6 records
-13sss+ prog
-真極 plate
-ヒバナ record
-settings
-export json
-```
-
-See [command reference](/en/commands/) and [record commands](/en/commands/record).
-
-## Settings and Rebind
-
-```text
-settings
-```
-
-Change language, timezone, background, display settings, and Import Tokens.
-
-```text
-rebind
-```
-
-Update SEGA password, version, and Aime. This is only available to users with a full SEGA binding. The SEGA ID itself cannot be changed through rebind.
-
-## Unbind
-
-Send `unbind` in a private LINE chat, open the returned web page, and confirm there. The link expires after 10 minutes; send `unbind` again if needed. Confirmation deletes the JiETNG user profile, Best/Recent records, custom backgrounds, and nickname cache. The bot has no undo operation.
-
-## JP and INTL
-
-- JP: `https://maimaidx.jp/maimai-mobile/home/`
-- INTL: `https://maimaidx-eng.com/maimai-mobile/home/`
-
-## After initial setup
-
-Import-only setup immediately creates an Import Token on the success page. Save that plaintext value; if lost, create a new token in `settings`. Import-only users can send `bind` again to add a SEGA account. Bind/rebind links expire after 2 minutes.
-
-See [basic commands](/en/commands/basic) for skins, backgrounds, ranking, and mention settings.
+[FAQ](/en/more/faq) · [Support](/en/more/support)

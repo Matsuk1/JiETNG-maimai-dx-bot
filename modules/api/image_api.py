@@ -4,34 +4,17 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import Callable
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import jsonify, request, send_file
 
-from modules.api.api_auth import api_error_boundary, check_user_permission, require_dev_token
 from modules.commands.command_config import RANK_COMMANDS
-from modules.config_loader import TEMP_VERSION, read_dxdata
 from modules.event_tracker import track_event
 from modules.images.composition import compose_generated_images
-from modules.images.progress import (
-    build_plate_entries,
-    build_progress_entries,
-    generate_level_rank_progress_image,
-    generate_plate_image,
-)
 from modules.images.records import generate_records_picture
 from modules.images.skins import user_image
-from modules.images.songs import song_info_generate
-from modules.record_manager import (
-    PLATE_RULES,
-    PROGRESS_RANKS,
-    SUPPORTED_PROGRESS_LEVELS,
-    filter_progress_entries,
-    read_record,
-)
-from modules.task_runtime import check_rate_limit
+from modules.record_manager import read_record
 from modules.user_manager import get_user_timezone
 
 logger = logging.getLogger(__name__)
-image_api = Blueprint("image_api", __name__)
 
 
 @dataclass(frozen=True)
@@ -42,7 +25,6 @@ class ImageApiServices:
 
 
 _services: ImageApiServices | None = None
-PROGRESS_FILTER_MODES = {"uncleared", "unplayed", "cleared"}
 
 
 def configure_image_api(*, background_filter, generate_profile, select_records):
@@ -71,128 +53,9 @@ def _png_buffer(image):
         image.close()
 
 
-def _find_song(song_id, version):
-    return next((song for song in read_dxdata(version)[0] if song.get("id") == song_id), None)
-
-
-def _authorized_user(user_id, token_id, rate_key):
-    if check_rate_limit(user_id, rate_key):
-        return None, (
-            jsonify({"error": "Rate limited", "message": "Too many image requests. Please retry later."}),
-            429,
-        )
-    allowed, result = check_user_permission(user_id, token_id)
-    if not allowed:
-        return None, result
-    if "personal_info" not in result:
-        return None, (jsonify({"error": "User info not found, please sync first"}), 404)
-    return result, None
-
-
-def _progress_filter():
-    value = request.args.get("filter")
-    if value is None or not value.strip():
-        return None, None
-    mode = value.strip().lower()
-    if mode not in PROGRESS_FILTER_MODES:
-        supported = ", ".join(sorted(PROGRESS_FILTER_MODES))
-        return None, (
-            jsonify(
-                {
-                    "error": "Invalid parameter",
-                    "message": f"Parameter 'filter' must be one of: {supported}",
-                }
-            ),
-            400,
-        )
-    return mode, None
-
-
-@image_api.route("/api/v2/songs/<song_id>/image", methods=["GET"])
-@require_dev_token
-@api_error_boundary
-def api_v2_song_info(song_id):
-    token_info = request.token_info
-    if check_rate_limit(token_info['token_id'], "api_song_info_image"):
-        return jsonify(
-            {"error": "Rate limited", "message": "Too many image requests. Please retry later."}
-        ), 429
-
-    ver = request.args.get('ver', 'jp').strip().lower()
-    if ver not in ('jp', 'intl'):
-        return jsonify({"error": "Invalid ver, must be jp or intl"}), 400
-
-    matching_song = _find_song(song_id, ver)
-    if not matching_song:
-        return jsonify({"error": "Song not found"}), 404
-
-    buf = _png_buffer(song_info_generate(matching_song, ver=ver))
-    logger.debug(
-        "[API] Song info generated: song_id=%s, ver=%s, token_id=%s",
-        song_id,
-        ver,
-        token_info["token_id"],
-    )
-    track_event('image_gen', user_id=None, metadata={'command': 'song-info', 'song_id': song_id, 'ver': ver})
-    return _send_image_response(buf)
-
-
-@image_api.route("/api/v2/users/<user_id>/songs/<song_id>/image", methods=["GET"])
-@require_dev_token
 @user_image
-@api_error_boundary
-def api_v2_song_record(user_id, song_id):
-    token_info = request.token_info
-    _udata, error = _authorized_user(user_id, token_info['token_id'], "api_song_record_image")
-    if error:
-        return error
-
-    ver = _udata.get("version", "jp")
-    matching_song = _find_song(song_id, ver)
-    if not matching_song:
-        return jsonify({"error": "Song not found"}), 404
-
-    song_record = read_record(user_id, ver=ver)
-    if not song_record:
-        return jsonify({"error": "No records found, please sync first"}), 404
-
-    played_data = [
-        record
-        for record in song_record
-        if record['cover_name'] == matching_song['cover_name'] and record['type'] == matching_song['type']
-    ]
-    if not played_data:
-        return jsonify({"error": "No record for this song"}), 404
-
-    song_img = song_info_generate(
-        matching_song,
-        played_data,
-        timezone_offset=get_user_timezone(user_id),
-        ver=ver,
-        bg_filter=_services.background_filter(user_id),
-    )
-    buf = _png_buffer(song_img)
-    logger.debug(
-        "[API] Song record generated: user_id=%s, song_id=%s, token_id=%s",
-        user_id,
-        song_id,
-        token_info["token_id"],
-    )
-    track_event('image_gen', user_id=user_id, metadata={'command': 'song-record'})
-    return _send_image_response(buf)
-
-
-@image_api.route("/api/v2/users/<user_id>/image", methods=["GET"])
-@require_dev_token
-@user_image
-@api_error_boundary
-def api_v2_generate_record_image(user_id):
-    token_info = request.token_info
-    _udata, error = _authorized_user(user_id, token_info['token_id'], "api_record_image")
-    if error:
-        return error
-
-    command = request.args.get('command', 'b50').strip().lower()
+def record_response(user_id, _udata, command, actor):
+    command = command.strip().lower()
     first_word, _, rest_text = command.partition(" ")
     ver = _udata.get("version", "jp")
     record_type = next(
@@ -224,6 +87,11 @@ def api_v2_generate_record_image(user_id):
     if not up_songs and not down_songs:
         return jsonify({"error": "No matching records for this command"}), 404
 
+    return render_records(user_id, _udata, command, actor, record_type, up_songs, down_songs, details, ver)
+
+
+@user_image
+def render_records(user_id, _udata, command, actor, record_type, up_songs, down_songs, details, ver):
     display_type = "未だ知らず" if record_type == "unknown" else record_type
     record_img = generate_records_picture(up_songs, down_songs, display_type.upper(), ver, details)
     profile_img = _services.generate_profile(_udata['personal_info'], user_id=user_id)
@@ -234,137 +102,10 @@ def api_v2_generate_record_image(user_id):
     )
     buf = _png_buffer(img)
     logger.debug(
-        "[API] Record image generated: user_id=%s, command=%s, token_id=%s",
+        "[API] Record image generated: user_id=%s, command=%s, actor=%s",
         user_id,
         command,
-        token_info["token_id"],
+        actor,
     )
     track_event('image_gen', user_id=user_id, metadata={'command': command, 'source': 'api'})
-    return _send_image_response(buf)
-
-
-@image_api.route("/api/v2/users/<user_id>/plate", methods=["GET"])
-@require_dev_token
-@user_image
-@api_error_boundary
-def api_v2_generate_plate(user_id):
-    token_info = request.token_info
-    _udata, error = _authorized_user(user_id, token_info['token_id'], "api_plate_image")
-    if error:
-        return error
-
-    title = request.args.get('title', '').strip()
-    if not title:
-        return jsonify({"error": "title parameter is required"}), 400
-    if len(title) not in (2, 3):
-        return jsonify({"error": "Invalid title length, must be 2 or 3 characters"}), 400
-    filter_mode, error = _progress_filter()
-    if error:
-        return error
-
-    ver = _udata.get("version", "jp")
-    song_record = read_record(user_id, ver=ver)
-    if not song_record:
-        return jsonify({"error": "No records found, please sync first"}), 404
-
-    title = title.replace("晓", "暁").replace("极", "極")
-    version_name, plate_type = title[0], title[1:]
-    songs, versions = read_dxdata(ver)
-    target_version = [version['version'] for version in versions if version_name in version['abbr']]
-    if version_name in TEMP_VERSION["abbr"]:
-        target_version.insert(0, TEMP_VERSION["title"])
-    if not target_version:
-        return jsonify({"error": "Version not found"}), 404
-    if plate_type not in PLATE_RULES:
-        return jsonify({"error": "Invalid plate type, must be 極/将/神/舞舞"}), 400
-
-    version_records = [record for record in song_record if record['version'] in target_version]
-    if not version_records:
-        return jsonify({"error": "No version records found"}), 404
-    target_type, target_icon = PLATE_RULES[plate_type]
-    target_data, target_num = build_plate_entries(
-        songs, version_records, target_version, target_type, target_icon, ver
-    )
-    target_data = filter_progress_entries(target_data, filter_mode)
-    if not target_data:
-        return jsonify({"error": "No matching data"}), 404
-    plate_img = generate_plate_image(target_data, title, headers=target_num)
-
-    profile_img = _services.generate_profile(_udata['personal_info'], user_id=user_id)
-    img = compose_generated_images(
-        [profile_img, plate_img],
-        timezone_offset=get_user_timezone(user_id),
-        bg_filter=_services.background_filter(user_id),
-    )
-    buf = _png_buffer(img)
-    logger.debug(
-        "[API] Plate generated: user_id=%s, title=%s, token_id=%s",
-        user_id,
-        title,
-        token_info["token_id"],
-    )
-    track_event('image_gen', user_id=user_id, metadata={'command': 'plate'})
-    return _send_image_response(buf)
-
-
-@image_api.route("/api/v2/users/<user_id>/achievement", methods=["GET"])
-@require_dev_token
-@user_image
-@api_error_boundary
-def api_v2_generate_achievement(user_id):
-    token_info = request.token_info
-    _udata, error = _authorized_user(user_id, token_info['token_id'], "api_achievement_image")
-    if error:
-        return error
-
-    level = request.args.get('level', '').strip()
-    rank = request.args.get('rank')
-    if rank:
-        rank = rank.strip().lower()
-    if level not in SUPPORTED_PROGRESS_LEVELS:
-        return jsonify({"error": f"Invalid level, supported: {list(SUPPORTED_PROGRESS_LEVELS)}"}), 400
-    if rank is not None and rank not in PROGRESS_RANKS:
-        return jsonify({"error": f"Invalid rank, supported: {list(PROGRESS_RANKS)}"}), 400
-    filter_mode, error = _progress_filter()
-    if error:
-        return error
-
-    ver = _udata.get("version", "jp")
-    song_record = read_record(user_id, ver=ver)
-    if not song_record:
-        return jsonify({"error": "No records found, please sync first"}), 404
-
-    songs, _ = read_dxdata(ver)
-    target_data, stats = build_progress_entries(
-        songs, song_record, level, None, rank, ver, PROGRESS_RANKS.get(rank)
-    )
-    if not target_data:
-        return jsonify({"error": "No matching data"}), 404
-    target_data = filter_progress_entries(target_data, filter_mode)
-    if not target_data:
-        return jsonify({"error": "No matching data"}), 404
-
-    record_img = generate_level_rank_progress_image(
-        target_data,
-        level.replace("+", "⁺"),
-        rank.upper().replace("+", "⁺") if rank else "",
-        stats,
-        ver=ver,
-    )
-
-    profile_img = _services.generate_profile(_udata['personal_info'], user_id=user_id)
-    img = compose_generated_images(
-        [profile_img, record_img],
-        timezone_offset=get_user_timezone(user_id),
-        bg_filter=_services.background_filter(user_id),
-    )
-    buf = _png_buffer(img)
-    logger.debug(
-        "[API] Achievement generated: user_id=%s, level=%s, rank=%s, token_id=%s",
-        user_id,
-        level,
-        rank,
-        token_info["token_id"],
-    )
-    track_event('image_gen', user_id=user_id, metadata={'command': 'progress' if rank else 'level-list'})
     return _send_image_response(buf)

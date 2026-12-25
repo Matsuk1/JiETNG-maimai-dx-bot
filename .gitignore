@@ -100,3 +100,8 @@ artifacts/skin-preview/
 # Local simai converter
 /simai_muconvert/
 /simai_muconvert*.zip
+
+# Platform deployment secrets and local release archives
+/deploy/private/
+/artifacts/jietng-platform-*/
+/rich-menu-candidate.json

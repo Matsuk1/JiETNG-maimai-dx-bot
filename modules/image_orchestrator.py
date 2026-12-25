@@ -8,19 +8,16 @@ import asyncio
 import logging
 import random
 
-from linebot.v3.messaging import (
-    ApiClient,
-    ImageMessage,
-    MessagingApi,
-    TextMessage,
-)
-
+from modules.catalog import noteshub
+from modules.clients import current_client
 from modules.commands.command_config import MAX_SEARCH_RESULTS
 from modules.commands.command_parsers import resolve_progress_category as _resolve_progress_category
 from modules.config_loader import TEMP_VERSION, read_dxdata
 from modules.i18n import language_catalog
 from modules.i18n import select_text as get_multilingual_text
-from modules.images.composition import compose_generated_images, generate_profile_image
+from modules.images.composition import compose_generated_images
+from modules.images.profile import generate_profile as render_profile
+from modules.images.profile import get_user_bg_filter
 from modules.images.progress import (
     build_plate_entries,
     build_progress_entries,
@@ -31,12 +28,11 @@ from modules.images.records import generate_records_picture
 from modules.images.skins import user_image
 from modules.images.songs import generate_version_list, song_info_generate
 from modules.images.upload import upload_generated_image
-from modules.line_client import configuration
 from modules.maimai.friends import get_friend_info, get_friend_records
 from modules.maimai.records import get_single_record
 from modules.maimai_manager import login_to_maimai
 from modules.maimai_utils import parse_level_value
-from modules.messages.songs import generate_search_results_flex, generate_song_image_message
+from modules.messages.results import image_message, search_results, song_image, text_message
 from modules.messages.text import (
     friend_rcd_error,
     info_error,
@@ -72,27 +68,7 @@ logger = logging.getLogger(__name__)
 
 
 def login_rate_limit_message(user_id):
-    return TextMessage(text=get_multilingual_text(language_catalog("main.login_rate_limited"), user_id))
-
-
-def get_user_bg_filter(user_id):
-    udata = get_user(user_id) or {}
-    if not udata.get('bg_enabled', False):
-        return None
-    bg_files = udata.get('bg_files', [])
-    try:
-        bg_blur = int(udata.get('bg_blur', 20))
-    except (ValueError, TypeError):
-        bg_blur = 20
-    try:
-        bg_overlay = int(udata.get('bg_overlay', 40))
-    except (ValueError, TypeError):
-        bg_overlay = 40
-    return {
-        "files": bg_files,
-        "blur": max(0, min(40, bg_blur)),
-        "overlay": max(0, min(120, bg_overlay)),
-    }
+    return text_message(text=get_multilingual_text(language_catalog("main.login_rate_limited"), user_id))
 
 
 @user_image
@@ -120,7 +96,7 @@ def _missing_record_error(user_id, target_user_id):
 async def _upload_image_message(image, user_id):
     original_url, preview_url = await upload_generated_image(image, user_id)
     if original_url and preview_url:
-        return ImageMessage(original_content_url=original_url, preview_image_url=preview_url)
+        return image_message(original_content_url=original_url, preview_image_url=preview_url)
     logger.error("[Image] Upload failed")
     return system_error(user_id)
 
@@ -128,20 +104,8 @@ async def _upload_image_message(image, user_id):
 # ==================== 歌曲信息 / 图片生成 ====================
 
 
-@user_image
 def generate_profile(user_info, scale=1, user_id=None):
-    icon_url = user_info.get("icon_url") or ""
-    rounded_icon = False
-    if user_id and any(name in icon_url for name in ("80e228baead19c06.png", "c22d52b387e3f829.png")):
-        try:
-            with ApiClient(configuration) as api_client:
-                profile = MessagingApi(api_client).get_profile(user_id)
-                if profile.picture_url:
-                    user_info = {**user_info, "icon_url": profile.picture_url}
-                    rounded_icon = True
-        except Exception as e:
-            logger.error("[Image] ✗ Failed to load user profile image: %s", e)
-    return generate_profile_image(user_info, scale=scale, rounded_icon=rounded_icon)
+    return render_profile(user_info, scale, user_id, avatar=current_client().avatar)
 
 
 @user_image
@@ -156,7 +120,7 @@ async def random_song(user_id, key="", ver="jp"):
 
     for song in songs:
         for sheet in song['sheets']:
-            if sheet['regions'][ver]:
+            if sheet['regions'].get(ver):
                 if not key or sheet['internalLevelValue'] in level_values:
                     valid_songs.append(song)
                     break
@@ -175,7 +139,7 @@ async def random_song(user_id, key="", ver="jp"):
         bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
-    return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='info')
+    return song_image(song_id, original_url, preview_url, user_id, mode='info')
 
 
 @user_image
@@ -188,7 +152,7 @@ async def search_song(user_id, acronym, ver="jp"):
         return song_error(user_id)
 
     if len(matching_songs) > 1:
-        return generate_search_results_flex(user_id, matching_songs, 'song')
+        return search_results(user_id, matching_songs, 'song')
 
     song = matching_songs[0]
     song_id = song.get('id')
@@ -198,7 +162,7 @@ async def search_song(user_id, acronym, ver="jp"):
 @user_image
 async def search_song_by_id(user_id, song_id, ver="jp"):
     songs, _ = read_dxdata(ver)
-    matching_song = next((song for song in songs if song.get('id') == song_id), None)
+    matching_song = noteshub.resolve(songs, song_id)
 
     if not matching_song:
         return song_error(user_id)
@@ -211,7 +175,7 @@ async def search_song_by_id(user_id, song_id, ver="jp"):
         bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
-    return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='info')
+    return song_image(matching_song['id'], original_url, preview_url, user_id, mode='info')
 
 
 @user_image
@@ -240,7 +204,7 @@ async def get_song_record(user_id, id_use, acronym, ver="jp"):
         return song_error(user_id)
 
     if len(songs_with_records) > 1:
-        return generate_search_results_flex(user_id, songs_with_records, "record", id_use)
+        return search_results(user_id, songs_with_records, "record", id_use)
 
     song_id = songs_with_records[0].get("id")
     return await get_song_record_by_id(user_id, id_use, song_id, ver)
@@ -258,7 +222,7 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
         return _missing_record_error(user_id, id_use)
 
     songs, _ = read_dxdata(ver)
-    matching_song = next((song for song in songs if song.get('id') == song_id), None)
+    matching_song = noteshub.resolve(songs, song_id)
 
     if not matching_song:
         return song_error(user_id)
@@ -317,7 +281,7 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
         bg_filter=get_user_bg_filter(user_id),
     )
     original_url, preview_url = await upload_generated_image(song_img, user_id)
-    return generate_song_image_message(song_id, original_url, preview_url, user_id, mode='record')
+    return song_image(matching_song['id'], original_url, preview_url, user_id, mode='record')
 
 
 @user_image
@@ -522,12 +486,12 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
 
     original_url, preview_url = await upload_generated_image(img, user_id)
     message = [
-        TextMessage(
+        text_message(
             text=get_multilingual_text(language_catalog("messages.friend_rcd_text"), user_id).format(
                 name=friend_info["name"]
             )
         ),
-        ImageMessage(original_content_url=original_url, preview_image_url=preview_url),
+        image_message(original_content_url=original_url, preview_image_url=preview_url),
     ]
 
     return message
@@ -572,7 +536,7 @@ async def generate_level_records(user_id, id_use, level, ver="jp", page=1):
 
     original_url, preview_url = await upload_generated_image(img, user_id)
     message = [
-        ImageMessage(original_content_url=original_url, preview_image_url=preview_url),
+        image_message(original_content_url=original_url, preview_image_url=preview_url),
         level_record_page_hint(page, user_id) if page == 1 else None,
     ]
     message = [m for m in message if m]

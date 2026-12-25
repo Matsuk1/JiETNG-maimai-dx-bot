@@ -1,28 +1,16 @@
-"""最小用例：异步客户端 / Minimal async usage."""
-
+"""Read the current player's profile with an existing OAuth access token."""
 import asyncio
 import os
 
-from jietng import AsyncjietngClient, NotFoundError
+from jietng import AsyncOAuthClient
 
 
-async def main() -> None:
-    token = os.environ["JIETNG_TOKEN"]
-    user_id = os.environ.get("JIETNG_USER_ID", "U0000000000000000000000000000000")
-
-    async with AsyncjietngClient(token=token) as client:
-        print("Users:", (await client.users.list()).get("count"))
-
-        try:
-            png = await client.images.records(user_id, command="b50")
-            with open("b50.png", "wb") as f:
-                f.write(png)
-            print(f"saved b50.png ({len(png)} bytes)")
-        except NotFoundError as e:
-            print(f"no records: {e}")
-
-        path = await client.exports.save(user_id, fmt="json")
-        print(f"exported: {path}")
+async def main():
+    client = AsyncOAuthClient(
+        "https://endpoint.jietng.org", os.environ["JIETNG_CLIENT_ID"], os.environ["JIETNG_REDIRECT_URI"]
+    )
+    profile = await client.request(os.environ["JIETNG_ACCESS_TOKEN"])
+    print("Profile fields", sorted(profile))
 
 
 if __name__ == "__main__":

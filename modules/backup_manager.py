@@ -68,7 +68,9 @@ def _export_mysql_database(db_config: dict, output_file: str) -> tuple[bool, str
         cmd = ['mysqldump', f'--host={host}', f'--user={user}']
         if password:
             cmd.append(f'--password={password}')
-        cmd.extend(['--single-transaction', '--quick', '--lock-tables=false', database])
+        cmd.extend(['--single-transaction', '--quick', '--lock-tables=false',
+                    f'--ignore-table={database}.channel_previews',
+                    f'--ignore-table={database}.channel_messages', database])
 
         with open(output_file, 'w', encoding='utf-8') as file:
             result = subprocess.run(

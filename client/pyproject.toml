@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jietng"
-version = "0.3.2"
+version = "0.4.0"
 description = "Python SDK for the JiETNG maimai DX (舞萌DX) score management API."
 readme = "README.md"
 license = "MIT"
@@ -33,9 +33,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://jietng.matsuk1.com"
+Homepage = "https://jietng.org"
 Repository = "https://github.com/Matsuk1/JiETNG"
-Documentation = "https://jietng.matsuk1.com/developer-api"
+Documentation = "https://jietng.org/player/api"
 Issues = "https://github.com/Matsuk1/JiETNG/issues"
 
 [tool.setuptools.packages.find]

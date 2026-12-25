@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from gateways.cards.judgement import build_fix_command
 from modules.commands import command_config as access
 from modules.commands import dispatch, recognition, web_tasks
 from modules.commands.command_help import (
@@ -13,8 +14,7 @@ from modules.commands.command_help import (
 from modules.commands.command_parsers import parse_fix_record_command
 from modules.commands.command_router import Command, Exact
 from modules.commands.registry import CORE_COMMANDS
-from modules.score_recognition.presentation import build_fix_command
-from modules.score_rules import JUDGEMENT_ROWS
+from shared.score_rules import JUDGEMENT_ROWS
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ def test_generic_dispatch_checks_canonical_command_and_sender(monkeypatch, allow
 def recognize(monkeypatch):
     monkeypatch.setattr(recognition, "smart_reply", Mock())
     monkeypatch.setattr(recognition, "access_error", Mock())
-    monkeypatch.setattr(recognition, "enqueue_line_task", Mock())
+    monkeypatch.setattr(recognition, "enqueue_command_task", Mock())
     return recognition
 
 
@@ -73,7 +73,7 @@ def recognize(monkeypatch):
     'text,command,flex',
     [
         ('ai-rec', 'ai-rec', False),
-        ('AI-REC -flex', 'ai-rec', True),
+        ('AI-REC -details', 'ai-rec', True),
         ('rec', 'rec', False),
         ('crop', 'crop', False),
     ],
@@ -81,12 +81,12 @@ def recognize(monkeypatch):
 def test_routes_explicit_recognition_commands(monkeypatch, recognize, text, command, flex):
     monkeypatch.delenv('JIETNG_AI_REC_ALLOWED_USERS', raising=False)
     event = SimpleNamespace(
-        source=SimpleNamespace(user_id='user'),
-        message=SimpleNamespace(quoted_message_id='image'),
+        user_id='user', source_type='user',
+        quoted_message_id='image',
         reply_token='reply',
     )
     assert recognize.handle_recognize_command(event, text)
-    recognize.enqueue_line_task.assert_called_once_with(
+    recognize.enqueue_command_task.assert_called_once_with(
         recognize.image_queries,
         event,
         f"score_{command}",
@@ -98,12 +98,12 @@ def test_routes_explicit_recognition_commands(monkeypatch, recognize, text, comm
 def test_denied_ai_request_does_not_enter_queue(monkeypatch, recognize):
     monkeypatch.setenv('JIETNG_AI_REC_ALLOWED_USERS', '')
     event = SimpleNamespace(
-        source=SimpleNamespace(user_id='user'),
-        message=SimpleNamespace(quoted_message_id='image'),
+        user_id='user', source_type='user',
+        quoted_message_id='image',
         reply_token='reply',
     )
     assert recognize.handle_recognize_command(event, 'ai-rec')
-    recognize.enqueue_line_task.assert_not_called()
+    recognize.enqueue_command_task.assert_not_called()
     recognize.smart_reply.assert_called_once()
 
 
@@ -152,8 +152,10 @@ def test_song_record_route_and_handler_accept_bare_command(monkeypatch):
 def test_help_messages_and_unknown_key():
     for key in ('help_index', 'b_records', 'bind', 'calc_notes'):
         message = command_help_message(key)
-        assert message.alt_text
-        assert message.contents.to_dict()['type'] == 'bubble'
+        from gateways.cards.render import render
+        message=render(message,"en")
+        assert message["altText"]
+        assert message["contents"]['type'] == 'bubble'
     assert command_help_message('not-a-command') is None
 
 

@@ -1,9 +1,9 @@
 import pytest
 
+from gateways.cards.judgement import flex_combo_status, flex_score_rank
+from gateways.cards.scores import generate_score_recognition_flex
 from modules.images.recognition import _score_judgement_table
-from modules.messages.scores import generate_score_recognition_flex
-from modules.score_recognition.presentation import flex_combo_status, flex_score_rank
-from modules.score_rules import JUDGEMENT_ROWS, combo_status, score_rank
+from shared.score_rules import JUDGEMENT_ROWS, combo_status, score_rank
 
 
 def _nodes(value):
@@ -79,7 +79,7 @@ def test_flex_common_and_break_totals_keep_layout():
     }
     totals = [
         node
-        for node in _nodes(generate_score_recognition_flex(result).to_dict())
+        for node in _nodes(generate_score_recognition_flex(result))
         if node.get('layout') == 'horizontal'
         and node.get('contents')
         and node['contents'][0].get('text') == 'TOTAL'
@@ -221,15 +221,16 @@ def test_undetermined_chart_uses_dashed_difficulty_pill_and_is_not_verified(skin
     assert '検証済み' not in html
 
 
-def test_ocr_image_language_is_version_based_while_flex_has_four_languages():
+def test_ocr_image_language_is_version_based_while_flex_has_five_languages():
     from modules.i18n import image_language, language_catalog, localized_catalog
 
     assert image_language('jp') == 'ja'
     assert image_language('intl') == 'en'
-    assert set(language_catalog('images.score.difficulty_undetermined')) == {'ja', 'en'}
+    assert set(language_catalog('images.score.difficulty_undetermined')) == {'ja', 'en', 'ko'}
     assert set(localized_catalog('message_manager.score_recognition.difficulty_undetermined')) == {
         'ja',
         'zh',
         'zh-tw',
+        'ko',
         'en',
     }

@@ -1,0 +1,11 @@
+<section id="backups-tab" class="tab-content">
+  <div class="workbar"><h2>备份文件</h2><button class="quiet" onclick="loadBackups()" aria-label="刷新" title="刷新">{{icon('refresh')}}</button>
+    <button class="act primary" id="create-backup-btn" onclick="createBackup()">{{icon("plus")}}创建备份</button>
+  </div>
+  <div id="backup-summary" class="facts" hidden></div>
+  <div class="workbar">
+    <label class="find-field">{{icon('search')}}<input type="search" placeholder="搜索日期或文件名" aria-label="搜索备份" oninput="filterCollection('backups-list')"></label>
+    <select aria-label="排序" onchange="sortBackups(this.value)"><option value="new">最新优先</option><option value="old">最早优先</option><option value="size">从大到小</option></select>
+  </div>
+  <div id="backups-list" class="row-list"></div>
+</section>

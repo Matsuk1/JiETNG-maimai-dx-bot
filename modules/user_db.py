@@ -90,7 +90,12 @@ def load_user_page(*, offset, limit, query, fallback_nickname):
     total = 0
     with database_cursor(stream=bool(query)) as (_, cursor):
         # Binary order matches the Python string sort used by the admin panel.
-        sql = "SELECT user_id, data FROM users ORDER BY BINARY user_id"
+        sql = """
+            SELECT u.user_id, u.data, a.account_id, i.subject
+            FROM users u LEFT JOIN accounts a ON a.user_id=u.user_id
+            LEFT JOIN account_identities i ON i.account_id=a.account_id AND i.provider='line'
+            ORDER BY BINARY u.user_id
+        """
         if query:
             # Match the same derived nicknames and Unicode lowercasing as the UI.
             cursor.execute(sql)
@@ -101,16 +106,18 @@ def load_user_page(*, offset, limit, query, fallback_nickname):
                 return page, total
             cursor.execute(sql + " LIMIT %s OFFSET %s", (limit, offset))
         while row := cursor.fetchone():
-            user_id, data = row
+            user_id, data, account_id, line_id = row
             user = _decode_json(data)
             nickname = user.get("nickname") or fallback_nickname(user_id)
             if query:
-                if query not in user_id.lower() and query not in str(nickname).lower():
+                if not any(
+                    query in str(value).lower() for value in (user_id, nickname, account_id, line_id) if value
+                ):
                     continue
                 total += 1
                 if total <= offset or len(page) >= limit:
                     continue
-            page.append((user_id, nickname, user))
+            page.append((user_id, nickname, user, account_id, line_id))
     return page, total
 
 
@@ -145,7 +152,7 @@ def save_user(
         return False
 
 
-def update_user_fields(user_id: str, fields: dict) -> bool:
+def update_user_fields(user_id: str, fields: dict, *, revision: str | None = None) -> bool:
     """Atomically replace supplied top-level fields, preserving concurrent edits."""
     if not isinstance(fields, dict) or not fields:
         raise ValueError("At least one user field is required")
@@ -156,6 +163,10 @@ def update_user_fields(user_id: str, fields: dict) -> bool:
     pairs = ", ".join("%s, CAST(%s AS JSON)" for _ in fields)
     try:
         with database_cursor(write=True) as (_, cursor):
+            if revision is not None:
+                current = lock_user(cursor, user_id)
+                if not current or current.get("game_revision", "legacy") != revision:
+                    return False
             cursor.execute(
                 f"UPDATE users SET data = JSON_SET(data, {pairs}), "
                 "updated_at = CURRENT_TIMESTAMP WHERE user_id = %s",
@@ -171,27 +182,35 @@ def update_user_fields(user_id: str, fields: dict) -> bool:
         return False
 
 
-def create_user_if_missing(user_id: str, user_data: dict) -> bool:
-    """Insert a user without replacing an existing document."""
-    try:
-        with database_cursor(write=True) as (_, cursor):
-            cursor.execute(
-                "INSERT IGNORE INTO users (user_id, data) VALUES (%s, %s)",
-                (user_id, _encode_json(user_data)),
-            )
-            return cursor.rowcount > 0
-    except Exception:
-        logger.exception("[UserDB] Failed to create user: user_id=%s", user_id)
-        return False
+class ProtectedAccount(ValueError):
+    pass
 
 
 def delete_user_from_db(user_id: str) -> None:
-    """Delete one user document."""
-    try:
-        with database_cursor(write=True) as (_, cursor):
-            cursor.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
-    except Exception:
-        logger.exception("[UserDB] Failed to delete user: user_id=%s", user_id)
+    """A legacy delete can never cascade through a unified account or extra profile."""
+    with database_cursor(write=True) as (_, cursor):
+        cursor.execute(
+            """SELECT p.account_id,p.profile_id,l.handle FROM game_profiles p
+            JOIN player_logins l ON p.account_id=l.account_id WHERE p.user_id=%s FOR UPDATE""",
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        if row:
+            aid, pid, handle = row
+            for table, column in (
+                ("game_profiles", "account_id"),
+                ("account_identities", "account_id"),
+                ("oauth_apps", "owner"),
+                ("oauth_sessions", "profile_id"),
+            ):
+                cursor.execute(f"SELECT {column} FROM {table} WHERE {column}=%s FOR UPDATE", (aid,))
+                if (
+                    pid != aid
+                    or handle
+                    or len(cursor.fetchall()) > int(table in ("game_profiles", "account_identities"))
+                ):
+                    raise ProtectedAccount("请在玩家中心管理游戏档案")
+        cursor.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
 
 
 def increment_user_field(user_id: str, field: str, delta: Any) -> None:
@@ -211,6 +230,13 @@ def increment_user_field(user_id: str, field: str, delta: Any) -> None:
             user_id,
             field,
         )
+
+
+def lock_user(cursor: Any, user_id: str) -> Optional[dict]:
+    """Lock the current game binding until the surrounding transaction ends."""
+    cursor.execute("SELECT data FROM users WHERE user_id=%s FOR UPDATE", (user_id,))
+    row = cursor.fetchone()
+    return _decode_json(row[0]) if row else None
 
 
 def get_user(user_id: str) -> Optional[dict]:

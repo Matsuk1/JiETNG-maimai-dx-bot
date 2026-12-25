@@ -1,0 +1,11 @@
+<div class="binding-card">
+  <div class="binding-empty">
+    <div class="binding-avatar">{{glyph('link')}}</div>
+    <h2>{{t('尚未绑定游戏账号')}}</h2>
+    <p>{{t('绑定游戏账号即可同步成绩，也可以只导入成绩。')}}</p>
+  </div>
+  <form action="/player/action" method="post">
+    {{fields('bind')}}
+    <button class="binding-main">{{glyph('link')}}<span>{{t(entries.bind)}}</span></button>
+  </form>
+</div>

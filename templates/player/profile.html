@@ -1,0 +1,77 @@
+<div class="rec-profile-slot">
+{% if not profile.bound and not has_scores and not profile.rating %}
+  {% include 'player/binding.html' %}
+{% else %}
+<div class="rec-profile">
+<div class="rec-profile-head">
+  <p class="rec-eyebrow">{{t('日本版') if profile.region=='jp' else t('国际版')}}</p>
+  {% set op, label = ('sync','同步成绩') if profile.syncable else ('settings',entries.settings) if profile.bound else ('bind',entries.bind) %}
+  <form action="/player/action" method="post">{{fields(op)}}
+    <button class="profile-action">{{glyph('sync' if profile.syncable else 'settings' if profile.bound else 'link')}}{{t(label)}}</button>
+  </form>
+</div>
+{% include 'player/badge.html' %}
+{% if profile.updated %}<div class="binding-time"><span>{{t('上次更新')}}</span><span data-font-common>{{profile.updated}}</span></div>{% endif %}
+</div>
+{% endif %}
+</div>
+{% if has_scores or profile.bound or profile.rating %}
+{% if has_scores %}
+<section class="paper player-stats">
+  <div><span>{{t('已游玩谱面')}}</span><b data-font-common>{{played}}</b></div>
+  <div><span>FC / FC+</span><b data-font-common>{{full_combos - all_perfects}}</b></div>
+  <div><span>AP / AP+</span><b data-font-common>{{all_perfects}}</b></div>
+</section>
+{% endif %}
+<section class="paper rating-targets">
+  <h2>{{t('Rating 候补')}}</h2>
+  {% from 'player/cards.html' import colors %}
+  {% for r in targets %}
+  <a class="tile" data-score-sheet aria-haspopup="dialog" href="{{url_for('player.score',title=r.name,type=r.type,diff=r.difficulty)}}" data-font-common>
+    {{jacket(r.cover_name)}}
+    <div class="target-info">
+      <div class="target-name">{{r.name}}</div>
+      <div class="target-meta">
+        <span class="rec-type rec-type-{{r.type}}">{{r.type|upper}}</span>
+        <span class="rec-diff" style="--diff:{{colors.get(r.difficulty,'#b3579d')}}">{{'Re:MASTER' if r.difficulty=='remaster' else r.difficulty|upper}} {{'%.1f'|format(r.internalLevelValue|float)}}</span>
+      </div>
+      <div class="target-score">{{'%.4f'|format(r.current)}}% {{glyph('arrow')}} <b>{{'%.1f'|format(r.goal)}}%</b></div>
+    </div>
+    <strong class="target-gain">+{{r.gain}}</strong>
+  </a>
+  {% else %}
+  <p>{{t('暂无可提升的候补谱面') if has_scores else t('有成绩后，这里会显示推分候补。')}}</p>
+  {% endfor %}
+</section>
+{% if history|length>1 %}
+{% set low=history|map(attribute='rating')|min %}
+{% set high=history|map(attribute='rating')|max %}
+{% set gain=history[-1].rating-history[0].rating %}
+{% set points=[] %}
+{% for day in history %}
+  {% set x=loop.index0*400/(history|length-1) %}
+  {% set y=55 if high==low else 100-90*(day.rating-low)/(high-low) %}
+  {% set _=points.append('%.2f,%.2f'|format(x,y)) %}
+{% endfor %}
+<section class="paper rating-line">
+  <div class="row"><h2>{{t('Rating 变化')}}</h2><strong data-font-common>{{'%+d'|format(gain)}}</strong></div>
+  <div class="graph">
+    <svg viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="rating-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/></linearGradient></defs>
+      <path d="M0 10H400 M0 55H400 M0 100H400" stroke="var(--line)" stroke-dasharray="4 4" fill="none"/>
+      <polygon points="0,110 {{points|join(' ')}} 400,110" fill="url(#rating-fill)"/>
+      <polyline points="{{points|join(' ')}}" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/>
+    </svg>
+    {% for day in history %}
+      <span tabindex="0" style="left:{{loop.index0*100/(history|length-1)}}%;--y:{{50 if high==low else (100-90*(day.rating-low)/(high-low))/1.1}}%" aria-label="{{day.day}} Rating {{day.rating}}"><i></i><b>{{day.day[5:]}} · {{day.rating}}</b></span>
+    {% endfor %}
+  </div>
+  <div class="row" data-font-common><small>{{history[0].day[5:]}} · {{history[0].rating}}</small><small>{{history[-1].day[5:]}} · {{history[-1].rating}}</small></div>
+</section>
+{% endif %}
+{% endif %}
+<a class="paper notes-promo" href="https://notes.shimoku.org/" target="_blank" rel="noopener noreferrer">
+  <img src="/static/noteshub/app-icon.png" width="48" height="48" alt="">
+  <div><b data-font-common>NotesHub</b><small>{{t('查看谱面，变速播放，循环练习。')}}</small></div>
+  {{glyph('arrow')}}
+</a>

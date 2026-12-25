@@ -2,6 +2,8 @@
 
 ## Overview
 
+Administrators can review group and private messages received by the bot, replies, display names, avatar URLs and timestamps for troubleshooting. Conversation history is kept for 7 days and excludes original attachments. Common credential patterns and links are filtered. Do not send passwords, verification codes or tokens.
+
 JiETNG is a personally maintained maimai DX score management tool. This page describes the data the current project may collect and process.
 
 ## Data Sources

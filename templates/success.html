@@ -4,7 +4,6 @@
 {% set titles = success_text.titles %}
 {% set descriptions = success_text.descriptions %}
 {% set token_labels = success_text.token %}
-{% set notice_text = i18n_catalog('web.notice_html') %}
 <html lang="{{ language or default_language }}">
 <head>
   <meta charset="UTF-8">
@@ -13,132 +12,20 @@
   <link rel="icon" type="image/png" href="/static/pics/logo.png">
   {% include 'common_styles.html' %}
 
-  <style media="not all">
-    /* 页面特定样式 - Page-specific Styles */
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      min-height: 100vh;
-    }
-
-    .success-box {
-      width: 100%;
-      max-width: 480px;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      padding: 52px 40px 36px;
-      box-shadow: var(--shadow-lg);
-      text-align: center;
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    /* 成功图标 */
-    .success-icon {
-      width: 74px;
-      height: 74px;
-      margin: 0 auto 24px;
-      border-radius: 50%;
-      background: var(--success-light);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 44px;
-      color: var(--success-color);
-    }
-
-    h1 {
-      text-align: center;
-      font-size: 24px;
-      font-weight: 750;
-      color: var(--text-color);
-      margin-bottom: 12px;
-      letter-spacing: 0;
-    }
-
-    p {
-      font-size: 15px;
-      color: var(--text-secondary);
-      margin-bottom: 28px;
-      line-height: 1.6;
-      text-align: center;
-    }
-
-    .token-result {
-      margin: 20px 0 28px;
-      padding: 14px;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      background: var(--surface-bg);
-      text-align: left;
-    }
-
-    .token-label {
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-
-    .token-copy-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 42px;
-      align-items: stretch;
-      gap: 10px;
-    }
-
-    .token-value {
-      padding: 10px;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      background: var(--card-bg);
-      color: var(--text-color);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-size: 12px;
-      line-height: 1.45;
-      word-break: break-all;
-      user-select: all;
-    }
-
-    /* 移动端优化 */
-    @media (max-width: 600px) {
-      body {
-        padding: 16px;
-      }
-
-      .success-box {
-        padding: 42px 24px 28px;
-      }
-
-      .success-icon {
-        width: 64px;
-        height: 64px;
-        font-size: 40px;
-        margin-bottom: 20px;
-      }
-
-      h1 {
-        font-size: 20px;
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+  <link rel="stylesheet" href="/static/user-portal.css?v=20261224-3">
 </head>
 <body class="user-portal portal-status-page portal-success-page">
   <div class="success-box portal-card portal-status-card">
     <header class="portal-brandbar">
+      {% include 'portal_back.html' %}
       <div class="ui-brand" aria-label="JiETNG">
         <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-        <span class="ui-brand-copy"><span class="ui-brand-name">JiETNG</span><span class="ui-brand-context">Account</span></span>
       </div>
     </header>
     <div class="success-icon">✓</div>
 
     <h1>{{ i18n_select(titles[mode_key], language=language, default_language=default_language) }}</h1>
-    <p>{{ i18n_select(descriptions[mode_key], language=language, default_language=default_language) }}</p>
+    <p>{{ sync_notice or i18n_select(descriptions[mode_key], language=language, default_language=default_language) }}</p>
 
     {% if mode == 'import_token' and import_token %}
     <div class="token-result">
@@ -157,11 +44,6 @@
     </div>
     {% endif %}
 
-    {% if mode != 'unbind' %}
-    <div class="notice" style="text-align: left;">
-      {{ i18n_select(notice_text, language=language, default_language=default_language) | safe }}
-    </div>
-    {% endif %}
   </div>
   {% if mode == 'import_token' and import_token %}
   <script>

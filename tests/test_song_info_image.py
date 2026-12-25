@@ -15,7 +15,7 @@ class SongInfoImageTests(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         self.download = stack.enter_context(
-            patch.object(handlers, "download_line_message_content", return_value=b"image")
+            patch.object(handlers, "download_attachment", return_value=b"image")
         )
         self.recognize = stack.enter_context(
             patch.object(
@@ -58,5 +58,5 @@ class SongInfoImageTests(unittest.TestCase):
             text=text,
             user_id='user',
             mai_ver='jp',
-            event=SimpleNamespace(message=SimpleNamespace(quoted_message_id=quoted)),
+            event=SimpleNamespace(quoted_message_id=quoted),
         )

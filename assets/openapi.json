@@ -1,0 +1,3614 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "JiETNG Player API",
+    "version": "3.1.0",
+    "description": "Public clients use authorization code + PKCE (S256) with state. Send the access token as Bearer."
+  },
+  "components": {
+    "securitySchemes": {
+      "JiETNG": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "/oauth/authorize",
+            "tokenUrl": "/oauth/token",
+            "refreshUrl": "/oauth/token",
+            "scopes": {
+              "profile": "读取玩家名、区服和 Rating",
+              "records": "查询成绩和达成进度",
+              "friends": "读取游戏好友列表和好友成绩",
+              "recognition": "识别应用上传的成绩图片",
+              "recognition.ai": "将上传的成绩图片交给 AI 服务识别",
+              "notices.vote": "代表你参与公告投票",
+              "sync": "发起成绩同步",
+              "catalog": "查询曲库和 NotesHub 谱面",
+              "records.write": "替换导入模式档案中的成绩和玩家资料"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncable": {
+            "type": "boolean"
+          },
+          "bound": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Song": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bpm": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "properties": {
+          "song_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ra": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "internalLevelValue": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "dx_score": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dx_star": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "new_song": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "score_icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "combo_icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sync_icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "icon_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course_rank_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "class_rank_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameplate_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trophy_content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trophy_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Scores": {
+        "type": "object",
+        "properties": {
+          "profile_id": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          }
+        }
+      },
+      "PlayerRank": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "is_user": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EncodedImage": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "format": {
+            "const": "base64"
+          },
+          "image": {
+            "type": "string",
+            "contentEncoding": "base64"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v3/me": {
+      "get": {
+        "summary": "玩家资料",
+        "security": [
+          {
+            "JiETNG": [
+              "profile"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sub": {
+                      "type": "string"
+                    },
+                    "profile": {
+                      "$ref": "#/components/schemas/Profile"
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "sub": "00000000-0000-4000-8000-000000000001",
+                      "profile": {
+                        "id": "00000000-0000-4000-8000-000000000002",
+                        "label": "Main",
+                        "region": "jp",
+                        "name": "Player",
+                        "rating": 14200,
+                        "updated": "2026-01-10 12:00:00",
+                        "syncable": true,
+                        "bound": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "sub 是统一账号 UUID，profile.id 是档案 ID。请按 sub 识别玩家。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/history": {
+      "get": {
+        "summary": "每日 Rating",
+        "security": [
+          {
+            "JiETNG": [
+              "profile"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string"
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "rating": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "history": [
+                        {
+                          "day": "2026-01-10",
+                          "rating": 14200
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "history 按日期升序排列，最多返回 365 个有记录的日期。缺失日期不补零。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/history",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/records": {
+      "get": {
+        "summary": "成绩列表",
+        "security": [
+          {
+            "JiETNG": [
+              "records"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "description": "每页最多返回的条数"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999,
+              "default": 0
+            },
+            "description": "跳过的条数"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "best",
+                "recent",
+                "b50",
+                "best50",
+                "b40",
+                "best40",
+                "b35",
+                "best35",
+                "b15",
+                "best15",
+                "ab35",
+                "allb35",
+                "ab50",
+                "allb50",
+                "apb50",
+                "ap50",
+                "fdxb50",
+                "fdx50",
+                "rct50",
+                "r50",
+                "idealb50",
+                "idlb50",
+                "s50",
+                "sun50",
+                "寸止め",
+                "寸50",
+                "unknown"
+              ],
+              "default": "best"
+            },
+            "description": "- `best` 全曲最佳成绩\n- `recent` 最近游玩记录\n- `b50` 旧曲 35 + 新曲 15（别名 `best50`）\n- `b40` 旧曲 25 + 新曲 15（别名 `best40`）\n- `b35` 旧曲前 35（别名 `best35`）\n- `b15` 新曲前 15（别名 `best15`）\n- `ab35` 全曲前 35（别名 `allb35`）\n- `ab50` 全曲前 50（别名 `allb50`）\n- `ap50` 仅 AP / AP+（别名 `apb50`）\n- `fdx50` 仅 FDX / FDX+（别名 `fdxb50`）\n- `r50` 最近成绩，可筛选（别名 `rct50`）\n- `idealb50` 理想 B50（别名 `idlb50`）\n- `s50` 接近 100% 或 100.5%（别名 `sun50`、`寸止め`、`寸50`）\n- `unknown` 版本未知"
+          },
+          {
+            "name": "song_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "等级或定数",
+            "example": "13+"
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "只传一个 options 字符串，用空格分隔选项和值。多个筛选条件同时生效。\n\n仅适用于成绩组。best 和 recent 不支持 options。\n\n方括号表示可选，省略号表示可传多个值。空格编码为 %20，加号编码为 %2B。\n\nr50 和 unknown 不按页分组。JSON 的 offset 和 limit 在筛选和分组后生效。\n\n- `-diff <name> …`（别名 `-difficulty`）难度可多选 basic，别名 bas · advanced，别名 adv · expert，别名 exp · master，别名 mas · remaster，别名 rem · `-diff expert master`\n- `-lv <level> [max]`（别名 `-level`）等级或定数，两个值表示闭区间  · `-lv 13+ 14.5`\n- `-type <type> …`（别名 `-tp`）谱面类型可多选 dx · std · `-type dx std`\n- `-ver <version> …`（别名 `-version`）版本可多选，用 + 表示 PLUS  · `-ver dx dx+`\n- `-ra <int> [max]`（别名 `-rating`）单曲 Rating，精确值或闭区间  · `-ra 300 320`\n- `-score <number> [max]`（别名 `-scr`）达成率百分比，下限或闭区间  · `-score 99.5 100.5`\n- `-dx [int] [max]`（别名 `-dxscore`）DX 得分率，整数百分比下限或闭区间。省略数值时按得分率降序  · `-dx 95`\n- `-dxstar <int> [max]`（别名 `-star`）DX 星数，精确值或闭区间  · `-dxstar 3 5`\n- `-next`（别名 `-nxt`）仅将最新版本视为新曲  · `-next`\n- `-page <int>`（别名 `-pg`）成绩组页码，从 1 开始  · `-page 2`\n- `-times <number>`（别名 `-tm`）数量倍率，默认 1，大于 0，最高 2.5。每组向上取整到 5 的倍数  · `-times 1.5`",
+            "example": "-diff master -lv 13+ -page 2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scores"
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 1,
+                      "total": 1,
+                      "kind": "b50",
+                      "groups": [
+                        1,
+                        0
+                      ],
+                      "records": [
+                        {
+                          "song_id": "000008",
+                          "name": "True Love Song",
+                          "type": "std",
+                          "difficulty": "master",
+                          "score": "100.5000%",
+                          "internalLevelValue": 12.4,
+                          "ra": 279,
+                          "dx_star": 3,
+                          "dx_score": "1234 / 1350"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "默认返回全曲最佳成绩。使用 kind 选择成绩组。",
+        "x-usage": "groups 是分页前两组的条数。score 包含百分号，ra 是单曲 Rating。下架曲或无法区分左右谱面的成绩，其 song_id 为 null。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/records?kind=b50&limit=1",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/export": {
+      "get": {
+        "summary": "导出成绩",
+        "security": [
+          {
+            "JiETNG": [
+              "profile",
+              "records"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "xml"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile": {
+                      "$ref": "#/components/schemas/Profile"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "records": {
+                      "type": "object",
+                      "properties": {
+                        "best": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Record"
+                          }
+                        },
+                        "recent": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Record"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile": {
+                        "id": "00000000-0000-4000-8000-000000000002",
+                        "label": "Main",
+                        "region": "jp",
+                        "name": "Player",
+                        "rating": 14200,
+                        "updated": "2026-01-10 12:00:00",
+                        "syncable": true,
+                        "bound": true
+                      },
+                      "version": "jp",
+                      "records": {
+                        "best": [
+                          {
+                            "song_id": "000008",
+                            "name": "True Love Song",
+                            "type": "std",
+                            "difficulty": "master",
+                            "score": "100.5000%",
+                            "internalLevelValue": 12.4,
+                            "ra": 279,
+                            "dx_star": 3,
+                            "dx_score": "1234 / 1350"
+                          }
+                        ],
+                        "recent": []
+                      }
+                    }
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "JSON 的 records.best 和 records.recent 分别为最佳和最近成绩。format=xml 直接返回 XML。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/export?format=json",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/import": {
+      "post": {
+        "summary": "替换导入模式档案的成绩",
+        "security": [
+          {
+            "JiETNG": [
+              "records.write"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "best_count": {
+                      "type": "integer"
+                    },
+                    "recent_count": {
+                      "type": "integer"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "version": "jp",
+                      "best_count": 1,
+                      "recent_count": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "profile",
+                  "records"
+                ],
+                "properties": {
+                  "profile": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "rating": {
+                        "type": [
+                          "integer",
+                          "string"
+                        ]
+                      }
+                    }
+                  },
+                  "records": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "properties": {
+                      "best": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "achievement": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            },
+                            "score": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            },
+                            "type": {
+                              "type": "string"
+                            },
+                            "difficulty": {
+                              "type": "string"
+                            },
+                            "dx_score": {
+                              "type": [
+                                "string",
+                                "integer"
+                              ]
+                            }
+                          },
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "required": [
+                                    "title"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "name"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "required": [
+                                    "achievement"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "score"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "recent": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "achievement": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            },
+                            "score": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            },
+                            "type": {
+                              "type": "string"
+                            },
+                            "difficulty": {
+                              "type": "string"
+                            },
+                            "dx_score": {
+                              "type": [
+                                "string",
+                                "integer"
+                              ]
+                            }
+                          },
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "required": [
+                                    "title"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "name"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "required": [
+                                    "achievement"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "score"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "profile": {
+                  "name": "Player",
+                  "rating": 14200
+                },
+                "records": {
+                  "best": [
+                    {
+                      "title": "True Love Song",
+                      "type": "std",
+                      "difficulty": "master",
+                      "achievement": 100.5
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "description": "仅限导入模式。JSON 须包含 profile 和 records，提交的成绩组将被替换。"
+        },
+        "x-usage": "仅导入模式可用。提交会替换数据，请先备份。records 至少包含 best 或 recent 一组，每组 1–20000 条。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/import",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/sync": {
+      "post": {
+        "summary": "从游戏服务器同步成绩",
+        "security": [
+          {
+            "JiETNG": [
+              "sync"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "song_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "success": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "指定 song_id 时只同步单曲。",
+        "x-usage": "省略 song_id 同步全部成绩，指定时只更新单曲。成功后重新查询成绩。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/sync",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/image": {
+      "get": {
+        "summary": "生成成绩图片",
+        "security": [
+          {
+            "JiETNG": [
+              "profile",
+              "records"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "b50",
+                "best50",
+                "b40",
+                "best40",
+                "b35",
+                "best35",
+                "b15",
+                "best15",
+                "ab35",
+                "allb35",
+                "ab50",
+                "allb50",
+                "apb50",
+                "ap50",
+                "fdxb50",
+                "fdx50",
+                "rct50",
+                "r50",
+                "idealb50",
+                "idlb50",
+                "s50",
+                "sun50",
+                "寸止め",
+                "寸50",
+                "unknown"
+              ],
+              "default": "b50"
+            },
+            "description": "- `b50` 旧曲 35 + 新曲 15（别名 `best50`）\n- `b40` 旧曲 25 + 新曲 15（别名 `best40`）\n- `b35` 旧曲前 35（别名 `best35`）\n- `b15` 新曲前 15（别名 `best15`）\n- `ab35` 全曲前 35（别名 `allb35`）\n- `ab50` 全曲前 50（别名 `allb50`）\n- `ap50` 仅 AP / AP+（别名 `apb50`）\n- `fdx50` 仅 FDX / FDX+（别名 `fdxb50`）\n- `r50` 最近成绩，可筛选（别名 `rct50`）\n- `idealb50` 理想 B50（别名 `idlb50`）\n- `s50` 接近 100% 或 100.5%（别名 `sun50`、`寸止め`、`寸50`）\n- `unknown` 版本未知"
+          },
+          {
+            "name": "song_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "等级或定数",
+            "example": "13+"
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "只传一个 options 字符串，用空格分隔选项和值。多个筛选条件同时生效。\n\n仅适用于成绩组。best 和 recent 不支持 options。\n\n方括号表示可选，省略号表示可传多个值。空格编码为 %20，加号编码为 %2B。\n\nr50 和 unknown 不按页分组。JSON 的 offset 和 limit 在筛选和分组后生效。\n\n- `-diff <name> …`（别名 `-difficulty`）难度可多选 basic，别名 bas · advanced，别名 adv · expert，别名 exp · master，别名 mas · remaster，别名 rem · `-diff expert master`\n- `-lv <level> [max]`（别名 `-level`）等级或定数，两个值表示闭区间  · `-lv 13+ 14.5`\n- `-type <type> …`（别名 `-tp`）谱面类型可多选 dx · std · `-type dx std`\n- `-ver <version> …`（别名 `-version`）版本可多选，用 + 表示 PLUS  · `-ver dx dx+`\n- `-ra <int> [max]`（别名 `-rating`）单曲 Rating，精确值或闭区间  · `-ra 300 320`\n- `-score <number> [max]`（别名 `-scr`）达成率百分比，下限或闭区间  · `-score 99.5 100.5`\n- `-dx [int] [max]`（别名 `-dxscore`）DX 得分率，整数百分比下限或闭区间。省略数值时按得分率降序  · `-dx 95`\n- `-dxstar <int> [max]`（别名 `-star`）DX 星数，精确值或闭区间  · `-dxstar 3 5`\n- `-next`（别名 `-nxt`）仅将最新版本视为新曲  · `-next`\n- `-page <int>`（别名 `-pg`）成绩组页码，从 1 开始  · `-page 2`\n- `-times <number>`（别名 `-tm`）数量倍率，默认 1，大于 0，最高 2.5。每组向上取整到 5 的倍数  · `-times 1.5`",
+            "example": "-diff master -lv 13+ -page 2"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "png",
+                "base64"
+              ],
+              "default": "png"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncodedImage"
+                },
+                "examples": {
+                  "example2": {
+                    "value": {
+                      "success": true,
+                      "format": "base64",
+                      "image": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "默认生成 B50。查询单曲时，song_id 不能与 kind、level 或 options 同传。",
+        "x-usage": "PNG 返回图片字节。Base64 返回 JSON，请解码 image 字段。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/image?kind=b50&format=png"
+          },
+          {
+            "url": "/api/v3/me/image?kind=b50&format=base64",
+            "response": "example2"
+          }
+        ]
+      }
+    },
+    "/api/v3/songs": {
+      "get": {
+        "summary": "搜索曲目",
+        "security": [
+          {
+            "JiETNG": [
+              "catalog"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "description": "每页最多返回的条数"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999,
+              "default": 0
+            },
+            "description": "跳过的条数"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按曲名、曲目 ID 或曲师搜索"
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按曲师查找"
+          },
+          {
+            "name": "designer",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按谱师查找"
+          },
+          {
+            "name": "bpm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按 BPM 查找",
+            "example": "140-180"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "版本",
+            "example": "dx+"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "等级或定数",
+            "example": "13+"
+          },
+          {
+            "name": "random",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0
+            },
+            "description": "设为 1 随机选曲"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "png",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "profile_id": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "songs": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Song"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/EncodedImage"
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 100,
+                      "total": 1,
+                      "songs": [
+                        {
+                          "id": "000008",
+                          "title": "True Love Song",
+                          "artist": "Kai",
+                          "type": "std",
+                          "bpm": 150
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "BPM 可填 120-180。使用 random=1 或 version 生成图片。",
+        "x-usage": "songs[].id 与 NotesHub 一致，按字符串原样传入。可用 q 精确查找，例如 000008 或 111355_L。下架曲不在列表中。图片格式要求 random=1 或仅按版本查询。",
+        "x-requests": [
+          {
+            "url": "/api/v3/songs?q=True%20Love%20Song",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/songs/{song_id}/charts": {
+      "get": {
+        "summary": "查询谱面与 NotesHub 匹配",
+        "security": [
+          {
+            "JiETNG": [
+              "catalog"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "song_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "png",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "song": {
+                          "$ref": "#/components/schemas/Song"
+                        },
+                        "noteshub": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/EncodedImage"
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "song": {
+                        "id": "000008",
+                        "title": "True Love Song",
+                        "artist": "Kai",
+                        "type": "std",
+                        "bpm": 150,
+                        "sheets": [
+                          {
+                            "difficulty": "master",
+                            "level": "12+",
+                            "internalLevelValue": 12.4
+                          }
+                        ]
+                      },
+                      "noteshub": [
+                        {
+                          "id": "000008",
+                          "title": "True Love Song",
+                          "charts": [
+                            {
+                              "difficulty": "MASTER",
+                              "level": "12+",
+                              "constant": 12.4
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "保留曲目 ID 的前导零。noteshub 为 null 表示数据源不可用，空数组表示没有唯一匹配。",
+        "x-requests": [
+          {
+            "url": "/api/v3/songs/000008/charts",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/progress": {
+      "get": {
+        "summary": "达成进度",
+        "security": [
+          {
+            "JiETNG": [
+              "records"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "description": "每页最多返回的条数"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999,
+              "default": 0
+            },
+            "description": "跳过的条数"
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "姓名框进度，不能与 level 或 rank 同传",
+            "example": "暁極"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "达成进度等级或分类",
+            "example": "13+"
+          },
+          {
+            "name": "rank",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "s",
+                "s+",
+                "ss",
+                "ss+",
+                "sss",
+                "sss+",
+                "fc",
+                "fc+",
+                "ap",
+                "ap+",
+                "fdx",
+                "fdx+"
+              ]
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cleared",
+                "uncleared",
+                "unplayed"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "png",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "profile_id": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "stats": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer"
+                            },
+                            "achieved": {
+                              "type": "integer"
+                            },
+                            "unachieved": {
+                              "type": "integer"
+                            },
+                            "unplayed": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "song_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "difficulty": {
+                                "type": "string"
+                              },
+                              "level": {
+                                "type": "string"
+                              },
+                              "achieved": {
+                                "type": "boolean"
+                              },
+                              "achievement_rate": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/EncodedImage"
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 100,
+                      "total": 1,
+                      "stats": {
+                        "total": 1,
+                        "achieved": 1,
+                        "unachieved": 0,
+                        "unplayed": 0
+                      },
+                      "entries": [
+                        {
+                          "song_id": "010001",
+                          "title": "Example",
+                          "difficulty": "master",
+                          "level": "13+",
+                          "achieved": true,
+                          "achievement_rate": 100.21
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "填写 plate 或 level。图片需额外授权 profile。",
+        "x-usage": "level 与 plate 二选一。stats 为筛选前统计，entries 为当前页。图片格式还需 profile。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/progress?level=13%2B&rank=sss",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/me/friends": {
+      "get": {
+        "summary": "游戏好友",
+        "security": [
+          {
+            "JiETNG": [
+              "friends"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "description": "每页最多返回的条数"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999,
+              "default": 0
+            },
+            "description": "跳过的条数"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "best",
+                "recent",
+                "b50",
+                "best50",
+                "b40",
+                "best40",
+                "b35",
+                "best35",
+                "b15",
+                "best15",
+                "ab35",
+                "allb35",
+                "ab50",
+                "allb50",
+                "apb50",
+                "ap50",
+                "fdxb50",
+                "fdx50",
+                "rct50",
+                "r50",
+                "idealb50",
+                "idlb50",
+                "s50",
+                "sun50",
+                "寸止め",
+                "寸50",
+                "unknown"
+              ],
+              "default": "best"
+            },
+            "description": "- `best` 全曲最佳成绩\n- `recent` 最近游玩记录\n- `b50` 旧曲 35 + 新曲 15（别名 `best50`）\n- `b40` 旧曲 25 + 新曲 15（别名 `best40`）\n- `b35` 旧曲前 35（别名 `best35`）\n- `b15` 新曲前 15（别名 `best15`）\n- `ab35` 全曲前 35（别名 `allb35`）\n- `ab50` 全曲前 50（别名 `allb50`）\n- `ap50` 仅 AP / AP+（别名 `apb50`）\n- `fdx50` 仅 FDX / FDX+（别名 `fdxb50`）\n- `r50` 最近成绩，可筛选（别名 `rct50`）\n- `idealb50` 理想 B50（别名 `idlb50`）\n- `s50` 接近 100% 或 100.5%（别名 `sun50`、`寸止め`、`寸50`）\n- `unknown` 版本未知"
+          },
+          {
+            "name": "song_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "等级或定数",
+            "example": "13+"
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "只传一个 options 字符串，用空格分隔选项和值。多个筛选条件同时生效。\n\n仅适用于成绩组。best 和 recent 不支持 options。\n\n方括号表示可选，省略号表示可传多个值。空格编码为 %20，加号编码为 %2B。\n\nr50 和 unknown 不按页分组。JSON 的 offset 和 limit 在筛选和分组后生效。\n\n- `-diff <name> …`（别名 `-difficulty`）难度可多选 basic，别名 bas · advanced，别名 adv · expert，别名 exp · master，别名 mas · remaster，别名 rem · `-diff expert master`\n- `-lv <level> [max]`（别名 `-level`）等级或定数，两个值表示闭区间  · `-lv 13+ 14.5`\n- `-type <type> …`（别名 `-tp`）谱面类型可多选 dx · std · `-type dx std`\n- `-ver <version> …`（别名 `-version`）版本可多选，用 + 表示 PLUS  · `-ver dx dx+`\n- `-ra <int> [max]`（别名 `-rating`）单曲 Rating，精确值或闭区间  · `-ra 300 320`\n- `-score <number> [max]`（别名 `-scr`）达成率百分比，下限或闭区间  · `-score 99.5 100.5`\n- `-dx [int] [max]`（别名 `-dxscore`）DX 得分率，整数百分比下限或闭区间。省略数值时按得分率降序  · `-dx 95`\n- `-dxstar <int> [max]`（别名 `-star`）DX 星数，精确值或闭区间  · `-dxstar 3 5`\n- `-next`（别名 `-nxt`）仅将最新版本视为新曲  · `-next`\n- `-page <int>`（别名 `-pg`）成绩组页码，从 1 开始  · `-page 2`\n- `-times <number>`（别名 `-tm`）数量倍率，默认 1，大于 0，最高 2.5。每组向上取整到 5 的倍数  · `-times 1.5`",
+            "example": "-diff master -lv 13+ -page 2"
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "好友列表返回的标识"
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0
+            },
+            "description": "设为 1 重新获取好友数据"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "png",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "profile_id": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "offset": {
+                              "type": "integer"
+                            },
+                            "limit": {
+                              "type": "integer"
+                            },
+                            "friends": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Friend"
+                              }
+                            },
+                            "timestamp": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/Scores"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "friend": {
+                                  "$ref": "#/components/schemas/Friend"
+                                },
+                                "timestamp": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/EncodedImage"
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 100,
+                      "total": 1,
+                      "timestamp": 1768046400,
+                      "friends": [
+                        {
+                          "key": "example_friend_key",
+                          "name": "Player B",
+                          "rating": 13000
+                        }
+                      ]
+                    }
+                  },
+                  "example2": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 100,
+                      "total": 1,
+                      "kind": "b50",
+                      "groups": [
+                        1,
+                        0
+                      ],
+                      "records": [
+                        {
+                          "song_id": "000008",
+                          "name": "True Love Song",
+                          "type": "std",
+                          "difficulty": "master",
+                          "score": "100.5000%",
+                          "internalLevelValue": 12.4,
+                          "ra": 279,
+                          "dx_star": 3,
+                          "dx_score": "1234 / 1350"
+                        }
+                      ],
+                      "friend": {
+                        "key": "example_friend_key",
+                        "name": "Player B",
+                        "rating": 13000
+                      },
+                      "timestamp": 1768046400
+                    }
+                  }
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "不传 key 时只返回好友列表。指定 key 后，JSON 默认 best，图片默认 b50。单曲图片只传 key、song_id 和图片格式，可选 refresh。",
+        "x-usage": "用 friends[].key 获取好友成绩。timestamp 是缓存时间，单位为 Unix 秒。",
+        "x-requests": [
+          {
+            "url": "/api/v3/me/friends",
+            "response": "example1"
+          },
+          {
+            "url": "/api/v3/me/friends?key=example_friend_key&kind=b50",
+            "response": "example2"
+          }
+        ]
+      }
+    },
+    "/api/v3/calculate": {
+      "get": {
+        "summary": "Rating 与判定计算",
+        "security": [
+          {
+            "JiETNG": [
+              "catalog"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "song_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "NotesHub 曲目 ID，保留前导零及双人谱的 _L 或 _R 后缀",
+            "example": "000008"
+          },
+          {
+            "name": "constant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "定数范围 1–15，最多一位小数",
+            "example": "13.7"
+          },
+          {
+            "name": "notes",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "依次填写 TAP HOLD SLIDE [TOUCH] BREAK，BREAK 至少为 1",
+            "example": "321 45 67 8 12"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "rating"
+                        },
+                        "level": {
+                          "type": "number"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "calculation"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "notes": {
+                                "type": "object"
+                              },
+                              "scores": {
+                                "type": "object"
+                              },
+                              "difficulty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "level": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "type": "rating",
+                      "level": 13.7,
+                      "items": [
+                        [
+                          97.0,
+                          265
+                        ]
+                      ]
+                    }
+                  },
+                  "example2": {
+                    "value": {
+                      "type": "calculation",
+                      "items": [
+                        {
+                          "notes": {
+                            "tap": 321,
+                            "hold": 45,
+                            "slide": 67,
+                            "touch": 8,
+                            "break": 12
+                          },
+                          "scores": {
+                            "tap_great": 0.0294118,
+                            "tap_good": 0.0735294,
+                            "tap_miss": 0.1470588
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "description": "三选一。音符数按 TAP HOLD SLIDE TOUCH BREAK 排列。",
+        "x-usage": "song_id、constant、notes 三选一。定数返回 [达成率, Rating]，其余返回判定分值。",
+        "x-requests": [
+          {
+            "url": "/api/v3/calculate?constant=13.7",
+            "response": "example1"
+          },
+          {
+            "url": "/api/v3/calculate?notes=321%2045%2067%208%2012",
+            "response": "example2"
+          }
+        ]
+      }
+    },
+    "/api/v3/ranking": {
+      "get": {
+        "summary": "玩家排名",
+        "security": [
+          {
+            "JiETNG": [
+              "profile"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "jp",
+                "intl"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "type": "string"
+                    },
+                    "leaders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlayerRank"
+                      }
+                    },
+                    "nearby": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlayerRank"
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "type": "ranking",
+                      "region": "jp",
+                      "leaders": [
+                        {
+                          "name": "Player",
+                          "rank": 1,
+                          "rating": 14200,
+                          "is_user": true
+                        }
+                      ],
+                      "nearby": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "leaders 为榜首玩家，nearby 为当前玩家附近的排名。is_user 标记本人。",
+        "x-requests": [
+          {
+            "url": "/api/v3/ranking?region=jp",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/recognition": {
+      "post": {
+        "summary": "成绩识别",
+        "security": [
+          {
+            "JiETNG": [
+              "recognition"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ocr",
+                "ai",
+                "title",
+                "crop",
+                "manual"
+              ],
+              "default": "ocr"
+            }
+          },
+          {
+            "name": "candidate",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 0
+            },
+            "description": "生成图片时使用的候选序号，从 0 开始"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "png",
+                "base64"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "parsed": {
+                                    "type": "object"
+                                  },
+                                  "raw_parsed": {
+                                    "type": "object"
+                                  },
+                                  "validation": {
+                                    "type": "object"
+                                  }
+                                }
+                              }
+                            },
+                            "needs_correction": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/EncodedImage"
+                    }
+                  ]
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "type": "recognition",
+                      "items": [
+                        {
+                          "parsed": {
+                            "title": "True Love Song",
+                            "achievement": 100.5
+                          },
+                          "validation": {
+                            "song_id": "000008",
+                            "difficulty": "master"
+                          }
+                        }
+                      ],
+                      "needs_correction": false
+                    }
+                  },
+                  "example2": {
+                    "value": {
+                      "title": "True Love Song"
+                    }
+                  }
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "payload_too_large"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "recognition_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "recognition_failed"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "multipart 的 image 或手动 JSON correction。AI 另需 recognition.ai。",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "correction"
+                ],
+                "properties": {
+                  "correction": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "correction": "True Love Song\n100.5000%\n100/0/0/0/0\n100/0/0/0/0\n100/0/0/0/0\n100/0/0/0/0\n100/0/0/0/0\n"
+              }
+            }
+          }
+        },
+        "x-usage": "上传 image 文件。needs_correction 表示需要校正。title 只返回曲名，crop 返回图片，ai 还需 recognition.ai。",
+        "x-requests": [
+          {
+            "url": "/api/v3/recognition?mode=ocr&format=json",
+            "response": "example1"
+          },
+          {
+            "url": "/api/v3/recognition?mode=title",
+            "response": "example2"
+          }
+        ]
+      }
+    },
+    "/api/v3/notices": {
+      "get": {
+        "summary": "公告",
+        "security": [
+          {
+            "JiETNG": [
+              "catalog"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "description": "每页最多返回的条数"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999,
+              "default": 0
+            },
+            "description": "跳过的条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "content": {
+                            "type": [
+                              "string",
+                              "object"
+                            ]
+                          },
+                          "voting_enabled": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "profile_id": "00000000-0000-4000-8000-000000000002",
+                      "offset": 0,
+                      "limit": 1,
+                      "total": 1,
+                      "notices": [
+                        {
+                          "id": "example_notice_id",
+                          "content": "Example",
+                          "voting_enabled": true
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "x-usage": "仅 voting_enabled 为 true 时可以使用该公告的 id 投票。",
+        "x-requests": [
+          {
+            "url": "/api/v3/notices?limit=1",
+            "response": "example1"
+          }
+        ]
+      }
+    },
+    "/api/v3/notices/vote": {
+      "post": {
+        "summary": "公告投票",
+        "security": [
+          {
+            "JiETNG": [
+              "notices.vote"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "examples": {
+                  "example1": {
+                    "value": {
+                      "success": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或档案无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌无效或已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid_token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "授权范围不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "insufficient_scope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "JSON 包含 notice_id 和 vote（support 或 oppose）。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "notice_id",
+                  "vote"
+                ],
+                "properties": {
+                  "notice_id": {
+                    "type": "string"
+                  },
+                  "vote": {
+                    "type": "string",
+                    "enum": [
+                      "support",
+                      "oppose"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "notice_id": "example_notice_id",
+                "vote": "support"
+              }
+            }
+          }
+        },
+        "x-usage": "用公告列表中的 id 替换 notice_id。support 表示支持，oppose 表示反对。",
+        "x-requests": [
+          {
+            "url": "/api/v3/notices/vote",
+            "response": "example1"
+          }
+        ]
+      }
+    }
+  },
+  "x-score-kinds": [
+    {
+      "value": "best",
+      "aliases": [],
+      "label": "全曲最佳成绩"
+    },
+    {
+      "value": "recent",
+      "aliases": [],
+      "label": "最近游玩记录"
+    },
+    {
+      "value": "b50",
+      "aliases": [
+        "best50"
+      ],
+      "label": "旧曲 35 + 新曲 15"
+    },
+    {
+      "value": "b40",
+      "aliases": [
+        "best40"
+      ],
+      "label": "旧曲 25 + 新曲 15"
+    },
+    {
+      "value": "b35",
+      "aliases": [
+        "best35"
+      ],
+      "label": "旧曲前 35"
+    },
+    {
+      "value": "b15",
+      "aliases": [
+        "best15"
+      ],
+      "label": "新曲前 15"
+    },
+    {
+      "value": "ab35",
+      "aliases": [
+        "allb35"
+      ],
+      "label": "全曲前 35"
+    },
+    {
+      "value": "ab50",
+      "aliases": [
+        "allb50"
+      ],
+      "label": "全曲前 50"
+    },
+    {
+      "value": "ap50",
+      "aliases": [
+        "apb50"
+      ],
+      "label": "仅 AP / AP+"
+    },
+    {
+      "value": "fdx50",
+      "aliases": [
+        "fdxb50"
+      ],
+      "label": "仅 FDX / FDX+"
+    },
+    {
+      "value": "r50",
+      "aliases": [
+        "rct50"
+      ],
+      "label": "最近成绩，可筛选"
+    },
+    {
+      "value": "idealb50",
+      "aliases": [
+        "idlb50"
+      ],
+      "label": "理想 B50"
+    },
+    {
+      "value": "s50",
+      "aliases": [
+        "sun50",
+        "寸止め",
+        "寸50"
+      ],
+      "label": "接近 100% 或 100.5%"
+    },
+    {
+      "value": "unknown",
+      "aliases": [],
+      "label": "版本未知"
+    }
+  ],
+  "x-score-options": {
+    "usage": [
+      "只传一个 options 字符串，用空格分隔选项和值。多个筛选条件同时生效。",
+      "仅适用于成绩组。best 和 recent 不支持 options。",
+      "方括号表示可选，省略号表示可传多个值。空格编码为 %20，加号编码为 %2B。",
+      "r50 和 unknown 不按页分组。JSON 的 offset 和 limit 在筛选和分组后生效。"
+    ],
+    "flags": [
+      {
+        "syntax": "-diff <name> …",
+        "alias": "-difficulty",
+        "label": "难度可多选",
+        "example": "-diff expert master",
+        "values": [
+          "basic / bas",
+          "advanced / adv",
+          "expert / exp",
+          "master / mas",
+          "remaster / rem"
+        ]
+      },
+      {
+        "syntax": "-lv <level> [max]",
+        "alias": "-level",
+        "label": "等级或定数，两个值表示闭区间",
+        "example": "-lv 13+ 14.5",
+        "values": []
+      },
+      {
+        "syntax": "-type <type> …",
+        "alias": "-tp",
+        "label": "谱面类型可多选",
+        "example": "-type dx std",
+        "values": [
+          "dx",
+          "std"
+        ]
+      },
+      {
+        "syntax": "-ver <version> …",
+        "alias": "-version",
+        "label": "版本可多选，用 + 表示 PLUS",
+        "example": "-ver dx dx+",
+        "values": []
+      },
+      {
+        "syntax": "-ra <int> [max]",
+        "alias": "-rating",
+        "label": "单曲 Rating，精确值或闭区间",
+        "example": "-ra 300 320",
+        "values": []
+      },
+      {
+        "syntax": "-score <number> [max]",
+        "alias": "-scr",
+        "label": "达成率百分比，下限或闭区间",
+        "example": "-score 99.5 100.5",
+        "values": []
+      },
+      {
+        "syntax": "-dx [int] [max]",
+        "alias": "-dxscore",
+        "label": "DX 得分率，整数百分比下限或闭区间。省略数值时按得分率降序",
+        "example": "-dx 95",
+        "values": []
+      },
+      {
+        "syntax": "-dxstar <int> [max]",
+        "alias": "-star",
+        "label": "DX 星数，精确值或闭区间",
+        "example": "-dxstar 3 5",
+        "values": []
+      },
+      {
+        "syntax": "-next",
+        "alias": "-nxt",
+        "label": "仅将最新版本视为新曲",
+        "example": "-next",
+        "values": []
+      },
+      {
+        "syntax": "-page <int>",
+        "alias": "-pg",
+        "label": "成绩组页码，从 1 开始",
+        "example": "-page 2",
+        "values": []
+      },
+      {
+        "syntax": "-times <number>",
+        "alias": "-tm",
+        "label": "数量倍率，默认 1，大于 0，最高 2.5。每组向上取整到 5 的倍数",
+        "example": "-times 1.5",
+        "values": []
+      }
+    ]
+  }
+}

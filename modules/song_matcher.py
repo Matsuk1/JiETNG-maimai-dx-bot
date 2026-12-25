@@ -162,6 +162,11 @@ def find_matching_songs(query: str, SONGS: list, max_results: int = 6, threshold
     Returns:
         list: 匹配的歌曲列表
     """
+    from modules.catalog.noteshub import exact_search
+
+    if exact := exact_search(SONGS, query):
+        return exact[:max_results]
+
     # The official song U+3000 has an intentionally blank display title.
     # A bare ``info``/``record`` command targets only truly blank titles;
     # do not let general normalization turn punctuation-only titles into matches.

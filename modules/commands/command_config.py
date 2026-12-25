@@ -3,7 +3,6 @@
 import os
 
 MAX_SEARCH_RESULTS = 10
-API_MAX_SEARCH_RESULTS = 50
 
 RANK_COMMANDS = {
     ("b50", "best50"): "best50",

@@ -1,10 +1,10 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from modules.commands.command_help import generate_help_index_flex
-from modules.messages import layout, notices, profiles, service, songs
-from modules.perm_request_generator import generate_perm_request_message
-from modules.storelist_generator import generate_store_buttons
+from gateways.cards import layout, notices, profiles, service, songs
+from gateways.cards.help import generate_help_index_flex
+from gateways.cards.stores import generate_store_buttons
+from gateways.line_ui import group_welcome
 
 
 def walk(value):
@@ -39,12 +39,11 @@ def test_copy_actions_render_as_compact_icons_without_visible_labels():
         "personal_info": {"name": "Player", "rating": 15000},
     }
     with (
-        patch.object(profiles, "get_user", return_value=user),
-        patch.object(profiles, "get_user_language", return_value="ja"),
+        patch.object(profiles, "normalize_language", return_value="ja"),
     ):
-        profile = profiles.generate_user_info_flex("U123").to_dict()
+        profile = profiles.generate_user_info_flex("ja", account_id="U123", user_data=user)
         export = service.generate_export_flex(
-            "U123",
+            "ja",
             {
                 "size": 2048,
                 "fmt": "json",
@@ -53,7 +52,7 @@ def test_copy_actions_render_as_compact_icons_without_visible_labels():
                 "ttl_minutes": 15,
                 "url": "https://example.test/export",
             },
-        ).to_dict()
+        )
 
     for payload in (profile, export):
         clipboard_box = next(
@@ -67,18 +66,17 @@ def test_copy_actions_render_as_compact_icons_without_visible_labels():
 
 
 def test_export_flex_is_a_compact_metric_sheet_with_icon_only_actions():
-    with patch("modules.i18n.get_user_language", return_value="ja"):
-        payload = service.generate_export_flex(
-            "U123",
-            {
-                "size": 707584,
-                "fmt": "json",
-                "best_count": 1192,
-                "recent_count": 50,
-                "ttl_minutes": 30,
-                "url": "https://example.test/export",
-            },
-        ).to_dict()
+    payload = service.generate_export_flex(
+        "ja",
+        {
+            "size": 707584,
+            "fmt": "json",
+            "best_count": 1192,
+            "recent_count": 50,
+            "ttl_minutes": 30,
+            "url": "https://example.test/export",
+        },
+    )
 
     nodes = list(walk(payload))
     title = next(node for node in nodes if node.get("adjustMode") == "shrink-to-fit")
@@ -120,10 +118,9 @@ def test_profile_flex_uses_dividers_instead_of_gray_row_cards():
         "personal_info": {"name": "Player", "rating": 15000},
     }
     with (
-        patch.object(profiles, "get_user", return_value=user),
-        patch.object(profiles, "get_user_language", return_value="en"),
+        patch.object(profiles, "normalize_language", return_value="en"),
     ):
-        payload = profiles.generate_user_info_flex("U123").to_dict()
+        payload = profiles.generate_user_info_flex("en", account_id="U123", user_data=user)
 
     nodes = list(walk(payload))
     colors = {node.get("backgroundColor") for node in nodes if node.get("backgroundColor")}
@@ -136,10 +133,9 @@ def test_profile_flex_uses_dividers_instead_of_gray_row_cards():
 def test_profile_line_id_stays_on_one_adaptive_line_before_copy_icon():
     line_id = "U0b3989b7f797f4d22d2bd1b89ca530b3"
     with (
-        patch.object(profiles, "get_user", return_value=None),
-        patch.object(profiles, "get_user_language", return_value="ja"),
+        patch.object(profiles, "normalize_language", return_value="ja"),
     ):
-        payload = profiles.generate_user_info_flex(line_id).to_dict()
+        payload = profiles.generate_user_info_flex("ja", account_id=line_id, user_data=None)
 
     line_id_text = next(
         node for node in walk(payload) if node.get("type") == "text" and node.get("text") == line_id
@@ -164,10 +160,7 @@ def test_tip_ad_content_keeps_space_below_its_divider():
 def test_all_flex_generators_reject_legacy_generic_blue_and_cold_gray():
     root = Path(__file__).resolve().parents[1]
     sources = [
-        *sorted((root / "modules/messages").glob("*.py")),
-        root / "modules/commands/command_help.py",
-        root / "modules/perm_request_generator.py",
-        root / "modules/storelist_generator.py",
+        *sorted((root / "gateways/cards").glob("*.py")),
     ]
     legacy_tokens = ("#3C7FE8", "#315B7D", "#007AFF", "#E8EEF5", "#F8FAFC")
     combined = "\n".join(path.read_text() for path in sources)
@@ -190,18 +183,16 @@ def test_representative_flex_families_build_with_the_warm_contract():
         "url": "https://example.test/export",
     }
     with (
-        patch.object(profiles, "get_user", return_value=user),
-        patch.object(profiles, "get_user_language", return_value="en"),
-        patch.object(profiles, "get_user_timezone", return_value=9),
+        patch.object(profiles, "normalize_language", return_value="en"),
         patch.object(profiles, "tip_ad_boxes", return_value=[]),
     ):
         messages = [
             service.generate_status_flex("Status", "Ready"),
             service.generate_account_action_flex("settings", "https://example.test/settings"),
-            service.generate_welcome_flex(bind_url="https://example.test/bind"),
+            *group_welcome(),
             service.generate_export_flex("user", export_meta),
             notices.generate_notice_flex({"content": "Notice", "date": "2026-10-27"}, "user"),
-            profiles.generate_user_info_flex("user"),
+            profiles.generate_user_info_flex("en", account_id="user", user_data=user),
             profiles.generate_update_result_flex("user", "2026-10-27", 1.2, {"User Info": True}),
             songs.generate_song_list_flex(
                 "user",
@@ -219,17 +210,6 @@ def test_representative_flex_families_build_with_the_warm_contract():
             ),
             songs.generate_rc_flex(14.0, [(100.5, 300)]),
             profiles.generate_bot_status_flex("1h", 0, 0, 10, 1000, "2026-10-27"),
-            generate_perm_request_message(
-                [
-                    {
-                        "token_id": "jt_example",
-                        "requester_name": "Example App",
-                        "timestamp": "2026-10-27 12:00:00",
-                        "request_id": "request-example",
-                    }
-                ],
-                "user",
-            ),
             generate_store_buttons(
                 "user",
                 "Nearby stores",
@@ -246,7 +226,7 @@ def test_representative_flex_families_build_with_the_warm_contract():
         ]
 
     for message in messages:
-        payload = message.to_dict()
+        payload = message
         serialized = str(payload)
         assert payload["type"] == "flex"
         assert "#3C7FE8" not in serialized
@@ -266,21 +246,41 @@ def test_shared_metric_and_utility_primitives_are_flat_not_pills():
     assert page_action["cornerRadius"] == "8px"
 
 
-def test_help_directory_uses_flat_rows_and_icon_only_drill_in_actions():
-    payload = generate_help_index_flex().to_dict()
-    nodes = list(walk(payload))
-    action_nodes = [node for node in nodes if node.get("action", {}).get("type") == "postback"]
+def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeypatch):
+    import json
 
-    assert action_nodes
-    assert all(node["contents"][0]["text"] == "→" for node in action_nodes)
-    assert not any(node.get("cornerRadius") in {"16px", "999px", "md"} for node in nodes)
+    from gateways import line_ui
+    from gateways.cards.help import command_help_message
+    from gateways.commands import parse_action
+    from modules.commands.command_help import HELP_TOPICS
+
+    monkeypatch.setenv("SUPPORT_PAGE", "https://example.invalid/docs")
+    for lang in line_ui.CODES:
+        menu = generate_help_index_flex(lang)
+        assert line_ui.view(dict(command="help", language=lang, origin="",text="old")) == [menu]
+        actions = [n["action"] for n in walk(menu) if n.get("action",{}).get("type")=="postback"]
+        assert len(actions) == 7
+        for action in actions:
+            topic = parse_action(action["data"])["topic"]
+            assert topic in HELP_TOPICS
+            card = command_help_message(topic, lang)
+            for bubble in (card, menu):
+                assert len(json.dumps(bubble["contents"],ensure_ascii=False).encode()) < 12000
+                assert [n["uri"] for n in walk(bubble) if n.get("type")=="uri"] == [
+                    f"https://jietng.org/{lang}/guide/getting-started"]
+            assert any(n.get("clipboardText") for n in walk(card))
+            assert not any(n.get("type")=="message" for n in walk(card))
+    policy = {"best50":{"prefix":"!"},"best40":{"hidden":True}}
+    card = command_help_message("best","zh",policy)
+    samples = [n.get("clipboardText") for n in walk(card)]
+    assert "!b50" in samples and "b40" not in samples and "ab35" in samples
 
 
 def test_notice_and_tip_keep_the_same_localized_action():
     for kind, field, value in [('uri', 'uri', 'https://example.test'), ('message', 'text', 'help')]:
         button = {'type': kind, 'value': value, 'label': {'ja': '開く', 'en': 'Open'}}
-        with patch.object(notices, 'get_user_language', return_value='en'):
-            notice = notices.generate_notice_flex({'content': 'Notice', 'button': button}).to_dict()
+        with patch.object(notices, 'normalize_language', return_value='en'):
+            notice = notices.generate_notice_flex({'content': 'Notice', 'button': button})
         tip = notices.generate_tip_ad_box({'text': {'en': 'Tip'}, 'type': 'tip', 'button': button}, 'en')
         expected = {'type': kind, field: value, 'label': 'Open →'}
         for payload in (notice, tip):

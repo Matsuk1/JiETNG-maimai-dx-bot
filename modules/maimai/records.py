@@ -1,7 +1,8 @@
 """Read player profiles and score records from the official site."""
 
 import asyncio
-from urllib.parse import quote
+import re
+from urllib.parse import parse_qs, quote, urlsplit
 
 from modules.maimai.charts import DIFFICULTIES, chart_type_from_icons, score_record
 from modules.maimai.transport import _create_session, _mobile_base, fetch_dom
@@ -162,6 +163,22 @@ async def get_maimai_records(cookies: dict, ver="jp"):
         return music_record
 
 
+def _playlog_fields(block):
+    subtitles = block.xpath('.//*[contains(@class,"sub_title")]')
+    header = " ".join(text for node in subtitles for text in node.itertext())
+    pattern = r"\d{4}/\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?"
+    played = re.search(pattern, header) or re.search(pattern, " ".join(block.itertext()))
+    if not played:
+        return {}
+    track = re.search(r"TRACK\s*(\d+)", header, re.I)
+    ids = block.xpath('.//form[contains(@action,"playlogDetail")]//input[@name="idx"]/@value')
+    if not ids:
+        links = block.xpath('.//a[contains(@href,"playlogDetail")]/@href')
+        if links:
+            ids = parse_qs(urlsplit(links[0]).query).get("idx", [])
+    return dict(played_at=played.group(), track=track[1] if track else "", playlog_id=ids[0] if ids else "")
+
+
 async def get_recent_records(cookies: dict, ver="jp"):
     """异步版本的 get_recent_records
 
@@ -192,7 +209,7 @@ async def get_recent_records(cookies: dict, ver="jp"):
                 )
                 if not name_div:
                     continue
-                name = name_div[1].strip()
+                name = "".join(name_div).strip()
 
                 score_div = block.xpath('.//div[contains(@class, "playlog_achievement_txt")]')
                 if not score_div:
@@ -236,6 +253,7 @@ async def get_recent_records(cookies: dict, ver="jp"):
 
                 recent_record.append(
                     {
+                        **_playlog_fields(block),
                         "name": name,
                         "difficulty": difficulty,
                         "type": type,

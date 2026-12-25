@@ -1,0 +1,44 @@
+{% if page=='guide' %}
+<div class="guide-steps">
+  {% for href,icon,label,description in [
+    ('/player/settings','settings','账号设置','用原来的 LINE 账号登录，选择区服并绑定游戏账号。已绑定的玩家可跳过这一步。'),
+    ('/player/overview','sync','同步成绩','游玩后，在首页同步成绩。更新完成后，名片下方会显示同步时间。'),
+    ('/player/records','records','成绩管理','在全曲查看最佳成绩，在最近查看游玩记录。点成绩卡片查看谱面详情。'),
+    ('/player/friends?tab=game','friends','游戏好友','查看游戏内收藏的好友，点名片获取对方的成绩。')
+  ] %}
+  <a href="{{href}}" class="guide-row">
+    <span class="guide-icon">{{glyph(icon)}}</span>
+    <div><b>{{t(label)}}</b><p>{{t(description)}}</p></div>{{glyph('arrow')}}
+  </a>
+  {% endfor %}
+</div>
+<a href="/player/bookmarklet" class="guide-row guide-tool">
+  <span class="guide-icon">{{glyph('bookmark')}}</span>
+  <div><b>{{t('书签工具')}}</b><p>{{t('使用浏览器生成成绩图或导入成绩。')}}</p></div>{{glyph('arrow')}}
+</a>
+{% set prefix='/zh' if lang in ('zh','zh-tw') else '' if lang=='ja' else '/en' %}
+<p class="tool-note">{{t('仅管理员可查看机器人收到的群聊、私聊及回复，会话保留 7 天。请勿发送密码或验证码。')}}</p>
+<footer class="guide-footer"><a href="https://lin.ee/Q6O7aI8" rel="noopener noreferrer" target="_blank">{{t('添加 LINE 好友')}} ↗</a>
+<a href="{{prefix}}/more/privacy">{{t('隐私政策')}}</a></footer>
+{% else %}
+<section class="tool-install" data-bookmarklet data-success="{{t('已复制')}}" data-error="{{t('无法加载书签，请刷新页面。')}}">
+  <div class="tool-brand"><span class="guide-icon">{{glyph('bookmark')}}</span><div><b>JiETNG</b><small>JP · INTL</small></div></div>
+  <p>{{t('把 JiETNG 拖到书签栏。手机上请复制地址，再编辑一个书签并替换网址。')}}</p>
+  <div class="tool-actions">
+    <a id="jietng-bookmarklet-link" draggable="true" aria-disabled="true">{{glyph('link')}}JiETNG</a>
+    <button type="button" id="jietng-copy-bookmarklet" disabled>{{glyph('copy')}}{{t('复制书签地址')}}</button>
+  </div>
+  <p role="status"></p>
+  <textarea readonly hidden aria-label="{{t('复制书签地址')}}"></textarea>
+</section>
+<ol class="tool-steps">
+  {% for label,description in [
+    ('打开书签','在游戏官方网站登录，打开刚保存的 JiETNG 书签。'),
+    ('生成成绩图','选择 B50 或 AP50，点 Generate。制图会发送所需数据，无需令牌，也不会写入账号。'),
+    ('导入成绩','在账号详情中管理 Import Token。将令牌保存到当前浏览器，点 Upload 上传成绩。')
+  ] %}
+  <li><b>{{t(label)}}</b><p>{{t(description)}}</p></li>
+  {% endfor %}
+</ol>
+<p class="tool-note">{{t('旧书签不会自动更新。请用上方的新地址替换旧书签。')}}</p>
+{% endif %}

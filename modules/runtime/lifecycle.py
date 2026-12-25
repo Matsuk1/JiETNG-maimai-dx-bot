@@ -2,25 +2,24 @@
 
 import atexit
 import logging
+import os
 import threading
 import traceback
 
 import modules.user_manager as user_manager_module
-from modules.api.developer_api import cleanup_api_sync_locks
 from modules.config_loader import DXDATA_FILE, DXDATA_URL, load_user
 from modules.dbpool_manager import close_pool
-from modules.devtoken_manager import flush_dev_tokens, save_dev_tokens
 from modules.dxdata_manager import start_weekly_update_scheduler as start_dxdata_weekly_update
 from modules.event_tracker import shutdown_event_tracker
 from modules.export_manager import shutdown_periodic_cleanup as shutdown_export_cleanup
 from modules.export_manager import start_periodic_cleanup as start_export_cleanup
 from modules.images.upload import start_periodic_cleanup as start_image_cleanup
-from modules.line_messenger import notify_admins_error
 from modules.memory_manager import cleanup_user_caches, memory_manager
 from modules.notice_manager import load_tip_ad_data
+from modules.runtime.errors import notify_admins_error
 from modules.runtime.workers import start_workers
 from modules.score_recognition.recognizer import cleanup_score_recognizer_memory, initialize_score_recognizer
-from modules.system_checker import clean_unbound_users, run_system_check
+from modules.system_checker import run_system_check
 from modules.task_runtime import cleanup_rate_limiter_tracking
 
 logger = logging.getLogger(__name__)
@@ -39,7 +38,6 @@ def shutdown_runtime():
             return
         _runtime_shutdown = True
 
-    save_dev_tokens(force=True)
     shutdown_event_tracker()
     shutdown_export_cleanup()
     memory_manager.stop()
@@ -48,7 +46,7 @@ def shutdown_runtime():
 
 
 def custom_cleanup():
-    """Release idle caches, expire unbound accounts and flush developer tokens."""
+    """Release idle caches."""
     try:
         # 清理用户昵称缓存
         cleaned_nicknames = cleanup_user_caches(user_manager_module)
@@ -56,37 +54,26 @@ def custom_cleanup():
         # 清理频率限制追踪数据
         cleaned_rate_limits = cleanup_rate_limiter_tracking()
 
-        # 清理空闲的 API 同步锁
-        cleaned_api_sync_locks = cleanup_api_sync_locks()
-
         cleaned_score_ocr = cleanup_score_recognizer_memory()
 
-        # 清理未绑定的用户（没有 sega_id 或 sega_pwd）
-        cleanup_result = clean_unbound_users()
-        cleaned_unbound_users = cleanup_result.get('deleted_count', 0)
-
-        # 刷新 dev tokens 缓存到磁盘
-        flush_dev_tokens()
+        from modules.platform.store import cleanup
+        cleanup()
 
         logger.info(
-            "[System] Cleanup complete: nicknames=%s, rate_limits=%s, api_sync_locks=%s, "
-            "score_ocr=%s, unbound_users=%s",
+            "[System] Cleanup complete: nicknames=%s, rate_limits=%s, "
+            "score_ocr=%s",
             cleaned_nicknames,
             cleaned_rate_limits,
-            cleaned_api_sync_locks,
             cleaned_score_ocr,
-            cleaned_unbound_users,
         )
     except Exception:
         logger.exception("[System] Custom cleanup failed")
 
 
 def _run_startup_checks():
+    # No client may serve requests against an incomplete identity migration.
+    load_user()
     try:
-        # 读取用户数据
-        logger.info("[System] → Loading user list...")
-        load_user()
-
         # 加载 tip/ad 数据
         logger.info("[System] → Loading tip/ad data...")
         load_tip_ad_data()
@@ -143,11 +130,12 @@ def start_runtime():
     with _runtime_lock:
         if _runtime_started:
             return
+        logger.info("[System] Starting JiETNG...")
+        _run_startup_checks()
         _runtime_started = True
 
-    logger.info("[System] Starting JiETNG Maimai DX LINE Bot...")
-    _run_startup_checks()
-    _warm_services()
+    if os.getenv("JIETNG_WARMUP", "1") != "0":
+        _warm_services()
     start_workers()
 
     # 启动定期清理线程（图床 + 成绩导出）

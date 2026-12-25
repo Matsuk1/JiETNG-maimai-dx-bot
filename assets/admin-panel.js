@@ -1,20 +1,21 @@
-/* global loadBackgrounds, loadBackups, loadDXDataAudit, loadDXDataStatus, loadDevTokens */
+/* global loadBackgrounds, loadBackups, loadDXDataStatus */
 /* global loadNotices, loadTipAds, loadUsers, refreshNotifications, scrollLogsToBottom */
 /* global setRawLogs */
 
 const adminPageTitles = {
-  stats: 'Overview',
-  operations: 'Operations',
-  users: 'Users',
-  content: 'Notices',
-  tipad: 'Tip / Ad',
-  dxdata: 'DXData',
-  backups: 'Backups',
-  backgrounds: 'Assets',
-  devtoken: 'API Tokens'
+  core:'控制台', rules:'命令与帮助', chats:'会话记录', reviews:'开发者审核',
+  stats: '运行状态',
+  operations: '任务与日志',
+  users: '用户管理',
+  content: '公告',
+  tipad: '提示与推广',
+  dxdata: '曲库数据',
+  backups: '数据备份',
+  backgrounds: '素材管理',
 };
 
 const adminTabGroups = {
+  core:['core'], rules:['rules'], chats:['chats'], reviews:['reviews'],
   stats: ['stats'],
   operations: ['operations'],
   users: ['users'],
@@ -23,37 +24,38 @@ const adminTabGroups = {
   dxdata: ['dxdata'],
   backups: ['backups'],
   backgrounds: ['backgrounds'],
-  devtoken: ['devtoken']
 };
 
 function normalizeAdminTab(tabName) {
   if (tabName === 'logs' || tabName === 'notifications') return 'operations';
   if (tabName === 'notices') return 'content';
   if (tabName === 'maintenance') return 'dxdata';
-  return tabName || 'stats';
+  return tabName || 'core';
 }
 
 function activateAdminTab(tabName, tabButton) {
   const panes = adminTabGroups[tabName] || [tabName];
   document.querySelectorAll('.tab-content').forEach(tab => {
-    tab.classList.remove('active');
+    tab.classList.remove('active');tab.removeAttribute('aria-current');
   });
   document.querySelectorAll('.tab').forEach(tab => {
-    tab.classList.remove('active');
+    tab.classList.remove('active');tab.removeAttribute('aria-current');
   });
   panes.forEach(pane => {
     document.getElementById(pane + '-tab')?.classList.add('active');
   });
   const activeButton = tabButton || document.querySelector('.tab[data-tab="' + tabName + '"]');
-  if (activeButton) activeButton.classList.add('active');
+  if (activeButton) activeButton.setAttribute('aria-current','page');
+  document.title = adminPageTitles[tabName] + ' · JiETNG';
   const pageTitle = document.getElementById('admin-page-title');
   if (pageTitle) pageTitle.textContent = adminPageTitles[tabName] || 'Admin Console';
 }
 
-function loadAdminTabData(tabName) {
+function loadAdminTabData(tabName,filter) {
+  window.openCoreTab?.(tabName,filter)
   if (tabName === 'operations') {
     refreshNotifications();
-    setTimeout(scrollLogsToBottom, 100);
+    openToolSection(document.querySelector('#operations-tab [data-section][aria-pressed=true]'));
   }
   if (tabName === 'content') {
     loadNotices();
@@ -66,7 +68,6 @@ function loadAdminTabData(tabName) {
   }
   if (tabName === 'dxdata') {
     loadDXDataStatus();
-    loadDXDataAudit();
   }
   if (tabName === 'backups') {
     loadBackups();
@@ -74,150 +75,51 @@ function loadAdminTabData(tabName) {
   if (tabName === 'backgrounds') {
     loadBackgrounds();
   }
-  if (tabName === 'devtoken') {
-    loadDevTokens();
-  }
 }
 
-function isMobileAdminLayout() {
-  return window.matchMedia('(max-width: 768px)').matches;
+function menu(open) {
+  document.body.classList.toggle('menu-open',open)
+  document.querySelector('.desk-toggle').setAttribute('aria-expanded',String(open))
+  document.querySelector('.desk-mask').hidden=!open
 }
-
-function updateMobileTopbarOffset() {
-  if (!isMobileAdminLayout()) {
-    document.body.style.removeProperty('--mobile-nav-offset');
-    return;
+function switchTab(name, button, push=true) {
+  const [base,filter]=name.split("/")
+  const key=normalizeAdminTab(base)
+  const tab=Object.hasOwn(adminTabGroups,key)?key:'core'
+  menu(false)
+  activateAdminTab(tab,button)
+  if(["logs","notifications"].includes(name)){
+    document.querySelectorAll("#operations-tab [data-section]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.section===(name==="logs"?"logs":"events"))))
   }
-
-  const sidebar = document.querySelector('.sidebar');
-  const brand = document.querySelector('.brand-block');
-  const collapsed = document.body.classList.contains('admin-mobile-nav-collapsed');
-  const sidebarStyle = sidebar ? getComputedStyle(sidebar) : null;
-  const sidebarChrome = sidebarStyle
-    ? ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
-        .reduce((total, property) => total + parseFloat(sidebarStyle[property] || 0), 0)
-    : 0;
-  const height = collapsed
-    ? (brand ? brand.getBoundingClientRect().height + sidebarChrome : 62)
-    : (sidebar ? sidebar.getBoundingClientRect().height : 64);
-  document.body.style.setProperty('--mobile-nav-offset', height + 'px');
+  const hash='#'+tab+(tab==='reviews'&&filter?'/'+filter:'')
+  if(push && location.hash!==hash) history.pushState(null,'',hash)
+  localStorage.setItem('admin_active_tab',tab)
+  window.scrollTo(0,0)
+  loadAdminTabData(tab,filter)
 }
-
-function setMobileNavCollapsed(collapsed) {
-  const nextCollapsed = isMobileAdminLayout() ? collapsed : false;
-  document.body.classList.toggle('admin-mobile-nav-collapsed', nextCollapsed);
-  const btn = document.getElementById('mobile-nav-toggle');
-  if (btn) {
-    btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
-  }
-  window.requestAnimationFrame(updateMobileTopbarOffset);
+window.addEventListener('DOMContentLoaded',()=>{
+  const toggle=document.querySelector('.desk-toggle')
+  toggle.onclick=()=>menu(toggle.getAttribute('aria-expanded')!=='true')
+  document.querySelector('.desk-mask').onclick=()=>menu(false)
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
+  document.querySelectorAll('.desk-side [data-tab]').forEach(link=>{
+    link.onclick=e=>{e.preventDefault();switchTab(link.dataset.tab,link)}
+  })
+  const open=()=>switchTab(location.hash.slice(1)||'core',null,false)
+  window.addEventListener('popstate',()=>{if(!window.restoreInbox?.())open()})
+  const logs=document.getElementById('log-viewer')
+  if(logs?.textContent)setRawLogs(logs.textContent)
+  open()
+})
+let toastTimer
+function showToast(message,type) {
+  const notice=document.getElementById("hub-note")
+  notice.textContent=message
+  notice.hidden=false
+  notice.classList.toggle("error",type==="error"||String(message).startsWith("✗"))
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>notice.hidden=true,3200)
 }
-
-function toggleMobileNav() {
-  setMobileNavCollapsed(!document.body.classList.contains('admin-mobile-nav-collapsed'));
-}
-
-function switchTab(tabName, tabButton) {
-  tabName = normalizeAdminTab(tabName);
-  activateAdminTab(tabName, tabButton);
-  localStorage.setItem('admin_active_tab', tabName);
-  if (isMobileAdminLayout()) {
-    setMobileNavCollapsed(true);
-  }
-  loadAdminTabData(tabName);
-}
-
-// Restore tab on page load
-window.addEventListener('DOMContentLoaded', function() {
-  setMobileNavCollapsed(isMobileAdminLayout());
-  updateMobileTopbarOffset();
-  document.getElementById('mobile-nav-content')?.addEventListener('transitionend', updateMobileTopbarOffset);
-
-  // 从通知点击进入时，hash 为 #notifications，跳转到 Operations
-  if (window.location.hash === '#notifications') {
-    switchTab('operations');
-    return;
-  }
-
-  const savedTab = normalizeAdminTab(localStorage.getItem('admin_active_tab'));
-  if (savedTab && adminTabGroups[savedTab]) {
-    activateAdminTab(savedTab);
-    loadAdminTabData(savedTab);
-  }
-
-  // 转换日志中的 ANSI 颜色代码
-  const logViewer = document.getElementById('log-viewer');
-  if (logViewer && logViewer.textContent) {
-    const logText = logViewer.textContent;
-    setRawLogs(logText);
-  }
-
-  // 如果当前显示的是 Operations，滚动日志到底部
-  if (document.getElementById('operations-tab')?.classList.contains('active')) {
-    setTimeout(scrollLogsToBottom, 100);
-  }
-});
-
-window.addEventListener('resize', function() {
-  setMobileNavCollapsed(isMobileAdminLayout());
-  updateMobileTopbarOffset();
-});
-
-// Toast 通知
-let _toastOffset = 0;
-function showToast(message, type) {
-  if (!type) type = message.startsWith('✗') ? 'error' : 'success';
-  const borderColor = type === 'success' ? 'var(--success-color)'
-                    : type === 'warning'  ? 'var(--warning-color)'
-                    : 'var(--danger-color)';
-  const textColor = borderColor;
-
-  const toast = document.createElement('div');
-  const offset = _toastOffset;
-  _toastOffset += 56;
-  toast.style.cssText = `
-        position: fixed;
-        bottom: ${24 + offset}px;
-        right: 20px;
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-left: 3px solid ${borderColor};
-        color: ${textColor};
-        padding: 10px 16px;
-        border-radius: var(--radius-md);
-        box-shadow: var(--shadow-lg);
-        z-index: 10000;
-        font-size: 13px;
-        font-weight: 600;
-        max-width: 280px;
-        line-height: 1.5;
-        animation: toastIn 0.25s ease;
-      `;
-  toast.textContent = message;
-  document.body.appendChild(toast);
-
-  setTimeout(() => {
-    toast.style.animation = 'toastOut 0.25s ease forwards';
-    setTimeout(() => {
-      toast.remove();
-      _toastOffset = Math.max(0, _toastOffset - 56);
-    }, 250);
-  }, 3000);
-}
-
-// 添加动画样式
-const style = document.createElement('style');
-style.textContent = `
-      @keyframes toastIn {
-        from { transform: translateX(60px); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-      }
-      @keyframes toastOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(60px); opacity: 0; }
-      }
-    `;
-document.head.appendChild(style);
 
 function escapeHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -236,3 +138,62 @@ function setAdminIconButtonState(button, label, loading = false, icon = '') {
   else button.removeAttribute('aria-busy');
   if (icon) button.querySelector('use')?.setAttribute('href', `#icon-${icon}`);
 }
+
+function confirmAction(title, detail, accept="确认删除", danger=true) {
+  const dialog=document.getElementById("decision")
+  if(dialog.open)return Promise.resolve(false)
+  dialog.querySelector("h2").textContent=title
+  dialog.querySelector("p").textContent=detail
+  const button=dialog.querySelector("[value=yes]")
+  button.textContent=accept
+  button.className="act "+(danger?"danger":"primary")
+  dialog.returnValue=""
+  return new Promise(resolve=>{
+    dialog.onclose=()=>resolve(dialog.returnValue==="yes")
+    dialog.showModal()
+  })
+}
+
+function showImage(src) {
+  const dialog=document.getElementById("lightbox")
+  const image=dialog.querySelector("img")
+  image.src=src
+  dialog.onclose=()=>image.removeAttribute("src")
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  dialog.showModal()
+}
+
+function filterCollection(id,button){
+  const list=document.getElementById(id)
+  const pane=list.closest(".tab-content")
+  if(button)pane.querySelectorAll("[data-value]").forEach(el=>el.setAttribute("aria-pressed",String(el===button)))
+  const query=pane.querySelector("[type=search]").value.toLowerCase().trim()
+  const value=pane.querySelector("[data-value][aria-pressed=true]")?.dataset.value ??
+    (id==="admin-bg-grid"?pane.querySelector("select").value:"")
+  let count=0
+  for(const row of list.querySelectorAll("[data-kind]")){
+    row.hidden=Boolean((value&&row.dataset.kind!==value) || !row.textContent.toLowerCase().includes(query))
+    if(!row.hidden)count++
+  }
+  const empty=list.querySelector(".empty-state")
+  if(empty)empty.hidden=count>0
+}
+
+function facts(entries){
+  return entries.map(([label,n])=>`<div><small>${escapeHtml(label)}</small><b>${escapeHtml(n??"—")}</b></div>`).join("")
+}
+
+function openToolSection(el) {
+  const page=el.closest(".tab-content")
+  page.querySelectorAll("[data-section]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn===el)))
+  page.querySelectorAll("[data-view]").forEach(view=>view.hidden=view.dataset.view!==el.dataset.section)
+  if(el.dataset.section==="logs")refreshLogs()
+  if(el.dataset.section==="tasks")loadTasks()
+  if(el.dataset.section==="events")refreshNotifications()
+}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!document.querySelector("dialog[open]"))document.querySelector(".modal.show")?.classList.remove("show")
+})
+document.addEventListener("click", e=>{
+  for(const el of document.querySelectorAll(".manage-menu[open]"))if(!el.querySelector("summary").contains(e.target))el.open=false
+})

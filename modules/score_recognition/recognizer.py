@@ -24,9 +24,9 @@ from modules.score_recognition.judgement_validation import (
 )
 from modules.score_recognition.results import InvalidScoreImageError
 from modules.score_recognition.results import UnsupportedScoreImageError as UnsupportedScoreImageError
-from modules.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
-from modules.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
 from modules.song_matcher import match_recognized_song_title
+from shared.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
+from shared.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -289,7 +289,14 @@ def _score_is_validated(result):
 
 def score_recognition_needs_manual_fix(result) -> bool:
     judgement = (result.get("parsed") or {}).get("sub_judgement") or {}
-    fully_validated = _score_is_validated(result)
+    achievement = (result.get("parsed") or {}).get("achievement")
+    fully_validated = (
+        _score_is_validated(result)
+        and not (result.get("validation") or {}).get("unmatched_notes")
+        and isinstance(achievement, (int, float))
+        and not isinstance(achievement, bool)
+        and 0 <= achievement <= 101
+    )
     has_judgement_data = any(isinstance(judgement.get(row_name), dict) for row_name in JUDGEMENT_ROW_NAMES)
     return has_judgement_data and not fully_validated
 

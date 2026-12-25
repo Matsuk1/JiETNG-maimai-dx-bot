@@ -267,7 +267,7 @@ def _activity_stats(cursor, date_filter, args=()):
     )
     return {
         "image_calls": count("image_gen"),
-        "webhook_msgs": count("line_webhook"),
+        "webhook_msgs": count("line_webhook")+count("channel_command"),
         "record_exports": count("record_export"),
         "record_imports": count("record_import"),
         "bindings": bindings,

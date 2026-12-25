@@ -11,8 +11,8 @@ from modules.score_calculator import (
     calc_score_precise,
     get_note_score,
 )
-from modules.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
-from modules.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
+from shared.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
+from shared.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
 
 logger = logging.getLogger(__name__)
 

@@ -63,7 +63,7 @@
       else if (size / max >= QUEUE_WARN_RATIO) add('warning', `${name} queue ${size}/${max}`);
     });
     if (s.today_sync_total >= 10 && s.sync_success_rate < 90) {
-      add('warning', `Sync success ${s.sync_success_rate}% today`);
+      add('warning', `今日同步成功率 ${s.sync_success_rate}%`);
     }
     const rate = taskRate(s);
     if (s.total_tasks_processed >= 20 && rate < 95) add('warning', `Task success ${rate.toFixed(1)}%`);
@@ -81,20 +81,17 @@
   function renderSignal(s) {
     const issues = collectIssues(s);
     if (!issues.length) {
-      setSignal('ok', 'All systems operational', 'Resources, queues, syncs and tasks are within their operating range.');
+      setSignal('ok', '服务正常', '资源、队列、同步和任务均正常。');
       return;
     }
     const critical = issues.some(issue => issue.level === 'critical');
     setSignal(critical ? 'critical' : 'warning',
-      critical ? 'Service needs attention' : 'Runtime pressure detected',
+      critical ? '服务异常' : '运行预警',
       issues.map(issue => issue.text).join(' · '));
   }
 
   function setConnection(state) {
-    const labels = {live: ['Live', 'Service online'], stale: ['Stale', 'Connection lost'], expired: ['Signed out', 'Session expired']};
     document.body.dataset.overviewConnection = state;
-    setText('overview-live-label', labels[state][0]);
-    setText('sidebar-status', labels[state][1]);
   }
 
   /* ---- KPIs and runtime ---- */
@@ -113,23 +110,23 @@
 
   function renderKpis(s) {
     setText('overview-total-users', fmt(s.total_users));
-    setText('overview-user-delta', `+${fmt(s.today_new_users)} today`);
+    setText('overview-user-delta', `+${fmt(s.today_new_users)} 今日新增`);
     setText('overview-user-regions', `JP ${fmt(s.jp_users)} · INTL ${fmt(s.intl_users)}`);
     setText('overview-dau', fmt(s.dau));
-    setText('overview-dau-note', `${fmt(s.dau_same_time_yesterday)} by now yesterday`);
+    setText('overview-dau-note', `${fmt(s.dau_same_time_yesterday)} 昨日同期`);
     setText('overview-wau', fmt(s.wau));
-    setText('overview-wau-note', `${pct(s.wau, s.total_users).toFixed(1)}% of users`);
+    setText('overview-wau-note', `${pct(s.wau, s.total_users).toFixed(1)}% 占比`);
     setText('overview-mau', fmt(s.mau));
     setText('overview-stickiness', `DAU/MAU ${s.stickiness}%`);
 
     const hasSync = s.today_sync_total > 0;
     setText('overview-sync', hasSync ? `${s.sync_success_rate}%` : '—');
-    setText('overview-sync-note', hasSync ? `${fmt(s.today_sync_success)} of ${fmt(s.today_sync_total)} runs today` : 'No sync runs today');
+    setText('overview-sync-note', hasSync ? `${fmt(s.today_sync_success)} / ${fmt(s.today_sync_total)} 今日同步` : '今日暂无同步');
     $('overview-sync').classList.toggle('is-warning', hasSync && s.sync_success_rate < 90);
 
     const rate = taskRate(s);
     setText('summary-task-success', `${rate.toFixed(1)}%`);
-    setText('summary-task-note', `${fmt(s.total_tasks_failed)} failed · ${fmt(s.total_tasks_timed_out)} timed out`);
+    setText('summary-task-note', `${fmt(s.total_tasks_failed)} 失败 · ${fmt(s.total_tasks_timed_out)} 超时`);
     $('summary-task-success').classList.toggle('is-warning', rate < 95);
   }
 
@@ -151,8 +148,8 @@
       toneBar($(`overview-${key}-queue-fill`), pct(size, max), QUEUE_WARN_RATIO * 100, 100);
     });
     const queued = s.image_queue_size + s.image_query_queue_size + s.web_queue_size;
-    setText('summary-queue-backlog', `${fmt(queued)} queued · ${fmt(s.running_tasks)} running`
-      + (s.running_tasks ? ` · longest ${fmt(s.longest_running_seconds)}s` : ''));
+    setText('summary-queue-backlog', `${fmt(queued)} 等待 · ${fmt(s.running_tasks)} 运行中`
+      + (s.running_tasks ? ` · 最长 ${fmt(s.longest_running_seconds)}s` : ''));
     const failure = s.last_task_failure;
     $('overview-last-failure').hidden = !failure;
     if (failure) {
@@ -160,7 +157,6 @@
       setText('overview-last-failure-error', failure.error);
     }
     setText('summary-uptime', s.uptime);
-    setText('sidebar-uptime', `${s.uptime} uptime`);
     setText('summary-process-memory', `${fmt(s.process_memory_mb)} MB`);
     setText('summary-threads', fmt(s.thread_count));
     setText('stat-event-dropped', fmt(s.event_dropped));
@@ -169,7 +165,7 @@
     setText('summary-runtime', `Python ${s.python_version}`);
     setText('summary-host', `${s.hostname}:${s.port}`);
     const updated = $('overview-updated');
-    updated.textContent = `Updated ${String(s.timestamp).slice(11)}`;
+    updated.textContent = `更新于 ${String(s.timestamp).slice(11)}`;
     updated.title = `Runtime ${s.timestamp} · business metrics ${s.business_stats_at || 'unknown'}`;
   }
 
@@ -190,14 +186,14 @@
     const width = host.clientWidth;
     if (!width) return;
     if (!series.length) {
-      host.innerHTML = '<div class="overview-empty">No activity recorded yet</div>';
-      setText('overview-trend-summary', 'Last 30 days');
+      host.innerHTML = '<div class="overview-empty">暂无活动记录</div>';
+      setText('overview-trend-summary', '近 30 天');
       return;
     }
     const values = series.map(point => point.dau);
     const peak = Math.max(...values);
     const average = Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
-    setText('overview-trend-summary', `Last 30 days · peak ${fmt(peak)} · avg ${fmt(average)}`);
+    setText('overview-trend-summary', `近 30 天 · 峰值 ${fmt(peak)} · 平均 ${fmt(average)}`);
 
     const height = width < 480 ? 180 : 300;
     const box = {left: 38, right: 10, top: 10, bottom: 26};
@@ -264,14 +260,14 @@
     const hours = Array.from({length: 24}, (_, hour) => Number(hourly?.[hour]) || 0);
     const peak = Math.max(...hours);
     if (!peak) {
-      host.innerHTML = '<div class="overview-empty">No events in this day</div>';
-      setText('hourly-summary', 'Events by hour');
+      host.innerHTML = '<div class="overview-empty">暂无事件</div>';
+      setText('hourly-summary', '分时活动');
       return;
     }
     const peakHour = hours.indexOf(peak);
-    setText('hourly-summary', `Peak ${String(peakHour).padStart(2, '0')}:00 · ${fmt(peak)}`);
+    setText('hourly-summary', `峰值 ${String(peakHour).padStart(2, '0')}:00 · ${fmt(peak)}`);
     host.innerHTML = `
-      <div class="hourly-bars" role="img" aria-label="Events by hour, peak ${peak} at ${peakHour}:00">
+      <div class="hourly-bars" role="img" aria-label="分时活动, peak ${peak} at ${peakHour}:00">
         ${hours.map((value, hour) => `<span class="hourly-bar${hour === peakHour ? ' is-peak' : ''}" title="${String(hour).padStart(2, '0')}:00 · ${fmt(value)}"><i style="height:${value ? Math.max(3, value / peak * 100) : 0}%"></i></span>`).join('')}
       </div>
       <div class="hourly-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>`;
@@ -289,7 +285,7 @@
   function renderBreakdown(rows) {
     const host = $('breakdown-chart');
     if (!rows?.length) {
-      host.innerHTML = '<div class="overview-empty">No image commands in this day</div>';
+      host.innerHTML = '<div class="overview-empty">暂无图片命令</div>';
       return;
     }
     const total = rows.reduce((sum, row) => sum + row.count, 0);
@@ -297,21 +293,35 @@
     const render = list => list.map(row => breakdownRow(row, maxCount, total)).join('');
     const rest = rows.slice(BREAKDOWN_VISIBLE);
     host.innerHTML = render(rows.slice(0, BREAKDOWN_VISIBLE)) + (rest.length
-      ? `<details class="command-more"><summary>Show ${rest.length} more</summary>${render(rest)}</details>` : '');
+      ? `<details class="command-more"><summary>再看 ${rest.length} 项</summary>${render(rest)}</details>` : '');
   }
 
+  let lastFailures
   function renderSyncFailures(failures) {
     const host = $('sync-failures');
     host.hidden = !failures?.length;
-    $('sync-failure-list').innerHTML = (failures || []).map(failure => `<li>
-      <span class="sync-failure-count">${fmt(failure.count)}</span>
-      <span class="sync-failure-reason">${escapeHtml(failure.reason)}</span>
-    </li>`).join('');
+    const list=$("sync-failure-list")
+    const items=failures||[]
+    const signature=JSON.stringify(items)
+    if(lastFailures===signature)return
+    lastFailures=signature
+    setText("failure-total",fmt(items.reduce((sum,f)=>sum+Number(f.count),0))+" 次")
+    list.innerHTML=items.map(f=>{
+      const reason=String(f.reason||"未知错误")
+      const code=reason.match(/\b[45]\d\d\b/)?.[0]
+      const title=/timeout|timed out|exceeded|超时/i.test(reason)?"登录或获取成绩超时":
+        code==="404"?"请求地址不存在 · HTTP 404":
+        code?"上游请求失败 · HTTP "+code:
+        /login|登录/i.test(reason)?"登录失败":reason.split(/\n|https?:/)[0].slice(0,52)||"同步异常"
+      const detail=reason.replace(/(https?:\/\/[^\s?]+)\?[^\s]*/g,"$1?…")
+      return `<details class="failure"><summary><b>${escapeHtml(title)}</b><span>${fmt(f.count)} 次</span>${adminIcon("chevron-down")}</summary>
+        <pre>${escapeHtml(detail)}</pre></details>`
+    }).join("")
   }
 
   function renderDay(day, date) {
     const isToday = date === serverToday();
-    setText('activity-title', isToday ? "Today's Activity" : `${date} Activity`);
+    setText('activity-title', isToday ? "今日活动" : `${date} 活动`);
     $('overview-today-btn').hidden = isToday;
     const input = $('hourly-date');
     input.value = date;
@@ -319,9 +329,9 @@
     setText('stat-image-calls', fmt(day.image_calls));
     setText('stat-webhook-msgs', fmt(day.webhook_msgs));
     setText('stat-sync', `${fmt(day.sync_success)} / ${fmt(day.sync_total)}`);
-    setText('stat-sync-rate', day.sync_total ? `${day.sync_success_rate}% success` : 'No runs');
+    setText('stat-sync-rate', day.sync_total ? `${day.sync_success_rate}% 成功` : '暂无同步');
     setText('stat-bindings', fmt(day.bindings));
-    setText('stat-unbinds', `${fmt(day.unbinds)} unbinds`);
+    setText('stat-unbinds', `${fmt(day.unbinds)} 次解绑`);
     setText('stat-record-exports', fmt(day.record_exports));
     setText('stat-record-imports', fmt(day.record_imports));
     renderHourly(day.hourly);
@@ -404,7 +414,7 @@
     button.classList.add('is-loading');
     button.setAttribute('aria-busy', 'true');
     loadOverview(true)
-      .then(() => showToast('Stats refreshed', 'success'))
+      .then(() => showToast('已刷新', 'success'))
       .catch(error => showToast(error.message, 'error'))
       .finally(() => {
         button.disabled = false;
@@ -421,7 +431,14 @@
   applyStats(latest);
   $('hourly-date').addEventListener('change', event => selectDate(event.target.value));
   $('overview-today-btn').addEventListener('click', () => selectDate(null));
-  new ResizeObserver(renderTrend).observe($('dau-chart'));
+  let chartWidth = 0
+  new ResizeObserver(([entry])=>{
+    const width=entry.contentRect.width
+    if (width !== chartWidth) {
+      chartWidth=width
+      if (width) requestAnimationFrame(renderTrend)
+    }
+  }).observe($('dau-chart'));
   pollTimer = setInterval(poll, POLL_MS);
   document.addEventListener('visibilitychange', poll);
 })();

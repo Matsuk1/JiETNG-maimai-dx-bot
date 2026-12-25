@@ -167,7 +167,7 @@ def generate_level_rank_progress_image(
     )
 
 
-def build_plate_entries(songs, records, versions, target_type, target_icons, region):
+def build_plate_entries(songs, records, versions, target_type, target_icons, region, *, with_covers=True):
     record_index = index_records_by_chart(records)
     headers = {difficulty: {'all': 0, 'clear': 0} for difficulty in PLATE_DIFFICULTIES}
     entries = []
@@ -193,6 +193,9 @@ def build_plate_entries(songs, records, versions, target_type, target_icons, reg
             }
             entries.append(
                 {
+                    'song_id': song.get('id'),
+                    'title': title,
+                    'type': chart_type,
                     'cover': cover_html(
                         song['cover_url'],
                         chart_type,
@@ -201,7 +204,8 @@ def build_plate_entries(songs, records, versions, target_type, target_icons, reg
                         cover_name=song.get('cover_name'),
                         complete_info=complete_info,
                         achieved=achieved,
-                    ),
+                    ) if with_covers else None,
+                    'difficulties': complete_info,
                     'level': sheet['level'],
                     'achieved': achieved,
                     'achievement_rate': achievement_value(record.get('score')) if record else 0.0,
@@ -210,7 +214,7 @@ def build_plate_entries(songs, records, versions, target_type, target_icons, reg
     return entries, headers
 
 
-def build_progress_entries(songs, records, level, category, rank, region, rank_rule):
+def build_progress_entries(songs, records, level, category, rank, region, rank_rule, *, with_covers=True):
     record_index = index_records_by_chart(records)
     target_type, target_icons = rank_rule if rank_rule else (None, ())
     entries = []
@@ -233,6 +237,9 @@ def build_progress_entries(songs, records, level, category, rank, region, rank_r
             stats[status] += 1
             entries.append(
                 {
+                    'song_id': song.get('id'),
+                    'title': title,
+                    'type': chart_type,
                     'cover': cover_html(
                         song['cover_url'],
                         chart_type,
@@ -242,7 +249,7 @@ def build_progress_entries(songs, records, level, category, rank, region, rank_r
                         difficulty=difficulty,
                         achieved=achieved if rank else None,
                         song_title=title,
-                    ),
+                    ) if with_covers else None,
                     'level': sheet['level'],
                     'internal_level': sheet['internalLevelValue'],
                     'achieved': achieved,

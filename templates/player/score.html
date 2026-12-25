@@ -1,0 +1,80 @@
+{% extends 'player/base.html' %}
+{% from 'player/controls.html' import glyph %}
+{% macro chart_link(row) %}
+{% if row.links and not paired %}
+<a class="rec-open-chart" href="{{row.links[0].url}}" target="_blank" rel="noopener noreferrer" aria-label="{{t('打开谱面')}} · {{row.name}}" title="{{t('打开谱面')}}"><img src="/static/noteshub/app-icon.png" alt="" draggable="false"></a>
+{% endif %}
+{% endmacro %}
+{% block body %}
+{% if not fragment %}<main class="rec-layer standalone-score">{% endif %}
+<article class="rec-sheet-panel score-panel" data-profile="{{profile.name}}" >
+  <span class="rec-grabber" aria-hidden="true"></span>
+  <header class="rec-sheet-head">
+    <h2 class="rec-sheet-title" id="score-title" tabindex="-1" autofocus>{{t(title)}}</h2>
+    <a href="{{url_for('player.portal',page='friends',tab='game',member=game_key) if game_key else url_for('player.portal',page='friends',friend=friend) if friend else url_for('player.portal',page='records',kind='recent' if recent else None)}}" class="rec-icon-button score-close" aria-label="{{t('关闭')}}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    </a>
+  </header>
+  <div class="rec-sheet-body">
+    <div class="rec-song">
+      <div class="rec-song-hero">
+        <span class="rec-cover rec-cover-large"><img alt="" src="{{url_for('player.cover',filename=song.cover_name) if song.cover_name and song.cover_name!='UNKNOWN' else '/static/cover-fallback.svg'}}"></span>
+        <div class="rec-song-heading">
+          <h3 data-font-common>{{song.title}}</h3>
+          {% if song.artist %}<p class="rec-song-artist" data-font-common>{{song.artist}}</p>{% endif %}
+          <dl class="rec-song-meta">
+            <div><dd data-font-common class="chart-type-badge {{song.type}}">{{song.type|upper}}</dd></div>
+            {% for key,value in [('分类',song.genre),('版本',song.version),('BPM',song.bpm|int if song.bpm else '')] %}
+            {% if value %}<div><dt {% if key=='BPM' %}data-font-common{% endif %}>{{t(key)}}</dt><dd data-font-common>{{value}}</dd></div>{% endif %}
+            {% endfor %}
+          </dl>
+        </div>
+        <button type="button" class="rec-icon-button score-share" aria-label="{{t('分享成绩')}}" title="{{t('分享成绩')}}">
+          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2"/></svg>
+        </button>
+      </div>
+      {% if missing %}<p class="rec-muted rec-small">{{t('曲库暂未收录该谱面，已保留原成绩。')}}</p>{% endif %}
+      <section class="rec-section">
+        <div class="rec-section-head"><h3>{{t('谱面')}}</h3><span class="rec-section-meta" data-font-common>{{rows|length}}</span></div>
+        <ol class="rec-grid rec-grid-detail">
+        {% for row in rows %}{% set r=row.score %}
+          <li class="rec-original-row">
+            <div class="cl-song {{row.diff}}" {% if row.focus %}data-focus aria-current="true"{% endif %}>
+              <div class="song-result-row">
+                <div class="song-result-difficulty" data-font-common><span>{{row.name}}</span><strong>{{row.level}}</strong></div>
+                {% if r %}
+                <div class="cl-inline">
+                  <article class="inline-record{{' is-unrated' if r.ra is none or row.diff=='utage'}}" data-font-common>
+                    <div class="inline-record-main">
+                      <div class="inline-record-score">{{r.value}}<small>%</small></div>
+                      <div class="inline-record-dx">{{r.dx}}{% if r.stars %}<img class="inline-record-star" src="/static/icon/dx_star/{{r.stars}}.png" alt="{{r.stars}}★">{% endif %}</div>
+                      {% if row.history or (row.designer and row.designer!='-') %}<div class="inline-record-history ellipsis">{{row.history or row.designer}}</div>{% endif %}
+                    </div>
+                    <div class="inline-record-icons">
+                      <img class="inline-record-rank" src="/static/icon/score/{{r.rank}}.png" alt="{{r.rank|upper|replace('P','+')}}">
+                      {% for folder,badge in [('combo',r.combo),('sync',r.sync)] %}<img class="inline-record-status" src="/static/icon/{{folder}}_rcd/{{badge}}.png" alt="{{badge|upper if badge!='back' else ''}}">{% endfor %}
+                    </div>
+                    {% if r.ra is not none and row.diff!='utage' %}<div class="inline-record-ra"><div class="inline-record-ra-label">RATING</div><div class="inline-record-ra-value">{{r.ra}}</div></div>{% endif %}
+                    {{chart_link(row)}}
+                  </article>
+                </div>
+                {% else %}<div class="song-result-empty"><span>—</span> {{t('不在好友 Best 50 中' if friend else '没有保存的成绩')}}{{chart_link(row)}}</div>{% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+        </ol>
+      </section>
+      {% if paired %}<div class="rec-fetch-actions">{% for link in rows[0].links %}<a class="rec-button" target="_blank" rel="noopener noreferrer" href="{{link.url}}">{{t('左侧谱面' if link.side=='L' else '右侧谱面')}}</a>{% endfor %}</div>{% endif %}
+      {% if syncable %}
+      <form class="rec-fetch rec-fetch-inline" method="post" action="{{request.full_path}}">
+        {{csrf()}}<input type="hidden" name="profile_id" value="{{profile.id}}">
+        <p class="rec-muted rec-small" role="status">{{t('已同步成绩') if refreshed else ''}}</p>
+        <div class="rec-fetch-actions"><button class="rec-button">{{glyph('sync')}} {{t('获取最新成绩')}}</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</article>
+{% if not fragment %}</main>{% endif %}
+{% endblock %}

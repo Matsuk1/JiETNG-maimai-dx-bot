@@ -1,1 +1,1 @@
-"""LINE message layouts and business presentation."""
+"""Channel-independent interactions and structured replies."""

@@ -1,0 +1,3 @@
+<view class="page locale-{{index}}"><image src="/logo.png" mode="aspectFit"/><picker range="{{names}}" value="{{index}}" bindchange="language">{{names[index]}} ⌄</picker><view class="actions"><button wx:for="{{buttons}}" wx:key="*this" data-cmd="{{item}}" bindtap="send" disabled="{{busy}}">{{labels[index]}}</button></view>
+<view class="input"><input value="{{cmd}}" bindinput="type" bindconfirm="send" placeholder="song {{labels[10]}} / switch {{labels[11]}}"/><button bindtap="send" disabled="{{busy}}">{{labels[7]}}</button></view>
+<image wx:for="{{images}}" wx:key="*this" class="result" mode="widthFix" src="{{item}}" data-url="{{item}}" bindtap="preview"/><text user-select wx:if="{{busy||text}}">{{busy?labels[8]:text}}</text></view>

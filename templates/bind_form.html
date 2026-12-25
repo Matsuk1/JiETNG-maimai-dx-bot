@@ -1,251 +1,10 @@
-<!DOCTYPE html>
-<html lang="{{ user_language or default_language }}">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"/>
-  <title id="page-title">SEGA アカウント連携 | JiETNG</title>
-  <link rel="icon" type="image/png" href="/static/pics/logo.png">
-  {% include 'common_styles.html' %}
-
-  <style media="not all">
-    /* 页面特定样式 - Page-specific Styles */
-    body {
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 56px 24px;
-      padding-top: calc(56px + env(safe-area-inset-top));
-      min-height: 100vh;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 500px;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      padding: 44px 34px 34px;
-      box-shadow: var(--shadow-lg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    h2 {
-      text-align: center;
-      font-size: 28px;
-      font-weight: 750;
-      color: var(--text-color);
-      margin-bottom: 30px;
-      letter-spacing: 0;
-      line-height: 1.16;
-    }
-
-    .hint-text {
-      font-size: 12px;
-      color: var(--text-tertiary);
-      margin-bottom: 20px;
-      line-height: 1.4;
-    }
-
-    .hint-text.hidden {
-      display: none;
-    }
-
-    .bind-type-help {
-      display: none;
-      color: var(--text-tertiary);
-      font-size: 11px;
-      line-height: 1.45;
-    }
-
-    .bind-type-help.active {
-      display: flex;
-    }
-
-    input[type="submit"] {
-      width: 100%;
-      min-height: 48px;
-      padding: 13px 18px;
-      background: var(--info-color);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition-base);
-      margin-top: 4px;
-    }
-
-    input[type="submit"]:hover {
-      background: var(--accent-hover);
-      box-shadow: var(--shadow-md);
-    }
-
-    input[type="submit"]:active {
-      transform: scale(0.98);
-    }
-
-    /* 加载遮罩 */
-    #loading-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(245, 245, 247, 0.82);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      z-index: 9999;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #loading-overlay.active {
-      display: flex;
-    }
-
-    #loading-overlay .spinner {
-      width: 56px;
-      height: 56px;
-      border: 4px solid var(--border-color);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 10000;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    .modal-overlay.active {
-      display: flex;
-    }
-
-    .aime-modal {
-      width: 100%;
-      max-width: 420px;
-      max-height: calc(100vh - 48px);
-      overflow: auto;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-xl);
-      padding: 28px;
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    .aime-modal-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .aime-modal-close {
-      width: 32px;
-      height: 32px;
-      flex: 0 0 auto;
-      border: 1px solid var(--border-color);
-      border-radius: 50%;
-      background: var(--input-bg);
-      color: var(--text-color);
-      font-size: 22px;
-      line-height: 28px;
-      cursor: pointer;
-    }
-
-    .aime-modal-close:disabled {
-      cursor: default;
-      opacity: 0.45;
-    }
-
-    .aime-modal h3 {
-      margin: 0 0 8px;
-      color: var(--text-color);
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0;
-    }
-
-    .aime-modal p {
-      margin: 0 0 16px;
-      color: var(--text-tertiary);
-      font-size: 12px;
-      line-height: 1.5;
-    }
-
-    .aime-modal-loading {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      min-height: 112px;
-    }
-
-    .aime-modal-loading.active {
-      display: flex;
-    }
-
-    .aime-modal-spinner {
-      width: 42px;
-      height: 42px;
-      border: 4px solid var(--border-color);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-
-    #aime-confirm-btn {
-      width: 100%;
-      min-height: 46px;
-      padding: 13px;
-      background: var(--info-color);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition-base);
-    }
-
-    #aime-confirm-btn:hover {
-      background: var(--accent-hover);
-      box-shadow: var(--shadow-md);
-    }
-
-    /* 移动端优化 */
-    @media (max-width: 600px) {
-      body {
-        padding: 16px;
-        padding-top: calc(16px + env(safe-area-inset-top));
-      }
-
-      .container {
-        padding: 34px 22px 24px;
-      }
-
-      h2 {
-        font-size: 24px;
-        margin-bottom: 24px;
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+{% extends 'player/account_page.html' %}
+{% block editor_styles %}
   <style>
-    .aime-modal-loading.active { display: flex; }
+    #aime-modal-overlay :is(h3, button, .aime-choice) {
+      font-family: var(--font-common);
+      font-synthesis: none;
+    }
 
     .aime-choice-list {
       display: flex;
@@ -264,6 +23,7 @@
       cursor: pointer;
       color: var(--text-color);
       background: var(--surface-bg);
+      font-weight: 400;
       box-shadow: var(--shadow-sm);
       transition: border-color var(--transition-base), box-shadow var(--transition-base);
     }
@@ -279,7 +39,6 @@
       padding: 0;
       background: transparent;
       font-size: 18px;
-      font-weight: 700;
       text-align: center;
       letter-spacing: 0;
       line-height: 1;
@@ -313,6 +72,7 @@
 
     .aime-choice-trophy {
       position: relative;
+      font-size: 10px;
       width: min(100%, 226px);
       height: 16px;
       box-sizing: border-box;
@@ -332,8 +92,6 @@
       line-height: 16px;
       padding: 0 10px;
       color: #ffffff;
-      font-size: 10px;
-      font-weight: 700;
       text-align: center;
       text-shadow: 0 1px 2px #000000, 0 -1px 2px #000000;
       overflow: hidden;
@@ -368,7 +126,6 @@
       background: #ffffff;
       color: #111111;
       font-size: 12px;
-      font-weight: 600;
       line-height: 13px;
       overflow: hidden;
       white-space: nowrap;
@@ -405,48 +162,38 @@
       display: block;
     }
 
-    .aime-choice-rating img + span {
+    .aime-choice-rating img + .aime-rating-digits {
       position: absolute;
       inset: 1px 10px 0 0;
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      transform: translateX(-4px);
+      transform: translateX(-5px);
       color: #ffffff;
       font-size: 13px;
-      font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0;
       text-shadow: 0 1px 2px #000000, 0 -1px 2px #000000;
     }
 
+    .aime-rating-digits > span { flex: 0 0 9px; text-align: center; }
     .aime-choice:has(input:focus-visible) { outline: 2px solid var(--info-color); }
     .aime-choice-rating-row { flex-wrap: wrap; }
     .aime-choice-trophy:not(:has(img)) { height: auto; flex-basis: auto; overflow-wrap: anywhere; }
   </style>
-</head>
-<body class="user-portal portal-form-page">
-  <div id="loading-overlay"><div class="spinner"></div></div>
+{% endblock %}
+{% block editor_content %}
   <div class="container portal-card">
-    <header class="portal-brandbar">
-      <div class="ui-brand" aria-label="JiETNG">
-        <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-        <span class="ui-brand-copy"><span class="ui-brand-name">JiETNG</span><span class="ui-brand-context">Account</span></span>
-      </div>
-      <span class="ui-pill">LINE</span>
-    </header>
-    <div class="portal-heading">
-    <h2 id="page-heading">SEGA アカウント連携</h2>
-    </div>
     <form method="POST">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      {% if profile_id %}<input type="hidden" name="profile_id" value="{{profile_id}}">{% endif %}
       <input type="hidden" id="aime" name="aime" value="{% if mode == 'rebind' %}{{ aime }}{% else %}0{% endif %}"/>
       <input type="hidden" id="aime_confirmed" name="aime_confirmed" value="0"/>
       {% if mode != 'rebind' %}
       <input type="hidden" id="timezone" name="timezone" value="9"/>
       {% endif %}
 
-      <div class="list-panel" style="margin-bottom: 20px;">
+      <div class="list-panel">
         {% if mode != 'rebind' %}
         <div class="list-item">
           <label for="language" id="label-language">言語</label>
@@ -456,22 +203,17 @@
             {% endfor %}
           </select>
         </div>
-        <div class="list-item bind-type-help active" id="language-platform-hint">
-          言語設定は LINE 以外の外部プラットフォームには反映されない場合があります。
-        </div>
-
-        <div class="list-item">
-          <label for="bind_type" id="label-bind-type">連携方式</label>
-          <select id="bind_type" name="bind_type" required>
-            <option value="sega" id="opt-bind-sega">SEGA アカウント</option>
-            <option value="import_token" id="opt-bind-import">Import Token のみ</option>
-          </select>
-        </div>
+        <fieldset class="bind-methods">
+          <legend id="label-bind-type">連携方式</legend>
+          <label><input type="radio" name="bind_type" value="sega" checked><span id="opt-bind-sega">SEGA ID</span></label>
+          <label><input type="radio" name="bind_type" value="import_token"><span id="opt-bind-import">インポートのみ</span></label>
+        </fieldset>
         <div class="list-item bind-type-help" id="bind-type-help">
           SEGA ID を保存せず、書き出しツールから成績をアップロードします。
         </div>
         {% endif %}
 
+        {% if mode=='rebind' %}<p class="editor-hint">{{t('请使用当前 SEGA ID 登录，再选择要绑定的 Aime。')}}</p>{% endif %}
         <div class="list-item sega-field">
           <label for="segaid" id="label-segaid">セガID</label>
           <input type="text" id="segaid" name="segaid" required {% if mode == 'rebind' %}value="{{ segaid }}" readonly{% endif %} />
@@ -485,8 +227,8 @@
         <div class="list-item" id="version-container">
           <label for="ver" id="label-version">バージョン</label>
           <select id="ver" name="ver" required>
-            <option value="jp" id="opt-jp" {% if mode != 'rebind' or version == 'jp' %}selected{% endif %}>日本版</option>
-            <option value="intl" id="opt-intl" {% if mode == 'rebind' and version == 'intl' %}selected{% endif %}>海外版</option>
+            <option value="jp" id="opt-jp" {% if version != 'intl' %}selected{% endif %}>日本版</option>
+            <option value="intl" id="opt-intl" {% if version == 'intl' %}selected{% endif %}>海外版</option>
           </select>
         </div>
 
@@ -495,10 +237,10 @@
       <input type="submit" id="submit-btn" class="portal-primary-action" value="連携" />
     </form>
 
-    <div class="notice">
-      <strong id="notice-title">ご利用に関するご注意</strong><br>
+    <details class="notice">
+      <summary id="notice-title">ご利用に関するご注意</summary>
       <div id="notice-content"></div>
-    </div>
+    </details>
   </div>
 
   <div class="modal-overlay" id="aime-modal-overlay" aria-hidden="true">
@@ -506,10 +248,6 @@
       <div class="aime-modal-header">
         <h3 id="aime-modal-title">Aime を選択</h3>
         <button type="button" class="aime-modal-close" id="aime-modal-close" aria-label="Close">&times;</button>
-      </div>
-      <p id="aime-modal-description">連携するアカウントを選択してください。</p>
-      <div class="aime-modal-loading" id="aime-modal-loading">
-        <div class="aime-modal-spinner"></div>
       </div>
       <div class="aime-choice-list" id="aime-choice-list"></div>
       <button type="button" id="aime-confirm-btn">確定</button>
@@ -527,15 +265,9 @@
     }
 
     function updateLanguage(lang) {
+      document.documentElement.lang = lang;
       const t = translationFor(translations, lang);
-      const mode = '{{ mode }}' || 'bind';
-
-      // Update page title
-      document.getElementById('page-title').textContent = mode === 'rebind' ? t.pageTitleRebind : t.pageTitle;
-
-      // Update heading
-      document.getElementById('page-heading').textContent = mode === 'rebind' ? t.headingRebind : t.heading;
-
+      updatePortalHeader(lang);
       // Update labels
       document.getElementById('label-segaid').textContent = t.labelSegaid;
       document.getElementById('label-password').textContent = t.labelPassword;
@@ -543,8 +275,6 @@
 
       const labelLanguage = document.getElementById('label-language');
       if (labelLanguage) labelLanguage.textContent = t.labelLanguage;
-      const languagePlatformHint = document.getElementById('language-platform-hint');
-      if (languagePlatformHint) languagePlatformHint.textContent = t.languagePlatformHint;
 
       const labelBindType = document.getElementById('label-bind-type');
       if (labelBindType) labelBindType.textContent = t.labelBindType;
@@ -563,7 +293,6 @@
       // Update notice title
       document.getElementById('notice-title').textContent = t.noticeTitle;
       document.getElementById('aime-modal-title').textContent = t.aimeModalTitle;
-      document.getElementById('aime-modal-description').textContent = t.aimeModalDescription;
       document.getElementById('aime-confirm-btn').textContent = t.aimeConfirm;
 
       document.getElementById('notice-content').innerHTML = translationFor(noticeTranslations, lang);
@@ -588,14 +317,16 @@
       const lang = document.getElementById('language')?.value || {{ (user_language or default_language) | tojson }};
       const t = translationFor(translations, lang);
       const mode = '{{ mode }}' || 'bind';
-      const bindType = document.getElementById('bind_type')?.value || 'sega';
+      const bindType = document.querySelector('input[name="bind_type"]:checked')?.value || 'sega';
       const importOnly = mode !== 'rebind' && bindType === 'import_token';
 
       document.querySelectorAll('.sega-field').forEach(el => {
         el.style.display = importOnly ? 'none' : 'flex';
       });
-      document.getElementById('segaid').required = !importOnly;
-      document.getElementById('password').required = !importOnly;
+      document.querySelectorAll('.sega-field input').forEach(input => {
+        input.required = !importOnly;
+        input.disabled = importOnly;
+      });
       const versionContainer = document.getElementById('version-container');
       if (versionContainer) {
         versionContainer.style.display = importOnly ? 'flex' : 'none';
@@ -608,7 +339,7 @@
       }
 
       document.getElementById('submit-btn').value = mode === 'rebind'
-        ? t.submitBtnRebind
+        ? portalHeader.title[lang]
         : (importOnly ? t.submitBtnImport : t.submitBtn);
       if (importOnly) {
         document.getElementById('aime_confirmed').value = '0';
@@ -724,7 +455,14 @@
             rating.appendChild(ratingImage);
           }
           const ratingText = document.createElement('span');
-          ratingText.textContent = ratingValue;
+          ratingText.className = 'aime-rating-digits';
+          ratingText.setAttribute('aria-label', ratingValue);
+          for (const digit of ratingValue) {
+            const slot = document.createElement('span');
+            slot.setAttribute('aria-hidden', 'true');
+            slot.textContent = digit;
+            ratingText.appendChild(slot);
+          }
           rating.appendChild(ratingText);
           ratingRow.appendChild(rating);
         }
@@ -754,75 +492,120 @@
       updateSelectedAimeChoice();
     }
 
-    function setAimeModalLoading(loading) {
-      document.getElementById('aime-modal-loading').classList.toggle('active', loading);
-      document.getElementById('aime-choice-list').style.display = loading ? 'none' : '';
-      document.getElementById('aime-confirm-btn').style.display = loading ? 'none' : 'block';
-      document.getElementById('aime-modal-close').disabled = loading && document.getElementById('aime_confirmed').value === '1';
-    }
-
-    function openAimeModal({ loading = false, candidates = [] } = {}) {
-      if (candidates.length) {
-        renderAimeChoices(candidates);
-      } else {
-        document.getElementById('aime-choice-list').innerHTML = '';
-      }
-      setAimeModalLoading(loading);
+    function openAimeModal({ candidates }) {
+      renderAimeChoices(candidates);
       const overlay = document.getElementById('aime-modal-overlay');
       overlay.classList.add('active');
       overlay.setAttribute('aria-hidden', 'false');
+      document.querySelector('.portal-card').inert = true;
+      overlay.querySelector('input:checked, input')?.focus();
     }
 
     function closeAimeModal() {
       const overlay = document.getElementById('aime-modal-overlay');
       overlay.classList.remove('active');
       overlay.setAttribute('aria-hidden', 'true');
+      document.querySelector('.portal-card').inert = false;
     }
 
-    async function submitFinalForm(form, { modalLoading = false } = {}) {
-      if (modalLoading) {
-        openAimeModal({ loading: true });
-      } else {
-        document.getElementById('loading-overlay').classList.add('active');
+    function setBindBusy(busy) {
+      const button = document.getElementById('submit-btn');
+      button.disabled = busy;
+      button.setAttribute('aria-busy', String(busy));
+    }
+
+    async function submitFinalForm(form) {
+      if (form.dataset.busy) return;
+      form.dataset.busy = 'true';
+      setBindBusy(true);
+      if (form.querySelector('input[name="bind_type"]:checked')?.value !== 'import_token') {
+        document.getElementById('submit-btn').value = {{ t('同步中')|tojson }};
       }
+      closeAimeModal();
+      form.inert = true;
       try {
-        const response = await fetch(window.location.href, {
-          method: 'POST',
-          body: new FormData(form)
+        const body = await bindingData(form);
+        const response = await fetch(location.href, {
+          method: 'POST', headers: { 'X-JiETNG-Fragment': 'bind' }, body
         });
-        const html = await response.text();
-        document.open();
-        document.write(html);
-        document.close();
-      } catch (e) {
-        if (modalLoading) {
-          setAimeModalLoading(false);
-        } else {
-          document.getElementById('loading-overlay').classList.remove('active');
+        if (response.headers.get('content-type')?.includes('application/json')) {
+          const data = await response.json();
+          if (response.ok && data.complete) return location.replace(portalHeader.parent);
+          return portalUI.error(data.error || data.message);
+        }
+        if (!response.ok) return portalUI.error();
+        // Keep one-time credentials local to the result, without replaying the form.
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const result = doc.querySelector('.success-box');
+        if (!result) return portalUI.error();
+        const panel = document.createElement('section');
+        panel.className = 'portal-section bind-result';
+        panel.setAttribute('role', 'status');
+        panel.append(result.querySelector('h1'), result.querySelector('p'));
+        const token = result.querySelector('.token-result');
+        if (token) {
+          panel.append(token);
+          const button = token.querySelector('#copy-token-btn');
+          button.onclick = async () => {
+            const value = token.querySelector('#import-token-value');
+            try {
+              await navigator.clipboard.writeText(value.textContent);
+              button.dataset.copied = '1';
+            } catch { getSelection().selectAllChildren(value); }
+          };
+        }
+        document.querySelector('.notice')?.remove();
+        form.replaceWith(panel);
+        panel.scrollIntoView({block:'nearest'});
+      } catch {
+        portalUI.error();
+      } finally {
+        if (form.isConnected) {
+          form.inert = false;
+          delete form.dataset.busy;
+          document.getElementById('aime_confirmed').value = '0';
+          updateBindTypeUi();
+          setBindBusy(false);
         }
       }
     }
 
+    // Refresh only the anti-forgery token if the user leaves the form open.
+    let csrfAt = Date.now();
+    async function bindingData(form) {
+      const data = new FormData(form);
+      if (Date.now() - csrfAt > 30 * 60 * 1000) {
+        const session = await (await fetch('/player/session?form=bind', {cache:'no-store'})).json();
+        if (data.has('profile_id') && !session.signed_in) throw new Error({{t('账号关联已改变，请重新登录')|tojson}});
+        if (session.csrf) {
+          form.elements.csrf_token.value = session.csrf;
+          data.set('csrf_token', session.csrf);
+          csrfAt = Date.now();
+        }
+      }
+      return data;
+    }
+
     async function fetchAimeCandidates(form) {
-      const formData = new FormData(form);
+      const formData = await bindingData(form);
       formData.set('aime_preview', '1');
       const response = await fetch(window.location.href, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'fetch' }
+        headers: { 'X-Requested-With': 'fetch', 'X-JiETNG-Fragment':'bind', 'Accept':'application/json' }
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) {
-        throw new Error(data.message || getCurrentTranslations().accountListError);
+        throw new Error(data.message || data.error || (response.status === 400 || response.status === 410
+          ? {{t('链接已使用或已过期，请重新获取')|tojson}} : getCurrentTranslations().accountListError));
       }
       return data.candidates || [];
     }
 
-    // SEGA 绑定先在弹窗内加载账号列表，避免 LINE WKWebView 页面导航冻结渲染
     document.querySelector('form').addEventListener('submit', async function(event) {
       event.preventDefault();
       const mode = '{{ mode }}' || 'bind';
-      const bindType = document.getElementById('bind_type')?.value || 'sega';
+      const bindType = document.querySelector('input[name="bind_type"]:checked')?.value || 'sega';
       const importOnly = mode !== 'rebind' && bindType === 'import_token';
 
       if (importOnly || document.getElementById('aime_confirmed').value === '1') {
@@ -831,18 +614,35 @@
       }
 
       const requestId = ++aimeRequestId;
-      openAimeModal({ loading: true });
+      setBindBusy(true);
+      this.inert = true;
       try {
         const candidates = await fetchAimeCandidates(this);
         if (requestId !== aimeRequestId) return;
+        this.inert = false;
+        setBindBusy(false);
+        const only = candidates.length === 1 ? candidates[0] : null;
+        if (mode === 'bind' && only && only.ver === document.getElementById('ver').value &&
+            only.name && only.name !== 'NAME_ERROR' && only.idx != null) {
+          document.getElementById('aime').value = String(only.idx);
+          await submitFinalForm(this);
+          return;
+        }
         openAimeModal({ candidates });
       } catch (e) {
         if (requestId !== aimeRequestId) return;
+        this.inert = false;
+        setBindBusy(false);
         closeAimeModal();
-        alert(e.message || getCurrentTranslations().accountListError);
+        portalUI.error(e.message || getCurrentTranslations().accountListError);
       }
     });
 
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('aime-modal-overlay').classList.contains('active')) {
+        document.getElementById('aime-modal-close').click();
+      }
+    });
     document.getElementById('aime-modal-close').addEventListener('click', function() {
       if (this.disabled) return;
       aimeRequestId += 1;
@@ -858,7 +658,7 @@
       document.getElementById('aime').value = selected.value;
       document.getElementById('ver').value = selected.dataset.ver || 'jp';
       document.getElementById('aime_confirmed').value = '1';
-      await submitFinalForm(form, { modalLoading: true });
+      await submitFinalForm(form);
     });
 
     // 页面加载时自动设置用户语言和预填充数据
@@ -867,10 +667,9 @@
       const mode = '{{ mode }}' || 'bind';
       updateLanguage(userLanguage);
 
-      const bindTypeSelect = document.getElementById('bind_type');
-      if (bindTypeSelect) {
-        bindTypeSelect.addEventListener('change', updateBindTypeUi);
-      }
+      document.querySelectorAll('input[name="bind_type"]').forEach(option => {
+        option.addEventListener('change', updateBindTypeUi);
+      });
 
       const languageSelect = document.getElementById('language');
       if (languageSelect) {
@@ -894,5 +693,4 @@
       }
     });
   </script>
-</body>
-</html>
+{% endblock %}

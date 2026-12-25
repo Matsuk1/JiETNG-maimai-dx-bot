@@ -1,0 +1,215 @@
+{% macro api_values(values) -%}
+<div class="api-values">{% for value in values %}<code>{{value}}</code>{% endfor %}</div>
+{%- endmacro %}
+{% macro sample(value,label) -%}
+<div class="api-snippet">{{copy_id(value,label)}}</div>
+{%- endmacro %}
+{% macro schema_rows(schema, prefix='') %}
+  {% if schema.get('$ref') %}{{schema_rows(spec.components.schemas[schema['$ref'].split('/')[-1]], prefix)}}
+  {% elif schema.anyOf or schema.allOf %}
+    {% for variant in schema.anyOf or schema.allOf %}{{schema_rows(variant, prefix)}}{% endfor %}
+  {% elif schema.properties %}
+    {% for field, item in schema.properties.items() %}
+      {% set resolved = spec.components.schemas[item['$ref'].split('/')[-1]] if item.get('$ref') else item %}
+      {% set name = prefix ~ field %}
+      <div><dt><code>{{name}}</code></dt><dd><code>{{resolved.const if resolved.const is defined else resolved.type if resolved.type is string else resolved.type|join(' | ')}}</code></dd></div>
+      {% if resolved.type=='array' and resolved['items'] %}{{schema_rows(resolved['items'], name ~ '[].')}}
+      {% elif resolved.properties %}{{schema_rows(resolved, name ~ '.')}}{% endif %}
+    {% endfor %}
+  {% endif %}
+{% endmacro %}
+<section class="paper api-start">
+  <div class="row dev-heading">
+    <h2 data-font-common>Player API <span>v{{spec.info.version}}</span></h2>
+    <a href="/player/developer">{{t(developer_title)}}{{glyph('arrow')}}</a>
+  </div>
+  <details>
+    <summary class="setting">{{glyph('lock')}}<span>{{t('快速接入')}}</span><small>OAuth 2.0 · PKCE</small>{{glyph('arrow')}}</summary>
+    <div class="stack">
+      <p>{{t('使用授权码和 PKCE S256，不需要 client_secret。授权页在官网，令牌和资源接口使用 API 域名。')}}</p>
+      {% for title, note, code in [
+        ('注册应用','开发者审核通过后创建应用。使用 HTTPS 回调，本机调试可用 http://localhost 或 http://127.0.0.1。回调不能含查询参数或片段。',none),
+        ('请求用户授权','设置 CLIENT_ID 和 REDIRECT_URI。下面用 Python 生成授权链接，只申请 records。每次都要重新生成 state 和 verifier，保存在当前会话中。',examples.start),
+        ('验证回调','用浏览器打开生成的链接。将收到的完整回调地址作为 callback_url，取回同一会话的 state 和 verifier。用户拒绝时返回 error=access_denied。',examples.callback),
+        ('换取令牌','将 code 和 verifier 分别填入 CODE 和 CODE_VERIFIER。授权码只能用一次，90 秒内有效。回调地址必须与注册值完全一致。',examples.token),
+        ('获取第一条成绩','将 access_token 存入 ACCESS_TOKEN。下方所有请求示例均使用这个变量。',examples.records)
+      ] %}
+        <h3 class="api-step"><b>{{loop.index}}</b>{{t(title)}}</h3>
+        <p>{{t(note)}}</p>
+        {% if loop.index==2 %}{{copy_id(web_origin ~ '/oauth/authorize','GET · ' ~ t('请求用户授权'))}}{% endif %}
+        {% if loop.index==3 %}{{sample('https://example.org/callback?code=CODE&state=STATE','303 · Location')}}{% endif %}
+        {% if loop.index==4 %}<small>POST · application/x-www-form-urlencoded</small>{% endif %}
+        {% if code %}{{sample(code,'Python' if loop.index<4 else 'cURL')}}{% endif %}
+        {% if loop.index==4 %}{{sample(examples.response,'200 · application/json')}}{% endif %}
+      {% endfor %}
+    </div>
+  </details>
+  <details>
+    <summary class="setting"><span>{{t('应用与权限')}}</span><small>scope</small>{{glyph('arrow')}}</summary>
+    <div class="stack">
+      <p>{{t('多个权限用空格分隔。省略 scope 时默认 profile。写入权限需要逐个应用申请审核，所有权限均需玩家同意。')}}</p>
+      {% for key,label in scope_labels.items() %}
+        <div class="endpoint-scope"><code>{{key}}</code><small>{{t(label)}}</small>{% if key in writes %}<em>{{t('需审核')}}</em>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </details>
+  <details>
+    <summary class="setting"><span>{{t('刷新与撤销')}}</span><small>Token</small>{{glyph('arrow')}}</summary>
+    <div class="stack">
+      <p>{{t('expires_in 的单位为秒，最长 3600 秒。将 refresh_token 存入 REFRESH_TOKEN。每次刷新后同时替换两个令牌。不要并发刷新，重复使用旧刷新令牌会撤销这次授权。')}}</p>
+      {{sample(examples.refresh,'POST · application/x-www-form-urlencoded')}}
+      <p>{{t('授权最长 30 天。撤销时提交当前访问令牌或刷新令牌，成功返回 HTTP 200，响应体为空。')}}</p>
+      {{sample(examples.revoke,'POST · application/x-www-form-urlencoded')}}
+    </div>
+  </details>
+  <details>
+    <summary class="setting"><span>{{t('分页与频率限制')}}</span>{{glyph('arrow')}}</summary>
+    <div class="stack">
+      <p>{{t('offset 从 0 开始。每次加上 limit，达到 total 时停止。默认每页 100 条，最多 500 条。')}}</p>
+      <p>{{t('每个应用对每份档案每 60 秒最多请求 120 次。以下限制按档案叠加计算。')}}</p>
+      {% for key,rate in [('PNG / Base64','5 / 30 s'),('sync','2 / 60 s'),('records.write','3 / 60 s'),('recognition','5 / 60 s'),('recognition.ai','2 / 60 s'),('notices.vote','5 / 60 s')] %}
+        <div class="row"><code>{{key}}</code><small>{{rate}}</small></div>
+      {% endfor %}
+    </div>
+  </details>
+  <details>
+    <summary class="setting"><span>{{t('错误处理')}}</span><small>HTTP</small>{{glyph('arrow')}}</summary>
+    <div class="stack">
+      <p>{{t('按 error 判断原因，message 可能省略或随语言变化。')}}</p>
+      {{sample('{"error": "invalid_token"}','401 · application/json')}}
+      {% for code,error,hint in [
+        ('400','invalid_request / unsupported_grant_type','检查必填参数、编码和重复字段。'),
+        ('400','invalid_grant','重新发起授权，检查回调和 PKCE。'),
+        ('401','invalid_token','刷新令牌，失败时重新授权。'),
+        ('403','invalid_scope / insufficient_scope / access_denied','核对应用审核状态及玩家授权范围。'),
+        ('400 / 413 / 422','invalid_image / payload_too_large / recognition_failed','请换用更小或更清晰的成绩截图。'),
+        ('409','profile_changed','登录档案已改变，请重新授权。'),
+        ('429','rate_limited','等待限流窗口结束再重试。')
+      ] %}
+        <div class="api-error"><b>{{code}}</b> <code>{{error}}</code><small>{{t(hint)}}</small></div>
+      {% endfor %}
+    </div>
+  </details>
+</section>
+<section class="api-reference">
+  <label class="search-box">{{glyph('search')}}<input type="search" data-api-search autocomplete="off" placeholder="{{t('搜索接口、路径或权限')}}" aria-label="{{t('搜索接口、路径或权限')}}"></label>
+  <div class="paper endpoints">
+  {% for path,methods in spec.paths.items() %}
+    {% for method,endpoint in methods.items() %}
+    {% set scopes=endpoint.security[0].JiETNG %}
+    <details class="endpoint" name="endpoint">
+      <summary class="setting"><b class="verb {{method}}">{{method|upper}}</b><span>{{t(endpoint.summary)}}<code>{{path}}</code></span>{{glyph('arrow')}}</summary>
+      <div class="stack">
+        <h3>{{t('所需权限')}}</h3>
+        {% for key in scopes %}
+        <div class="endpoint-scope"><code>{{key}}</code><small>{{t(scope_labels[key])}}</small></div>
+        {% endfor %}
+        {% if endpoint.description %}<p>{{t(endpoint.description)}}</p>{% endif %}
+        <p class="api-note">{{t(endpoint['x-usage'])}}</p>
+        {% if endpoint.parameters %}
+        <h3>{{t('请求参数')}}</h3>
+        <dl class="api-params">
+        {% for param in endpoint.parameters %}
+          {% set schema=param.schema %}
+          <div class="endpoint-param">
+            <dt>
+              <code>{{param.name}}</code>
+              <small>{{schema.type}}{% if schema.maxLength %} ≤ {{schema.maxLength}}{% endif %}</small>
+              {% if param.required %}<small>{{t('必填')}}</small>{% endif %}
+              {% if schema.default is defined %}<small class="api-default">{{t('默认值')}} <code>{{schema.default}}</code></small>{% endif %}
+            </dt>
+            <dd>
+              {% if schema.enum %}
+                {% if param.name=='kind' %}
+                <details class="api-guide">
+                  <summary>{{t('成绩组与别名')}} · {{spec['x-score-kinds']|selectattr('value','in',schema.enum)|list|length}}{{glyph('arrow')}}</summary>
+                  <dl>
+                  {% for item in spec['x-score-kinds'] if item.value in schema.enum %}
+                    <div class="api-kind"><dt><code>{{item.value}}</code>
+                      {% if item.aliases %}<small>{{t('别名')}} {% for name in item.aliases %}<code>{{name}}</code> {% endfor %}</small>{% endif %}
+                    </dt><dd>{{t(item.label)}}</dd></div>
+                  {% endfor %}
+                  </dl>
+                </details>
+                {% else %}
+                  {{api_values(schema.enum)}}
+                {% endif %}
+              {% elif param.name=='options' %}
+                {% set guide=spec['x-score-options'] %}
+                <p>{{t(guide.usage[0])}} {{t(guide.usage[1])}}</p>
+                <code class="api-example">{{param.example}}</code>
+                <details class="api-guide">
+                  <summary>{{t('选项格式与示例')}}{{glyph('arrow')}}</summary>
+                  {% for line in guide.usage[2:] %}<p>{{t(line)}}</p>{% endfor %}
+                  <dl>
+                  {% for item in guide.flags %}
+                    <div>
+                      <dt><code>{{item.syntax}}</code><small>{{t('别名')}} <code>{{item.alias}}</code></small></dt>
+                      <dd>{{t(item.label)}}
+                        {% if item['values'] %}
+                        <div class="api-values">
+                          {% for value in item['values'] %}
+                            {% set main, sep, alias = value.partition(' / ') %}
+                            <code>{{main}}{% if sep %} <span>{{t('别名')}} {{alias}}</span>{% endif %}</code>
+                          {% endfor %}
+                        </div>
+                        {% endif %}
+                        <code class="api-example">{{item.example}}</code>
+                      </dd>
+                    </div>
+                  {% endfor %}
+                  </dl>
+                  {{copy_id(origin ~ path ~ '?' ~ ('key=<key>&' if path.endswith('/friends') else '') ~ 'kind=b50&options=' ~ (param.example|urlencode),t('请求示例'))}}
+                </details>
+              {% else %}
+                {% if param.description %}{{t(param.description)}}{% endif %}
+                {% if schema.minimum is defined and schema.maximum is defined %}<code>{{schema.minimum}}–{{schema.maximum}}</code>{% endif %}
+                {% if param.example is defined %}<code class="api-example">{{param.example}}</code>{% endif %}
+              {% endif %}
+            </dd>
+          </div>
+        {% endfor %}
+        </dl>
+        {% endif %}
+        {% if endpoint.requestBody %}
+          <h3>{{t('请求体')}}</h3>
+          <p>{{t(endpoint.requestBody.description)}}</p>
+          {% if path.endswith('/recognition') %}<p>{{t('手动校正时，correction 前两行是曲名和达成率，后五行依次为 TAP、HOLD、SLIDE、TOUCH、BREAK。每行填写 CP/PERFECT/GREAT/GOOD/MISS 数量。')}}</p>{% endif %}
+          {% if endpoint.requestBody.content['application/json'] is defined %}
+            {{sample(pretty(endpoint.requestBody.content['application/json'].example), 'application/json' ~ (' · mode=manual' if path.endswith('/recognition') else ''))}}
+          {% endif %}
+        {% endif %}
+        {% set formats=endpoint.responses['200'].content %}
+        <h3>{{t('返回字段')}}</h3>
+        {{api_values(formats)}}
+        <details class="api-guide api-fields">
+          <summary>200 · application/json{{glyph('arrow')}}</summary>
+          <dl>{{schema_rows(formats['application/json'].schema)}}</dl>
+        </details>
+        <h3>{{t('请求示例')}}</h3>
+        <small>{{t('以下示例仅展示部分字段，数据为示意值。')}}</small>
+        {% for command, result in samples(origin,method,endpoint) %}
+          {{sample(command,'cURL · ' ~ method|upper)}}
+          {% if result %}{{sample(result,'200 · ' ~ t('返回示例'))}}
+          {% else %}<small>200 · image/png · {{t('图片直接保存为 scores.png。')}}</small>{% endif %}
+        {% endfor %}
+        {{copy_id(origin+path,method|upper+' · URL')}}
+      </div>
+    </details>
+    {% endfor %}
+  {% endfor %}
+    <p class="no-api" role="status" hidden>{{t('没有匹配的接口')}}</p>
+  </div>
+</section>
+<details class="paper api-tools">
+  <summary class="setting">{{glyph('code')}}<span>{{t('开发工具')}}</span>{{glyph('arrow')}}</summary>
+  {% for title, path, filename in [
+    ('OpenAPI', '/static/openapi.json', 'jietng-openapi.json'),
+    (t('服务发现'), '/.well-known/oauth-authorization-server', 'jietng-oauth-discovery.json')
+  ] %}
+    <a class="setting" href="{{path}}?download=1" download="{{filename}}">
+      <span>{{title}}<small>JSON · UTF-8</small></span>
+      <strong>{{glyph('download')}}{{t('下载')}}</strong>
+    </a>
+  {% endfor %}
+</details>

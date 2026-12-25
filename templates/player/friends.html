@@ -1,0 +1,83 @@
+{% macro friend_badge(card) %}
+  {% with profile=card, art=card, rating_image=card.rating_image, game_badge=true %}{% include 'player/badge.html' %}{% endwith %}
+{% endmacro %}
+{% macro fetched(card) %}
+  {% if card.saved_at %}<time datetime="{{card.saved_at}}" data-fetched="{{t('成绩获取于 {date}')}}">{{card.saved_at[:10]}}</time>
+  {% else %}{{t('尚未获取成绩')}}{% endif %}
+{% endmacro %}
+{% if game_tab %}
+  {% if not profile.syncable %}
+  <div class="empty-friends">{{glyph('friends')}}<span>{{t('绑定游戏账号后即可查看游戏好友。')}}</span>
+    {{act('bind',t(entries.bind),'','primary')}}
+  </div>
+  {% elif game_key %}
+  <section class="rec-profile game-profile">
+    <div class="rec-profile-head">
+      <b class="rec-eyebrow">{{t('日本版') if profile.region=='jp' else t('国际版')}}</b>
+      <form class="load-favorites" action="/player/action?tab=game&amp;member={{game_key}}" method="post" {% if not game_loaded %}data-auto{% endif %}>
+        {{fields('favorites')}}<button class="rec-button rec-sync" aria-label="{{t('刷新好友成绩')}}">{{glyph('sync')}}</button>
+      </form>
+    </div>
+    {{friend_badge(game_profile)}}
+    <div class="rec-profile-foot"><span class="rec-icon">{{glyph('lock')}}</span>{{fetched(game_profile)}}</div>
+  </section>
+  {% if game_loaded %}
+    {% include 'player/records.html' %}
+  {% else %}<div class="favorites-loading" role="status">{{t('正在读取好友成绩…')}}</div>{% endif %}
+  {% else %}
+  <div class="friend-tools game-tools">
+    <label class="search-box">{{glyph('search')}}<input data-filter-friends type="search" placeholder="{{t('搜索好友')}}" aria-label="{{t('搜索好友')}}"></label>
+    <button data-order-friends type="button" aria-label="{{t('排序')}}" aria-pressed="false">{{glyph('sort')}}</button>
+    <form class="load-favorites" action="/player/action?tab=game" method="post" {% if favorites is none %}data-auto{% endif %}>
+      {{fields('favorites')}}<button aria-label="{{t('刷新游戏好友')}}">{{glyph('sync')}}</button>
+    </form>
+  </div>
+  {% if favorites is none %}<div class="favorites-loading" role="status">{{t('正在读取游戏好友…')}}</div>
+  {% else %}
+  <section class="rec-friend-list friend-list">
+    {% for row in favorites %}
+    <a class="rec-friend rec-friend-profile" data-member="{{row.name}}" href="{{url_for('player.portal',page='friends',tab='game',member=row.key)}}">
+      {{friend_badge(row)}}
+      <div class="rec-friend-profile-foot">
+        <span class="rec-muted rec-small">{{fetched(row)}}</span>
+        <span class="rec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+      </div>
+    </a>
+    {% endfor %}
+  </section>
+  <div class="empty-friends">{{glyph('friends')}}{{t('没有匹配的好友' if favorites else '尚无游戏好友')}}</div>
+  {% endif %}
+  {% endif %}
+{% elif friend %}
+  {{scores(items)}}
+{% else %}
+{% set requests=request.args.get('tab')=='requests' %}
+{% if not requests %}
+<div class="friend-tools">
+  <label class="search-box">{{glyph('search')}}<input data-filter-friends type="search" placeholder="{{t('搜索好友')}}" aria-label="{{t('搜索好友')}}"></label>
+  <button data-order-friends type="button" aria-label="{{t('排序')}}" aria-pressed="false">{{glyph('sort')}}</button>
+  <button data-add-friend type="button" aria-label="{{t('添加好友')}}" aria-expanded="false">{{glyph('plus')}}</button>
+</div>
+<section class="paper add-panel" hidden>
+  {{copy_id(profile.id,t('我的 JiETNG ID'))}}
+  <form class="stack add-friend" method="post" action="/player/action">{{fields('request')}}
+    {{field('target','好友的 JiETNG ID')}}<p>{{t('通过申请后，双方可查看彼此的 Best 50。')}}</p>
+    <button>{{glyph('plus')}}{{t('发送申请')}}</button>
+  </form>
+</section>
+{% endif %}
+<section class="paper friend-list">
+  {% for fid,name,accepted,incoming in friends if (not accepted)==requests %}
+  <div class="entry" data-member="{{name}}">
+    <span class="symbol">{{glyph('user')}}</span>
+    <div class="entry-copy">
+      {% if accepted %}<a href="?friend={{fid}}">{{name}}<br>Best 50</a>
+      {% else %}<b>{{name}}</b>{% if not incoming %}<small>{{t('等待通过')}}</small>{% endif %}{% endif %}
+    </div>
+    <div class="row">{% if incoming and not accepted %}{{act('accept',t('通过'),fid,'primary')}}{% endif %}
+    {{act('remove',t('移除'),fid,'quiet',t('确认移除？'))}}</div>
+  </div>
+  {% endfor %}
+</section>
+<div class="empty-friends">{{glyph('friends')}}{{t('暂无好友申请' if requests else '暂无好友')}}</div>
+{% endif %}

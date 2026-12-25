@@ -1,0 +1,24 @@
+[Unit]
+Description=Update JiETNG catalog from NotesHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=jietng-noteshub
+StateDirectoryMode=0755
+WorkingDirectory=/opt/jietng-noteshub
+ExecStart=/usr/bin/python3 -Bs -m scripts.sync_noteshub /var/lib/jietng-noteshub --seed /opt/jietng-noteshub/seed
+TimeoutStartSec=20min
+MemoryMax=384M
+Nice=10
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

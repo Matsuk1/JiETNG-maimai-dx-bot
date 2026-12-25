@@ -1,14 +1,11 @@
-"""LINE command handlers for account actions, queries and image generation."""
+"""chat command handlers for account actions, queries and image generation."""
 
 import asyncio
 import logging
 import re
 
-from modules.bindtoken_manager import (
-    generate_bind_token,
-    generate_settings_token,
-    generate_unbind_token,
-)
+from modules.bindtoken_manager import generate_unbind_token
+from modules.clients import download_attachment
 from modules.commands.command_config import RANK_COMMANDS
 from modules.commands.command_parsers import (
     parse_bpm_query,
@@ -29,11 +26,9 @@ from modules.image_orchestrator import (
     random_song,
     search_song,
 )
-from modules.liff_urls import account_action_url
-from modules.line_client import download_line_message_content
-from modules.messages.calculation import generate_calc_result_flex
-from modules.messages.service import generate_account_action_flex, generate_status_flex
+from modules.messages.results import account_action, calculation, service_status, status
 from modules.messages.text import input_error, song_error
+from modules.platform.actions import account_action_url
 from modules.query_handlers import (
     _private_chat_warning,
     get_ranking,
@@ -44,13 +39,12 @@ from modules.query_handlers import (
     search_by_bpm,
     search_by_designer,
 )
-from modules.rich_menu_manager import link_rich_menu_for_state
-from modules.runtime.status import get_bot_status
+from modules.runtime.status import bot_status_data
 from modules.score_calculator import get_note_score
 from modules.score_recognition.recognizer import recognize_score_image_bytes
 from modules.score_recognition.results import InvalidScoreImageError
 from modules.user_db import get_user
-from modules.user_manager import add_user, can_open_settings, has_full_account
+from modules.user_manager import can_open_settings, has_full_account
 
 logger = logging.getLogger(__name__)
 
@@ -60,19 +54,11 @@ def _check_private_or_warn(ctx, warn_text_dict):
 
 
 def cmd_status(ctx):
-    return get_bot_status(ctx.user_id)
+    return service_status(**bot_status_data(ctx.user_id))
 
 
 def cmd_profile(ctx):
     return get_user_info(ctx.user_id, ctx.source_type)
-
-
-def cmd_refresh_menu(ctx):
-    try:
-        link_rich_menu_for_state(ctx.user_id, get_user(ctx.user_id) or {})
-    except Exception as e:
-        logger.warning("[RichMenu] Silent refresh failed user_id=%s error=%s", ctx.user_id, e)
-    return None
 
 
 def cmd_unbind_prompt(ctx):
@@ -81,7 +67,7 @@ def cmd_unbind_prompt(ctx):
         return warn
     user_data = get_user(ctx.user_id) or {}
     if not can_open_settings(user_data):
-        return generate_status_flex(
+        return status(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
@@ -89,10 +75,9 @@ def cmd_unbind_prompt(ctx):
         )
     url = account_action_url(
         "unbind",
-        "unbind",
         token=generate_unbind_token(ctx.user_id),
     )
-    return generate_account_action_flex("unbind", url, ctx.user_id)
+    return account_action("unbind", url, ctx.user_id)
 
 
 def cmd_ranking(ctx):
@@ -127,10 +112,10 @@ def cmd_bpm(ctx):
 def cmd_song_info(ctx):
     keyword = re.sub(r"(^info|\s+info|ってどんな曲)$", "", ctx.text.strip(), flags=re.IGNORECASE).strip()
     if not keyword:
-        quoted_message_id = getattr(ctx.event.message, "quoted_message_id", None)
+        quoted_message_id = getattr(ctx.event, "quoted_message_id", None)
         if quoted_message_id:
             try:
-                image_bytes = download_line_message_content(quoted_message_id)
+                image_bytes = download_attachment(quoted_message_id)
                 recognition = recognize_score_image_bytes(
                     image_bytes,
                     fields=("main_title",),
@@ -158,6 +143,12 @@ def cmd_rc(ctx):
 
 
 def cmd_export(ctx):
+    if ctx.source_type != "user":
+        from modules.i18n import get_user_language
+        from modules.messages.results import text_message
+        from modules.platform.locale import translate
+
+        return text_message(translate("请在私聊中操作", get_user_language(ctx.user_id)))
     fmt = ctx.match.group(2).lower()
     return handle_export_command(ctx.user_id, fmt)
 
@@ -217,7 +208,7 @@ def cmd_calc_notes(ctx):
     notes = parse_note_counts(ctx.text)
     if notes is None:
         return input_error(ctx.user_id)
-    return generate_calc_result_flex(
+    return calculation(
         notes,
         get_note_score(notes),
         user_id=ctx.user_id,
@@ -228,16 +219,15 @@ def cmd_bind(ctx):
     warn = _check_private_or_warn(ctx, language_catalog("messages.bind_group_warning_text"))
     if warn is not None:
         return warn
-    add_user(ctx.user_id)
     if has_full_account(get_user(ctx.user_id) or {}):
-        return generate_status_flex(
+        return status(
             language_catalog("main.already_linked_title"),
             language_catalog("messages.already_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = account_action_url("bind", "sega_bind", token=generate_bind_token(ctx.user_id))
-    return generate_account_action_flex("bind", url, ctx.user_id)
+    url = account_action_url("bind")
+    return account_action("bind", url, ctx.user_id)
 
 
 def cmd_rebind(ctx):
@@ -245,19 +235,14 @@ def cmd_rebind(ctx):
     if warn is not None:
         return warn
     if not has_full_account(get_user(ctx.user_id) or {}):
-        return generate_status_flex(
+        return status(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = account_action_url(
-        "rebind",
-        "sega_bind",
-        token=generate_bind_token(ctx.user_id),
-        mode="rebind",
-    )
-    return generate_account_action_flex("rebind", url, ctx.user_id)
+    url = account_action_url("rebind")
+    return account_action("rebind", url, ctx.user_id)
 
 
 def cmd_settings(ctx):
@@ -265,15 +250,11 @@ def cmd_settings(ctx):
     if warn is not None:
         return warn
     if not can_open_settings(get_user(ctx.user_id) or {}):
-        return generate_status_flex(
+        return status(
             language_catalog("main.not_linked_title"),
             language_catalog("messages.rebind_not_bound_text"),
             ctx.user_id,
             tone="warning",
         )
-    url = account_action_url(
-        "settings",
-        "settings",
-        token=generate_settings_token(ctx.user_id),
-    )
-    return generate_account_action_flex("settings", url, ctx.user_id)
+    url = account_action_url("settings")
+    return account_action("settings", url, ctx.user_id)

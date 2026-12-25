@@ -1,4 +1,4 @@
-"""Manual score corrections and queued LINE image recognition."""
+"""Manual score corrections and queued chat image recognition."""
 
 import asyncio
 import logging
@@ -6,21 +6,20 @@ import re
 import time
 import traceback
 
-from linebot.v3.messaging import ImageMessage
-
+from modules.clients import download_attachment, show_loading
 from modules.commands.command_config import require_command_access
 from modules.commands.command_parsers import parse_fix_record_command
+from modules.commands.tasks import enqueue_command_task
 from modules.i18n import format_catalog, language_catalog
 from modules.image_orchestrator import get_user_bg_filter
 from modules.images.recognition import generate_score_recognition_picture
 from modules.images.skins import user_skin
 from modules.images.upload import upload_generated_image
-from modules.line_client import configuration, download_line_message_content, show_loading
-from modules.line_messenger import notify_admins_error, smart_reply
-from modules.messages.scores import generate_score_recognition_flex
-from modules.messages.service import generate_status_flex
+from modules.messages.replies import smart_reply
+from modules.messages.results import image_message, recognition, status
 from modules.messages.text import access_error
-from modules.runtime.workers import enqueue_line_task, image_queries
+from modules.runtime.errors import notify_admins_error
+from modules.runtime.workers import image_queries
 from modules.score_recognition.recognizer import (
     build_score_crop_preview_image,
     recognize_score_image_bytes,
@@ -46,7 +45,7 @@ def _score_image_message(result, user_id, ver):
     original_url, preview_url = asyncio.run(upload_generated_image(image, user_id))
     if not original_url or not preview_url:
         raise RuntimeError("Score recognition image upload failed")
-    return ImageMessage(original_content_url=original_url, preview_image_url=preview_url)
+    return image_message(original_content_url=original_url, preview_image_url=preview_url)
 
 
 def handle_fix_record_command(event, command_text: str) -> bool:
@@ -57,17 +56,18 @@ def handle_fix_record_command(event, command_text: str) -> bool:
     if parsed_command is None:
         return False
 
-    user_id = event.source.user_id
-    source_type = getattr(event.source, "type", "user")
+    user_id = event.user_id
+    source_type = event.source_type
     if parsed_command is False:
-        message = generate_status_flex(
+        message = status(
             language_catalog("main.correction_format_title"),
             language_catalog("main.correction_format_body"),
             user_id,
             tone="warning",
         )
     else:
-        show_loading(user_id)
+        if source_type == 'user':
+            show_loading(user_id)
         title, achievement, judgement = parsed_command
         result = {
             "source": "manual",
@@ -86,7 +86,7 @@ def handle_fix_record_command(event, command_text: str) -> bool:
             preserve_input=True,
         )
         if score_recognition_needs_manual_fix(result):
-            message = generate_score_recognition_flex(result, user_id)
+            message = recognition(result, user_id)
         else:
             message = _score_image_message(result, user_id, ver)
 
@@ -94,18 +94,15 @@ def handle_fix_record_command(event, command_text: str) -> bool:
         user_id,
         event.reply_token,
         message,
-        configuration,
         addition=False,
         source_type=source_type,
     )
     return True
 
 
-def _score_recognition_queue_task(
-    event, command: str, quoted_message_id: str, force_flex: bool = False
-) -> None:
-    user_id = event.source.user_id
-    source_type = getattr(event.source, 'type', 'user')
+def _score_recognition_queue_task(event, command: str, quoted_message_id: str, details: bool = False) -> None:
+    user_id = event.user_id
+    source_type = event.source_type
     request_started_at = time.perf_counter()
     try:
         logger.info(
@@ -115,7 +112,7 @@ def _score_recognition_queue_task(
             quoted_message_id,
         )
         download_started_at = time.perf_counter()
-        image_bytes = download_line_message_content(quoted_message_id)
+        image_bytes = download_attachment(quoted_message_id)
         download_seconds = time.perf_counter() - download_started_at
         if command == "crop":
             crop_img = build_score_crop_preview_image(
@@ -129,7 +126,7 @@ def _score_recognition_queue_task(
             if not original_url or not preview_url:
                 raise RuntimeError("Score crop preview upload failed")
             reply_messages = [
-                ImageMessage(
+                image_message(
                     original_content_url=original_url,
                     preview_image_url=preview_url,
                 )
@@ -153,11 +150,11 @@ def _score_recognition_queue_task(
                     image_bytes=image_bytes,
                 )
             result_variants = expand_score_recognition_calc_variants(result)
-            if force_flex or (
+            if details or (
                 len(result_variants) == 1 and score_recognition_needs_manual_fix(result_variants[0])
             ):
                 reply_messages = [
-                    generate_score_recognition_flex(
+                    recognition(
                         result_variants,
                         user_id,
                     )
@@ -183,7 +180,7 @@ def _score_recognition_queue_task(
             user_id=user_id,
         )
         reply_messages = [
-            generate_status_flex(
+            status(
                 language_catalog("main.recognition_failed_title"),
                 language_catalog("main.recognition_failed_body"),
                 user_id,
@@ -197,7 +194,6 @@ def _score_recognition_queue_task(
             user_id,
             event.reply_token,
             reply_messages,
-            configuration,
             addition=False,
             source_type=source_type,
         )
@@ -220,23 +216,23 @@ def _score_recognition_queue_task(
 
 def handle_recognize_command(event, cleaned_text: str) -> bool:
     command_text = cleaned_text.strip().lower()
-    command_match = re.fullmatch(r"(?P<command>ai-rec|rec|crop)(?:\s+(?P<suffix>-flex))?", command_text)
+    command_match = re.fullmatch(r"(?P<command>ai-rec|rec|crop)(?:\s+(?P<suffix>-details))?", command_text)
     if not command_match:
         return False
     command = command_match.group("command")
-    force_flex = bool(command_match.group("suffix"))
-    if force_flex and command not in {"rec", "ai-rec"}:
+    details = bool(command_match.group("suffix"))
+    if details and command not in {"rec", "ai-rec"}:
         return False
 
-    user_id = event.source.user_id
-    source_type = getattr(event.source, 'type', 'user')
-    quoted_message_id = getattr(event.message, 'quoted_message_id', None)
+    user_id = event.user_id
+    source_type = event.source_type
+    quoted_message_id = getattr(event, 'quoted_message_id', None)
 
     if not quoted_message_id:
         smart_reply(
             user_id,
             event.reply_token,
-            generate_status_flex(
+            status(
                 language_catalog("main.score_image_required_title"),
                 format_catalog(
                     "main.score_image_required_body",
@@ -245,7 +241,6 @@ def handle_recognize_command(event, cleaned_text: str) -> bool:
                 user_id,
                 tone="warning",
             ),
-            configuration,
             addition=False,
             source_type=source_type,
         )
@@ -258,17 +253,16 @@ def handle_recognize_command(event, cleaned_text: str) -> bool:
             user_id,
             event.reply_token,
             access_error(user_id),
-            configuration,
             addition=False,
             source_type=source_type,
         )
         return True
 
-    enqueue_line_task(
+    enqueue_command_task(
         image_queries,
         event,
         f"score_{command}",
         _score_recognition_queue_task,
-        (event, command, quoted_message_id, force_flex),
+        (event, command, quoted_message_id, details),
     )
     return True

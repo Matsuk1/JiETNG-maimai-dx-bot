@@ -1,0 +1,45 @@
+@font-face {
+  font-family: "NotesHub Sans";
+  src: url("/static/noteshub/line_seed_jietng.ttf?v=2") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  interpolate-size: allow-keywords;
+  --font-system: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-common: "NotesHub Sans", var(--font-system);
+  --font-ui: var(--font-system);
+  font-family: var(--font-ui);
+  color: #20201d;
+  background: #f4f1e9;
+  font-synthesis: none;
+  --paper: #f4f1e9;
+  --paper-2: #ebe7dc;
+  --ink: #20201d;
+  --muted: #706e67;
+  --line: rgba(32, 32, 29, 0.12);
+  --orange: #d7603b;
+  --orange-dark: #b74a2b;
+  --motion-spring: linear(0, .003 1%, .012 2%, .062 5%, .192 10%, .339 15%, .477 20%, .596 25%, .694 30%, .772 35%, .831 40%, .876 45%, .911 50%, .937 55%, .955 60%, .969 65%, .979 70%, .986 75%, .991 80%, .995 85%, .997 90%, .999 95%, 1);
+  --motion-fade: cubic-bezier(.25,.1,.25,1);
+  --motion-fast: .28s;
+  --motion-standard: .42s;
+  --stage: #111318;
+  --green: #4da97f;
+  --radius-xl: 32px;
+  --shadow: 0 24px 64px rgba(45, 40, 30, 0.08);
+}
+
+:root[lang="zh-TW"] { --font-system: "SF Pro Display", "PingFang TC", "Microsoft JhengHei", ui-sans-serif, system-ui, sans-serif; }
+:root[lang="ko"], :root[lang="zh-TW"], :root[lang="ja"], :root[lang="en"] { --font-ui: var(--font-common); }
+/* Explicit opt-in for content shared, untranslated, across languages. */
+[data-font-common] { font-family: var(--font-common); }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.topbar {
+  height: 88px; max-width: 1500px; margin: 0 auto; padding: 0 38px;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 24px;
+}
+.brand { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 11px; justify-self: start; font-family: var(--font-common); font-weight: 800; letter-spacing: -.04em; font-size: 17px; }

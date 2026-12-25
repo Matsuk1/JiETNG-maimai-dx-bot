@@ -16,11 +16,11 @@ TEXTS = {
         },
         "unbind": {
             "title": "アカウント連携解除",
-            "lead": "このブラウザで確認すると、連携済みアカウントを JiETNG から削除します。",
+            "lead": "連携を解除するゲームアカウントをご確認ください。",
             "type": "種類",
             "account": "SEGA アカウント",
             "server": "サーバー",
-            "warning": "保存済みのアカウント情報、関連設定、成績、最近の成績を削除します。この操作は取り消せません。",
+            "warning": "SEGA 連携を解除し、JiETNG に保存したプレイヤー情報、全スコア、プレイ履歴、Rating 履歴を完全に削除します。JiETNG のログイン状態、インポートトークン、アプリの認可は維持されます。",
             "submit": "連携を解除",
         },
         "success": {
@@ -34,7 +34,7 @@ TEXTS = {
             "descriptions": {
                 "settings": "設定が正常に保存されました。",
                 "import_token": "この Token をブックマークレットに保存してください。初回の成績アップロード後、JiETNG のユーザーデータが初期化されます。",
-                "unbind": "連携済みアカウントと保存済み成績を JiETNG から削除しました。",
+                "unbind": "ゲーム連携を解除し、JiETNG に保存したプレイヤー情報とスコアを削除しました。",
                 "rebind": "アカウント設定が正常に更新されました。",
                 "bind": "JiETNGとの連携が成功しました。",
             },
@@ -382,15 +382,14 @@ TEXTS["web"]["bind"] = {
     "labelLanguage": "言語",
     "languagePlatformHint": "言語設定は LINE 以外の外部プラットフォームには反映されない場合があります。",
     "labelBindType": "連携方式",
-    "optBindSega": "SEGA アカウント",
-    "optBindImport": "Import Token のみ",
+    "optBindSega": "SEGA ID",
+    "optBindImport": "インポートのみ",
     "bindTypeImportHelp": "SEGA ID を保存せず、書き出しツールから成績をアップロードします。",
     "submitBtn": "連携",
     "submitBtnImport": "Tokenを生成",
     "submitBtnRebind": "更新",
     "noticeTitle": "ご利用に関するご注意",
     "aimeModalTitle": "Aime を選択",
-    "aimeModalDescription": "連携するアカウントを選択してください。",
     "aimeConfirm": "確定",
     "aimeFallbackName": "Aime アカウント",
     "ratingLabel": "Rating",
@@ -410,15 +409,15 @@ TEXTS["web"]["settings"] = {
     "labelSkin": "スキン",
     "skinUsesBackground": "背景画像を使用",
     "skinNoBackground": "背景画像なし",
-    "skinBackgroundHint": "下の背景画像・ぼかし・オーバーレイ設定を使用します。背景をオフにすると既定の背景色になります。",
-    "skinNoBackgroundHint": "このスキンは背景画像を使用しません。背景設定は保持され、切り替えると再利用できます。",
+    "skinBackgroundHint": '背景のぼかしと明るさを調整できます。',
+    "skinNoBackgroundHint": '背景は単色です。選択した画像は保持されます。',
     "labelBgEnabled": "背景画像",
     "privacyPanelTitle": "プライバシー設定",
     "rankingPanelTitle": "ランキング設定",
     "labelMentionScoreQuery": "メンションでの成績参照を許可",
-    "metaMentionScoreQuery": "有効にすると、他のユーザーが LINE メンションであなたの成績画像や進捗を表示できます。",
+    "metaMentionScoreQuery": "LINE であなたをメンションした人が成績画像と進捗を確認できます。",
     "labelGlobalRanking": "総合ランキングに参加",
-    "metaGlobalRanking": "rank / ranking の総合ランキングに表示されます。",
+    "metaGlobalRanking": "総合ランキングで他のプレイヤーに順位が公開されます。",
     "labelBgBlur": "背景ぼかし",
     "labelBgOverlay": "背景フェード",
     "bgHint": "選択しない場合、すべての背景からランダムに選ばれます。",
@@ -451,13 +450,6 @@ TEXTS["web"]["settings"] = {
     "importTokenRevokeError": "撤廃に失敗しました。",
     "importTokenDeleteConfirm": "この撤廃済みTokenを削除しますか？",
     "importTokenDeleteError": "削除に失敗しました。",
-}
-TEXTS["web"]["settings_permissions"] = {
-    "panelTitle": "アクセス権限の管理",
-    "ownerLabel": "作成者",
-    "revokeBtn": "撤廃",
-    "revokeConfirm": "このサービスのアクセス権限を取り消しますか？",
-    "revokeError": "取り消しに失敗しました。もう一度お試しください。",
 }
 # END TEMPLATE TEXTS
 
@@ -519,22 +511,6 @@ MESSAGE_TEXTS = {
     'nearby_stores_alt_text': '最寄りの maimai 設置店舗',
     'no_matching_data_text': '条件に合う成績データが見つかりませんでした。',
     'notice_header_text': '📢 お知らせ',
-    'perm_request_accept_button_text': '承認',
-    'perm_request_accept_success_text': '✅ アクセス権限リクエストを承認しました！\n'
-    '\n'
-    'Token ID: {token_id}\n'
-    '申請者: {requester_name}\n'
-    '\n'
-    'このトークンはあなたのアカウント情報にアクセスできるようになりました。',
-    'perm_request_already_processed_text': 'このリクエストはすでに処理されています。',
-    'perm_request_notification_alt_text': '{count} 件のアクセス権限リクエストがあります',
-    'perm_request_notification_subtitle_text': '{count} 件の新しいリクエスト',
-    'perm_request_notification_title_text': 'アクセス権限リクエスト • Permission Requests',
-    'perm_request_reject_button_text': '拒否',
-    'perm_request_reject_success_text': '✅ アクセス権限リクエストを拒否しました。\n'
-    '\n'
-    'Token ID: {token_id}\n'
-    '申請者: {requester_name}',
     'plate_error_text': '指定されたプレートが見つかりませんでした。',
     'private_info_group_warning_text': '個人情報コマンドは個人チャット専用です。ボットに直接メッセージを送信してください。',
     'quick_reply_labels': {
@@ -549,12 +525,11 @@ MESSAGE_TEXTS = {
     'ranking_no_data_text': 'ランキングデータがありません。',
     'ranking_title_text': 'Rating ランキング',
     'rate_limit_msg_text': '🔄 現在システムが混み合っています。\nしばらくしてからもう一度お試しください。',
-    'rebind_button_text': 'アカウントを編集',
+    'rebind_button_text': '連携先を変更',
     'rebind_description_text': '連携済み SEGA アカウントのパスワード、サーバー、Aime を変更します。',
     'rebind_group_warning_text': 'rebind は個人チャット専用です。ボットに直接メッセージを送信してください。',
-    'rebind_msg_text': '✅ SEGA アカウント情報を更新しました。',
     'rebind_not_bound_text': 'SEGA アカウントがまだ連携されていません。先に bind で連携してください。',
-    'rebind_title_alt_text': 'アカウント設定の編集',
+    'rebind_title_alt_text': '連携先を変更',
     'record_error_text': 'まだ maimai 成績データがありません。『maimai update』で更新してから試してください。',
     'search_group_warning_text': 'artist / designer / bpm 検索は個人チャット専用です。',
     'sega_bind_alt_text': 'SEGA アカウント連携',
@@ -609,7 +584,7 @@ MESSAGE_TEXTS = {
         'server_label': 'サーバー',
         'settings_section': '設定',
         'title': 'ユーザー情報',
-        'user_id_label': 'LINE ID',
+        'user_id_label': 'JiETNG ID',
     },
     'version_error_text': '指定されたバージョンが見つかりませんでした。',
     'view_info_button_text': '楽曲情報を見る',

@@ -1,0 +1,32 @@
+<section class="paper account-summary">
+  <div class="account-badge">{% include 'player/badge.html' %}</div>
+  <dl class="facts">
+    {% if friend_code %}<dt>{{t('好友码')}}</dt><dd>{{friend_code}}</dd>{% endif %}
+    {% if handle %}<dt>{{t('用户名')}}</dt><dd>{{handle}}</dd>{% endif %}
+    <dt>{{t('上次更新')}}</dt><dd data-font-common>{{profile.updated or '—'}}</dd>
+  </dl>
+</section>
+<section class="paper activity">
+  <div class="play-calendar">
+    <h2>{{t('出勤记录')}}</h2>
+    <div class="rec-attendance-stats">
+      <div><strong data-font-common>{{play_count}}</strong><span>{{t('首 · 近半年')}}</span></div>
+      <div><strong data-font-common>{{active_days}}</strong><span>{{t('天出勤')}}</span></div>
+    </div>
+    <output>{{days[0][0]|replace('-','/')}} – {{days[-1][0]|replace('-','/')}}</output>
+    <div class="months rec-attendance-grid" aria-label="{{t('出勤记录')}}">
+      {% for day,count,level in days %}
+        {% set plays=t('已记录 {n} 首').format(n=count) if count else t('无已保存记录') %}
+        <span class="rec-attendance-day rec-attendance-level-{{level}}" {% if count %}tabindex="0"{% endif %}
+              aria-label="{{day}} · {{plays}}{% if day in ratings %} · Rating {{ratings[day]}}{% endif %}" data-day="{{day}}"></span>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% if years %}<section class="paper years">
+<h2>{{t('年度总结')}}</h2>
+{% for year,y in years.items() %}
+<details><summary class="setting">{{glyph('calendar')}}<span>{{year}} · {{t('年度总结')}}</span>{{glyph('arrow')}}</summary>
+  <dl class="facts"><dt>{{t('记录天数')}}</dt><dd>{{y.count}}</dd><dt>{{t('最高 Rating')}}</dt><dd>{{y.peak}}</dd><dt>{{t('Rating 变化')}}</dt><dd>{{y.start}} → {{y.end}}</dd></dl>
+</details>
+{% endfor %}</section>{% endif %}

@@ -1,0 +1,11 @@
+{
+  "id": "/",
+  "name": "JiETNG",
+  "short_name": "JiETNG",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "icons": [{"src": "/static/pics/logo.png", "sizes": "600x600", "type": "image/png"}]
+}

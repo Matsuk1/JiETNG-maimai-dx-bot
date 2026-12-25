@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from modules.messages import songs as song_messages
+from gateways.cards import songs as song_messages
 
 
 def nodes(value):
@@ -20,7 +20,7 @@ def songs(count):
 
 
 def commands(message):
-    return [node['data'] for node in nodes(message.to_dict()) if node.get('type') == 'postback']
+    return [node['data'] for node in nodes(message) if node.get('type') == 'postback']
 
 
 @pytest.mark.parametrize('count', [0, 1, 14, 15, 16, 30, 31, 45])
@@ -33,7 +33,7 @@ def test_pagination_visits_every_song_once(count):
         found.extend(action for action in actions if action.startswith('search-song '))
         assert (f'artist A B {page + 1}' in actions) == (page < total_pages)
         assert f'Page {page}/{total_pages} · {count} songs' in [
-            node.get('text') for node in nodes(message.to_dict())
+            node.get('text') for node in nodes(message)
         ]
     assert found == [f'search-song {i}' for i in range(count)]
 
@@ -45,7 +45,7 @@ def test_page_is_clamped(page, first):
 
 
 def test_search_limit_and_record_owner_are_preserved():
-    with patch.object(song_messages, 'get_user_language', return_value='en'):
+    with patch.object(song_messages, 'normalize_language', return_value='en'):
         message = song_messages.generate_search_results_flex('user', songs(25), 'record', 'friend')
     assert commands(message) == [f'search-record {i}&id_use=friend' for i in range(20)]
 
@@ -70,4 +70,4 @@ def test_search_limit_and_record_owner_are_preserved():
 def test_song_subtitles(prefix, sheets, expected):
     song = {**songs(1)[0], 'bpm': 180}
     message = song_messages.generate_song_list_flex(None, 'Songs', [song], 1, prefix, 'query', sheets)
-    assert expected in [node.get('text') for node in nodes(message.to_dict())]
+    assert expected in [node.get('text') for node in nodes(message)]

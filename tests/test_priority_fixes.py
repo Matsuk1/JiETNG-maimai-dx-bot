@@ -12,12 +12,9 @@ from flask import Flask, request
 from PIL import Image
 
 from modules.api.admin_users import create_edit_user_handler
-from modules.api.score_api import ScoreApiServices, create_score_api
 from modules.commands.command_router import CommandContext
-from modules.score_recognition.presentation import (
-    ScoreRecognitionResultError,
-    build_score_recognition_response,
-)
+from modules.messages.results import recognition
+from modules.score_recognition.recognizer import score_recognition_needs_manual_fix
 from modules.task_runtime import execute_task, task_context
 
 LOGGER = logging.getLogger("priority-tests")
@@ -122,13 +119,13 @@ class TaskTests(unittest.TestCase):
 
 
 def test_maimai_service_timeout_uses_query_failure_without_admin_notification(monkeypatch):
+    from modules.commands import tasks as workers
     from modules.maimai.transport import MaimaiServiceTimeout
-    from modules.runtime import workers
 
     notifications = []
     replies = []
     monkeypatch.setattr(workers, "notify_admins_error", lambda **kwargs: notifications.append(kwargs))
-    monkeypatch.setattr(workers, "generate_status_flex", lambda *args, **kwargs: (args, kwargs))
+    monkeypatch.setattr(workers, "status", lambda *args, **kwargs: (args, kwargs))
     monkeypatch.setattr(workers, "language_catalog", lambda key: key)
     monkeypatch.setattr(workers, "system_error", lambda user_id: ("system_error", user_id))
     monkeypatch.setattr(workers, "smart_reply", lambda *args, **kwargs: replies.append((args, kwargs)))
@@ -168,21 +165,21 @@ class ResponseTests(unittest.TestCase):
             for value in (False, None):
                 result = valid_result()
                 result["validation"]["achievement_calc"][key] = value
-                with self.subTest(key=key, value=value), self.assertRaises(ScoreRecognitionResultError):
-                    build_score_recognition_response(result)
+                with self.subTest(key=key, value=value):
+                    self.assertTrue(score_recognition_needs_manual_fix(result))
         for key, value in (("uncertain_cells", [{"row": "tap"}]), ("unmatched_notes", {"tap": 1})):
             result = valid_result()
             result["validation"][key] = value
-            with self.assertRaises(ScoreRecognitionResultError):
-                build_score_recognition_response(result)
+            with self.subTest(key=key):
+                self.assertTrue(score_recognition_needs_manual_fix(result))
 
     def test_achievement_bounds_and_valid_response(self):
-        self.assertTrue(build_score_recognition_response(valid_result())["success"])
+        self.assertFalse(score_recognition_needs_manual_fix(valid_result()))
         for value in (True, float("nan"), float("inf"), -1, 102):
             result = valid_result()
             result["parsed"]["achievement"] = value
-            with self.subTest(value=value), self.assertRaises(ScoreRecognitionResultError):
-                build_score_recognition_response(result)
+            with self.subTest(value=value):
+                self.assertTrue(score_recognition_needs_manual_fix(result))
 
     def test_inferred_note_counts_do_not_publish_candidate_chart_metadata(self):
         result = valid_result()
@@ -193,18 +190,10 @@ class ResponseTests(unittest.TestCase):
             inferred_note_count_rows=["tap", "hold", "slide", "touch", "break"],
         )
 
-        response = build_score_recognition_response(result)
-
-        self.assertEqual(
-            response["chart"],
-            {
-                "difficulty": None,
-                "level": None,
-                "internal_level": None,
-            },
-        )
-        self.assertFalse(response["metadata"]["chart_metadata_confirmed"])
-        self.assertFalse(response["validation"]["chart_metadata_confirmed"])
+        validation = recognition(result)["items"][0]["validation"]
+        self.assertIsNone(validation["difficulty"])
+        self.assertIsNone(validation["internal_level"])
+        self.assertFalse(validation["chart_metadata_confirmed"])
 
     def test_admin_save_failure_and_success(self):
         for saved in (False, True):
@@ -220,56 +209,52 @@ class ResponseTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200 if saved else 500)
             self.assertEqual(response.json["success"], saved)
 
-    def test_api_rejects_invalid_result_and_uses_same_candidate(self):
-        current = valid_result()
-        rendered = []
+def test_v3_recognition_correction_and_image_share_candidates(monkeypatch):
+    from modules.platform import player_api
+    from modules.score_recognition import recognizer
 
-        def auth(fn):
-            def wrapped():
-                request.token_info = {"token_id": "test"}
-                return fn()
+    app = Flask(__name__)
+    current = valid_result()
+    current["validation"]["achievement_calc"]["consistent"] = False
+    rendered = []
 
-            return wrapped
+    def render(result, **kwargs):
+        rendered.append(result)
+        return Image.new("RGB", (2, 2))
 
-        def render(result, **kwargs):
-            rendered.append(copy.deepcopy(result))
-            return Image.new("RGB", (2, 2))
+    monkeypatch.setattr(player_api.store, "limit", lambda *a: None)
+    monkeypatch.setattr(player_api, "image_settings", lambda p: {})
+    monkeypatch.setattr(recognizer, "recognize_score_image_bytes", lambda *a, **kw: current)
+    monkeypatch.setattr(recognizer, "validate_recognized_judgement", lambda r, **kw: r)
+    monkeypatch.setattr("modules.images.recognition.generate_score_recognition_picture", render)
+    player = SimpleNamespace(id="test", uid="test", region="jp")
 
-        services = ScoreApiServices(
-            authorize=auth,
-            rate_limit=lambda *a: False,
-            recognize=lambda *a, **kw: copy.deepcopy(current),
-            validate=lambda r, **kw: r,
-            render=render,
+    @app.post("/api/v3/recognition")
+    def recognize():
+        return player_api.recognize(player, dict(mode="ocr", format=request.args["format"], candidate=0))
+
+    def post(fmt="json", image=None):
+        if image is None:
+            image = BytesIO()
+            Image.new("RGB", (600, 800)).save(image, "PNG")
+            image.seek(0)
+        return app.test_client().post(
+            "/api/v3/recognition?format=" + fmt,
+            data={"image": (image, "score.png")},
         )
-        app = Flask(__name__)
-        app.register_blueprint(create_score_api(1024, services=services))
-        client = app.test_client()
 
-        def post(suffix=""):
-            return client.post(
-                "/api/v2/score-recognition" + suffix,
-                data={"image": (BytesIO(b"stubbed OCR input"), "score.png")},
-            )
-
-        current["validation"]["achievement_calc"]["consistent"] = False
-        for suffix in ("", "/image"):
-            self.assertEqual(post(suffix).status_code, 422)
-        self.assertFalse(rendered)
-        candidate = copy.deepcopy(valid_result()["parsed"]["sub_judgement"])
-        candidate["tap"]["critical_perfect"] = 2
-        current["validation"]["calc_completion_candidates"] = [
-            {
-                "judgement": candidate,
-                "score_range": {"minimum": 101, "maximum": 101},
-            }
-        ]
-        response = post()
-        self.assertEqual(response.status_code, 200)
-        image_response = post("/image")
-        self.assertEqual(image_response.status_code, 200)
-        self.assertEqual(image_response.mimetype, "image/png")
-        self.assertEqual(response.json["score"]["judgements"], rendered[0]["parsed"]["sub_judgement"])
+    assert post(image=BytesIO(b"invalid")).status_code == 400
+    assert post().json["needs_correction"]
+    assert not rendered
+    candidate = copy.deepcopy(current["parsed"]["sub_judgement"])
+    candidate["tap"]["critical_perfect"] = 2
+    current["validation"]["calc_completion_candidates"] = [{"judgement": candidate}]
+    response = post()
+    assert not response.json["needs_correction"]
+    assert post("png").mimetype == "image/png"
+    assert response.json["items"][0]["parsed"]["sub_judgement"] == rendered[0]["parsed"]["sub_judgement"] == candidate
+    monkeypatch.setattr("modules.application.SCORE_RECOGNITION_API_MAX_IMAGE_BYTES", 10)
+    assert post().status_code == 413
 
 
 class CommandTaskContextTests(unittest.TestCase):
@@ -289,6 +274,6 @@ class CommandTaskContextTests(unittest.TestCase):
         task = task_context((ctx,))
         self.assertEqual((task.user_id, task.reply_token, task.source_type), ('sender', 'reply', 'group'))
 
-    def test_legacy_event_still_supported(self):
-        event = SimpleNamespace(source=SimpleNamespace(user_id='sender', type='user'), reply_token='reply')
+    def test_interaction_has_queue_context(self):
+        event = SimpleNamespace(user_id='sender', source_type='user', reply_token='reply')
         self.assertEqual(task_context((event,)).user_id, 'sender')

@@ -1,0 +1,13 @@
+<section id="tipad-tab" class="tab-content">
+  <div class="workbar">
+    <label class="find-field">{{icon("search")}}<input type="search" aria-label="搜索内容" placeholder="搜索内容" oninput="filterCollection('tipadList')"></label>
+    <button class="act primary" onclick="showCreateTipAdForm()">{{icon("plus")}}新建内容</button>
+  </div>
+  <div class="workbar">
+    <div class="segments" aria-label="筛选内容">{% for value,label in [("","全部"),("tip","提示"),("ad","推广")] %}
+      <button data-value="{{value}}" aria-pressed="{{ 'true' if loop.first else 'false' }}" onclick="filterCollection('tipadList',this)">{{label}}</button>
+    {% endfor %}</div>
+    <button class="quiet" onclick="loadTipAds()" title="刷新" aria-label="刷新">{{icon("refresh")}}</button>
+  </div>
+  <div id="tipadList" class="entries" aria-live="polite"></div>
+</section>

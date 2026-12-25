@@ -53,7 +53,7 @@ def decode_score_image(data: bytes, *, line_like_preprocess=False) -> Image.Imag
             buffer = stack.enter_context(BytesIO())
             normalized.save(buffer, format="JPEG", quality=quality, optimize=True)
             logger.debug(
-                "[Recognize] LINE preprocessing: format=%s original=%s processed=%s bytes=%s",
+                "[Recognize] Image preprocessing: format=%s original=%s processed=%s bytes=%s",
                 source.format,
                 source.size,
                 normalized.size,

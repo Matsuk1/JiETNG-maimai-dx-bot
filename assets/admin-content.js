@@ -24,70 +24,67 @@ function loadNotices() {
       if (data.success) {
         displayNotices(data.notices);
       } else {
-        showToast('✗ Failed to load notices: ' + data.message);
+        showToast('✗ 公告加载失败: ' + data.message);
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }
 
-function displayNotices(notices) {
-  const container = document.getElementById('notices-list');
+function editLocale(form, language) {
+  form.querySelectorAll('[data-language]').forEach(field=>field.hidden=field.dataset.language!==language)
+}
 
-  if (!notices || notices.length === 0) {
-    container.innerHTML = '<div class="empty-state">No notices found</div>';
-    return;
-  }
+function openComposer(id) {
+  const modal=document.getElementById(id)
+  const select=modal.querySelector('[aria-label="编辑语言"]')
+  const first=[...modal.querySelectorAll("textarea")].find(el=>el.value.trim())
+  select.value=first?.dataset.language||defaultLanguage
+  if(!select.value)select.selectedIndex=0
+  editLocale(select.form,select.value)
+  modal.classList.add("show")
+  modal.querySelector(".modal-content").scrollTop=0
+}
 
-  const html = notices.map(notice => {
-    const content = typeof notice.content === 'string'
-      ? {[defaultLanguage]: notice.content}
-      : (notice.content || {});
+function displayNotices(items){ renderMessages(items||[],true) }
+function displayTipAds(items){ renderMessages(items||[],false) }
 
-    const statusBadge = notice.status === 'draft'
-      ? '<span class="badge" style="color:var(--warning-color);border-color:var(--warning-color);">Draft</span>'
-      : '<span class="badge" style="color:var(--success-color);border-color:var(--success-color);">Published</span>';
-    const votingBadge = notice.voting_enabled
-      ? '<span class="badge" style="color:var(--info-color);border-color:var(--info-color);">Voting</span>'
-      : '';
-
-    const actionBtns = [
-      notice.status === 'published' ? `<button type="button" class="btn btn-primary btn-icon" onclick="showNoticeStats('${notice.id}')" aria-label="View statistics" title="View statistics">${adminIcon('chart')}</button>` : '',
-      notice.status === 'draft'     ? `<button type="button" class="btn btn-success btn-icon" onclick="publishDraft('${notice.id}')" aria-label="Publish notice" title="Publish notice">${adminIcon('send')}</button>` : '',
-      `<button type="button" class="btn btn-warning btn-icon" onclick="editNotice('${notice.id}')" aria-label="Edit notice" title="Edit notice">${adminIcon('edit')}</button>`,
-      `<button type="button" class="btn btn-danger btn-icon" onclick="deleteNoticeConfirm('${notice.id}')" aria-label="Delete notice" title="Delete notice">${adminIcon('trash')}</button>`,
-    ].filter(Boolean).join('');
-
-    const buttonRow = notice.button ? `
-          <div class="notice-button-meta">
-            <span>Button</span>
-            <span style="font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(notice.button.value || '')}">${escapeHtml(notice.button.type || '')} · ${escapeHtml(notice.button.value || '')}</span>
-          </div>` : '';
-
-    const contentRows = languageOptions.map(({code, label}) => `
-          <div class="notice-content-row">
-            <div class="notice-lang">${escapeHtml(label)}</div>
-            <div class="notice-text">${escapeHtml(content[code] || '—')}</div>
-          </div>`).join('');
-
-    return `
-          <article class="notice-card">
-            <div class="notice-card-head">
-              <div>
-                <div class="notice-card-title">Notice</div>
-                <div class="notice-card-meta">${escapeHtml(notice.id)} · ${escapeHtml(notice.date || '')}</div>
-              </div>
-              <div class="notice-badges">
-                ${statusBadge}${votingBadge}
-              </div>
-            </div>
-            <div class="notice-content-grid">${contentRows}</div>
-            ${buttonRow}
-            <div class="notice-actions">${actionBtns}</div>
-          </article>`;
-  }).join('');
-  container.innerHTML = html;
+function renderMessages(items, notice) {
+  const id=notice?"notices-list":"tipadList"
+  const host=document.getElementById(id)
+  host.innerHTML=items.map(item=>{
+    const body=notice?item.content:item.text
+    const content=typeof body==="string"?{[defaultLanguage]:body}:body||{}
+    const available=languageOptions.filter(lang=>content[lang.code])
+    const draft=item.status==="draft"
+    const live=notice?!draft:item.enabled
+    const label=notice?(draft?"草稿":"已发布"):(item.enabled?"启用中":"已停用")
+    const kind=notice?(draft?"draft":"published"):item.type
+    const selected=available.find(l=>l.code===defaultLanguage)||available[0]
+    const entry="this.closest('article').dataset.id"
+    return `<article class="entry" data-kind="${escapeHtml(kind)}" data-id="${escapeHtml(item.id)}">
+      <div class="entry-meta">
+        ${notice?"":`<b>${item.type==="ad"?"推广":"提示"}</b>`}
+        <span class="tag ${live?"live":""}">${label}</span>
+        ${item.voting_enabled?"<small>投票</small>":""}
+        <time>${escapeHtml(item.date||item.created_at||"")}</time>
+      </div>
+      <p>${escapeHtml(content[selected?.code]||"暂无正文")}</p>
+      <details><summary>${available.length} 种语言${item.button?" · 含按钮":""}</summary>
+        <dl>${available.map(lang=>`<dt>${escapeHtml(lang.label)}</dt><dd>${escapeHtml(content[lang.code])}</dd>`).join("")}
+          ${item.button?`<dt>${item.button.type==="uri"?"链接":"消息"}</dt><dd>${escapeHtml(item.button.value||"")}</dd>`:""}
+          <dt>编号</dt><dd>${escapeHtml(item.id)}</dd>
+        </dl>
+      </details>
+      <div class="row-actions">
+        ${notice?`<button class="act" onclick="${draft?"publishDraft":"showNoticeStats"}(${entry})">${adminIcon(draft?"send":"chart")}${draft?"发布":"统计"}</button>`:""}
+        <button class="act" onclick="${notice?"editNotice":"editTipAd"}(${entry})">${adminIcon("edit")}编辑</button>
+        <button class="quiet danger" title="删除" aria-label="删除" onclick="${notice?"deleteNoticeConfirm":"deleteTipAd"}(${entry})">${adminIcon("trash")}</button>
+      </div>
+    </article>`
+  }).join("")+'<div class="empty-state">暂无匹配内容</div>'
+  filterCollection(id)
 }
 
 function toggleNoticeButtonFields() {
@@ -96,18 +93,18 @@ function toggleNoticeButtonFields() {
 }
 
 function showCreateNoticeModal() {
-  document.getElementById('notice-modal-title').textContent = 'Create New Notice';
+  document.getElementById('notice-modal-title').textContent = '新建公告';
   document.getElementById('notice-id').value = '';
   setLocalizedValues('.notice-content-input');
   document.getElementById('notice-voting-enabled').checked = false;
-  document.getElementById('notice-status').value = 'published';
+  document.getElementById('notice-status').value = 'draft';
   document.getElementById('notice-has-button').checked = false;
   document.getElementById('noticeButtonFields').style.display = 'none';
   document.getElementById('notice-button-type').value = 'uri';
   setLocalizedValues('.notice-button-label-input');
   document.getElementById('notice-button-value').value = '';
-  setAdminIconButtonState(document.getElementById('notice-save-btn'), 'Create notice', false, 'check');
-  document.getElementById('noticeModal').classList.add('show');
+  setAdminIconButtonState(document.getElementById('notice-save-btn'), '保存公告', false, 'check');
+  openComposer('noticeModal');
 }
 
 function editNotice(noticeId) {
@@ -117,7 +114,7 @@ function editNotice(noticeId) {
       if (data.success) {
         const notice = data.notices.find(n => n.id === noticeId);
         if (notice) {
-          document.getElementById('notice-modal-title').textContent = 'Edit Notice';
+          document.getElementById('notice-modal-title').textContent = '编辑公告';
           document.getElementById('notice-id').value = notice.id;
 
           // Handle multi-language content
@@ -145,14 +142,14 @@ function editNotice(noticeId) {
             document.getElementById('notice-button-value').value = '';
           }
 
-          setAdminIconButtonState(document.getElementById('notice-save-btn'), 'Update notice', false, 'check');
-          document.getElementById('noticeModal').classList.add('show');
+          setAdminIconButtonState(document.getElementById('notice-save-btn'), '保存公告', false, 'check');
+          openComposer('noticeModal');
         }
       }
     });
 }
 
-function saveNotice(event) {
+async function saveNotice(event) {
   event.preventDefault();
 
   const noticeId = document.getElementById('notice-id').value;
@@ -162,10 +159,11 @@ function saveNotice(event) {
 
   // Validate at least one language
   if (!Object.values(content).some(Boolean)) {
-    showToast('✗ At least one language content is required');
+    showToast('✗ 请至少填写一种语言的正文');
     return;
   }
 
+  if (status==="published" && !await confirmAction("确认发布？","保存后所有用户均可看到此公告。","发布",false))return
   const isUpdate = !!noticeId;
   const url = isUpdate ? '/admin/update_notice' : '/admin/create_notice';
   const payload = {
@@ -194,49 +192,49 @@ function saveNotice(event) {
 
   fetch(url, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
     body: JSON.stringify(payload)
   })
   .then(res => res.json())
   .then(data => {
     if (data.success) {
-      showToast(`✓ Notice ${isUpdate ? 'updated' : 'created'} successfully`);
+      showToast('公告已保存');
       closeNoticeModal();
       loadNotices();
     } else {
       showToast('✗ ' + data.message);
     }
     btn.disabled = false;
-    setAdminIconButtonState(btn, isUpdate ? 'Update notice' : 'Create notice');
+    setAdminIconButtonState(btn, isUpdate ? '保存公告' : '保存公告');
   })
   .catch(err => {
-    showToast('✗ Network error: ' + err);
+    showToast('✗ 网络错误 ' + err);
     btn.disabled = false;
-    setAdminIconButtonState(btn, isUpdate ? 'Update notice' : 'Create notice');
+    setAdminIconButtonState(btn, isUpdate ? '保存公告' : '保存公告');
   });
 }
 
-function deleteNoticeConfirm(noticeId) {
-  if (!confirm('Are you sure you want to delete this notice?\n\nThis action cannot be undone.')) {
+async function deleteNoticeConfirm(noticeId) {
+  if (!await confirmAction("删除公告？", "公告 "+noticeId+" 将被永久删除。")) {
     return;
   }
 
   fetch('/admin/delete_notice', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
     body: JSON.stringify({notice_id: noticeId})
   })
   .then(res => res.json())
   .then(data => {
     if (data.success) {
-      showToast('✓ Notice deleted successfully');
+      showToast('✓ 公告已删除');
       loadNotices();
     } else {
       showToast('✗ ' + data.message);
     }
   })
   .catch(err => {
-    showToast('✗ Network error: ' + err);
+    showToast('✗ 网络错误 ' + err);
   });
 }
 
@@ -253,11 +251,11 @@ function showNoticeStats(noticeId) {
         displayNoticeStats(data.stats);
         document.getElementById('noticeStatsModal').classList.add('show');
       } else {
-        showToast('✗ Failed to load statistics');
+        showToast('✗ 统计加载失败');
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }
 
@@ -271,85 +269,35 @@ function displayNoticeStats(stats) {
     ? (stats.oppose_count / (stats.support_count + stats.oppose_count) * 100).toFixed(1)
     : 0;
 
-  container.innerHTML = `
-        <div style="margin-bottom: 24px;">
-          <h3 style="font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;">📖 Read Statistics</h3>
-          <div style="padding: 16px; border-radius: 8px;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span>Total Users:</span>
-              <strong>${stats.total_users}</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span>Read Count:</span>
-              <strong style="color: var(--jietng-success);">${stats.read_count}</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between;">
-              <span>Read Percentage:</span>
-              <strong style="color: var(--jietng-success);">${stats.read_percentage}%</strong>
-            </div>
-
-            <!-- Progress bar -->
-            <div style="margin-top: 12px; background: var(--jietng-surface-soft); height: 8px; border-radius: 4px; overflow: hidden;">
-              <div style="width: ${stats.read_percentage}%; height: 100%; background: var(--jietng-success); transition: width 0.3s;"></div>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <h3 style="font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;">🗳️ Voting Statistics</h3>
-          <div style="padding: 16px; border-radius: 8px;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span>Support:</span>
-              <strong style="color: var(--jietng-success);">${stats.support_count} (${supportPct}%)</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span>Oppose:</span>
-              <strong style="color: var(--jietng-danger);">${stats.oppose_count} (${opposePct}%)</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span>No Vote:</span>
-              <strong style="color: var(--jietng-ink-500);">${stats.no_vote_count}</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between;">
-              <span>Vote Participation:</span>
-              <strong>${stats.vote_percentage}%</strong>
-            </div>
-
-            <!-- Vote visualization -->
-            <div style="margin-top: 12px; display: flex; height: 8px; border-radius: 4px; overflow: hidden;">
-              <div style="width: ${supportPct}%; background: var(--jietng-success);"></div>
-              <div style="width: ${opposePct}%; background: var(--jietng-danger);"></div>
-            </div>
-          </div>
-        </div>
-      `;
+  container.innerHTML=`<div class="facts">${facts([["阅读率",stats.read_percentage+"%"],["已读 / 总人数",stats.read_count+" / "+stats.total_users],["参与率",stats.vote_percentage+"%"]])}</div>
+    <dl><dt>支持</dt><dd>${Number(stats.support_count)} · ${supportPct}%</dd><dt>反对</dt><dd>${Number(stats.oppose_count)} · ${opposePct}%</dd><dt>未投票</dt><dd>${Number(stats.no_vote_count)}</dd></dl>`
 }
 
 function closeStatsModal() {
   document.getElementById('noticeStatsModal').classList.remove('show');
 }
 
-function publishDraft(noticeId) {
-  if (!confirm('Are you sure you want to publish this draft?\n\nThis will send the notice to all users.')) {
+async function publishDraft(noticeId) {
+  if (!await confirmAction("发布公告？","所有用户将收到这条公告。","确认发布",false)) {
     return;
   }
 
   fetch('/admin/publish_notice', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
     body: JSON.stringify({notice_id: noticeId})
   })
     .then(res => res.json())
     .then(data => {
       if (data.success) {
-        showToast('✓ Notice published successfully');
+        showToast('✓ 公告已发布');
         loadNotices();
       } else {
         showToast('✗ ' + data.message);
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }
 
@@ -361,15 +309,6 @@ window.addEventListener('click', function(event) {
   }
 });
 
-// Load notices when notices tab is opened
-document.addEventListener('DOMContentLoaded', function() {
-  if (document.getElementById('notices-tab').classList.contains('active')) {
-    loadNotices();
-  }
-});
-
-// ==================== Tip/Ad Management Functions ====================
-
 function loadTipAds() {
   fetch('/admin/tip_ads')
     .then(response => response.json())
@@ -377,69 +316,22 @@ function loadTipAds() {
       if (data.success) {
         displayTipAds(data.tip_ads);
       } else {
-        showToast('✗ Failed to load tip/ads');
+        showToast('✗ 提示与推广加载失败');
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }
 
-function displayTipAds(tipads) {
-  const container = document.getElementById('tipadList');
-  if (tipads.length === 0) {
-    container.innerHTML = '<div class="empty-state">No tip/ads found. Create one to get started!</div>';
-    return;
-  }
-
-  const html = '<div class="tipad-list">' + tipads.map(tipad => {
-    const typeLabel = tipad.type === 'ad' ? 'AD' : 'TIP';
-    const enabledBadge = tipad.enabled
-      ? '<span class="badge badge-success">ON</span>'
-      : '<span class="badge badge-secondary">OFF</span>';
-
-    const buttonRow = tipad.button ? `
-          <div class="tipad-button-meta">
-            <span>Button</span>
-            <span style="font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(tipad.button.value)}">${escapeHtml(tipad.button.type)} · ${escapeHtml(tipad.button.value)}</span>
-          </div>` : '';
-
-    return `
-          <article class="tipad-card">
-            <div class="tipad-card-head">
-              <div>
-                <div class="tipad-title">${typeLabel}</div>
-                <div class="tipad-meta">${escapeHtml(tipad.id)} · ${escapeHtml(tipad.created_at || '')}</div>
-              </div>
-              <div class="tipad-status">
-                ${enabledBadge}
-              </div>
-            </div>
-            <div class="notice-content-grid">
-              ${languageOptions.map(({code, label}) => `
-                <div class="notice-content-row">
-                  <div class="notice-lang">${escapeHtml(label)}</div>
-                  <div class="notice-text">${escapeHtml((tipad.text || {})[code] || '—')}</div>
-                </div>`).join('')}
-            </div>
-            ${buttonRow}
-            <div class="tipad-actions">
-              <button type="button" class="btn btn-warning btn-icon" onclick="editTipAd('${tipad.id}')" aria-label="Edit tip or ad" title="Edit tip or ad">${adminIcon('edit')}</button>
-              <button type="button" class="btn btn-danger btn-icon" onclick="deleteTipAd('${tipad.id}')" aria-label="Delete tip or ad" title="Delete tip or ad">${adminIcon('trash')}</button>
-            </div>
-          </article>`;
-  }).join('') + '</div>';
-  container.innerHTML = html;
-}
-
 function showCreateTipAdForm() {
-  document.getElementById('tipadFormTitle').textContent = 'Create Tip/Ad';
+  document.getElementById('tipadFormTitle').textContent = '新建内容';
   document.getElementById('tipadForm').reset();
   document.getElementById('tipad_id').value = '';
   document.getElementById('tipad_enabled').checked = true;
   document.getElementById('tipad_has_button').checked = false;
   document.getElementById('buttonFields').style.display = 'none';
-  document.getElementById('tipadFormModal').classList.add('show');
+  openComposer('tipadFormModal');
 }
 
 function editTipAd(tipAdId) {
@@ -449,7 +341,7 @@ function editTipAd(tipAdId) {
       if (data.success) {
         const tipad = data.tip_ad;
         if (tipad) {
-          document.getElementById('tipadFormTitle').textContent = 'Edit Tip/Ad';
+          document.getElementById('tipadFormTitle').textContent = '编辑内容';
           document.getElementById('tipad_id').value = tipad.id;
           document.getElementById('tipad_type').value = tipad.type;
           setLocalizedValues('.tipad-text-input', tipad.text);
@@ -468,12 +360,12 @@ function editTipAd(tipAdId) {
             document.getElementById('tipad_button_value').value = '';
           }
 
-          document.getElementById('tipadFormModal').classList.add('show');
+          openComposer('tipadFormModal');
         }
       }
     })
     .catch(err => {
-      showToast('✗ Failed to load tip/ad: ' + err);
+      showToast('✗ 内容加载失败: ' + err);
     });
 }
 
@@ -499,7 +391,7 @@ function saveTipAd(event) {
   };
 
   if (!Object.values(data.text).some(Boolean)) {
-    showToast('✗ At least one language text is required');
+    showToast('✗ 请至少填写一种语言的正文');
     return;
   }
 
@@ -520,13 +412,13 @@ function saveTipAd(event) {
 
   fetch(url, {
     method: load_method,
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
     body: JSON.stringify(data)
   })
     .then(response => response.json())
     .then(data => {
       if (data.success) {
-        showToast('✓ Tip/Ad saved successfully');
+        showToast('✓ 内容已保存');
         closeTipAdForm();
         loadTipAds();
       } else {
@@ -534,30 +426,30 @@ function saveTipAd(event) {
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }
 
-function deleteTipAd(tipAdId) {
-  if (!confirm('Are you sure you want to delete this tip/ad?')) {
+async function deleteTipAd(tipAdId) {
+  if (!await confirmAction("删除内容？", "删除后无法恢复。")) {
     return;
   }
 
   fetch(`/admin/tip_ads/${tipAdId}`, {
     method: 'DELETE',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
     body: JSON.stringify({id: tipAdId})
   })
     .then(response => response.json())
     .then(data => {
       if (data.success) {
-        showToast('✓ Tip/Ad deleted successfully');
+        showToast('✓ 内容已删除');
         loadTipAds();
       } else {
         showToast('✗ ' + data.message);
       }
     })
     .catch(err => {
-      showToast('✗ Network error: ' + err);
+      showToast('✗ 网络错误 ' + err);
     });
 }

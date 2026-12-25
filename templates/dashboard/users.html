@@ -1,0 +1,12 @@
+<section id="users-tab" class="tab-content">
+  <div class="workbar">
+    <label class="find-field">{{icon('search')}}<input type="search" id="user-search" placeholder="按昵称或账号 ID 搜索" aria-label="搜索账号" autocomplete="off" oninput="scheduleUserSearch()"></label>
+    <details class="manage-menu"><summary>{{icon('sliders')}}昵称管理</summary>
+      <div><button onclick="loadAllNicknames(this,true)">刷新 LINE 昵称</button><button onclick="clearNicknameCache()">清空昵称缓存</button></div>
+    </details>
+  </div>
+  <div id="nickname-loading" style="display:none" role="status">正在刷新昵称…</div>
+  <div class="collection-label">统一账号 <b id="user-result-count">{{ total_users }}</b></div>
+  <div id="user-list" class="row-list" aria-live="polite"></div>
+  <button id="load-more-users-btn" class="act" onclick="loadUsers({append:true})" style="display:none">加载更多 {{icon('chevron-down')}}</button>
+</section>

@@ -15,9 +15,9 @@ from modules.score_recognition.judgement_inference import (
     infer_missing_break_judgement,
     missing_row_uncertainty,
 )
-from modules.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
-from modules.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
 from modules.song_matcher import song_identity_key
+from shared.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
+from shared.score_rules import JUDGEMENT_VALUES as ALL_JUDGEMENT_VALUE_NAMES
 
 TRUSTED_TITLE_MATCH_TYPES = {
     "exact",

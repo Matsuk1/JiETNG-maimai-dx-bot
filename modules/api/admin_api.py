@@ -2,13 +2,13 @@
 
 import json
 import logging
+import os
 import queue
 import re
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import wraps
-from types import SimpleNamespace
 from typing import Callable
 
 from flask import Blueprint, jsonify, redirect, render_template, request, session
@@ -16,14 +16,8 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from modules.api import admin_content, admin_monitor, admin_operations, json_body
 from modules.api.admin_users import create_edit_user_handler
-from modules.catalog.checks import (
-    get_music_level_report,
-    save_music_level_correction,
-    save_music_version_corrections,
-    save_note_count_correction,
-    start_music_level_check,
-    start_note_count_check,
-)
+from modules.catalog.checks import catalog_status, start_catalog_update
+from modules.clients import current_client
 from modules.config_loader import (
     ADMIN_PASSWORD,
     DXDATA_FILE,
@@ -31,15 +25,12 @@ from modules.config_loader import (
     LOG_FILE,
     read_dxdata,
 )
-from modules.dxdata_manager import update_dxdata_with_comparison
 from modules.event_tracker import get_hourly_stats
 from modules.logging_config import read_log_tail
-from modules.messages.notices import build_dxdata_update_message
 from modules.monitoring.codex_agent import (
     release_codex_session,
     verify_service_bridge_token,
 )
-from modules.rich_menu_manager import link_unbound_rich_menu
 from modules.task_runtime import enqueue_tracked
 from modules.user_db import (
     get_all_user_ids,
@@ -141,17 +132,39 @@ def _register_admin(path, view, *methods):
     admin_api.add_url_rule(path, view_func=require_admin(view), methods=methods)
 
 
+@admin_api.before_request
+def dashboard_origin():
+    expected = os.getenv("JIETNG_DASHBOARD_HOST")
+    if not expected or not request.path.startswith('/admin/'):
+        return
+    if request.host != expected:
+        if request.remote_addr in {"127.0.0.1", "::1"} and verify_service_bridge_token(
+            request.headers.get("X-JiETNG-Monitor-Token", "")
+        ):
+            return
+        return jsonify(error="Not found"), 404
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("Origin") != "https://" + expected:
+        return jsonify(error="Forbidden"), 403
+
+
 @admin_api.route("/admin/panel", methods=["GET", "POST"])
 def admin_panel():
     if request.method == "POST":
+        from modules.platform import control, store
+        if control.active():
+            try:
+                store.limit("admin-login:" + str(request.remote_addr), 8, 300)
+            except store.TooMany:
+                return render_template("admin_login.html", error="尝试次数过多，请稍后重试"),429
         password = request.form.get("password", "")
 
         if password and password == ADMIN_PASSWORD:
+            session.clear()
             session['admin_authenticated'] = True
-            session.permanent = True
-            return redirect("/admin/panel")
+            session.permanent = False
+            return redirect("/" if request.host == os.getenv("JIETNG_DASHBOARD_HOST") else "/admin/panel")
         else:
-            return render_template("admin_login.html", error="Invalid password")
+            return render_template("admin_login.html", error="密码不正确")
 
     if not check_admin_auth():
         return render_template("admin_login.html")
@@ -165,7 +178,10 @@ def admin_panel():
     except Exception as e:
         logs = f"Error reading logs: {e}"
 
-    return render_template("admin_panel.html", total_users=stats['total_users'], stats=stats, logs=logs)
+    from modules.platform.channels import connected_providers
+
+    return render_template("admin_panel.html", total_users=stats["total_users"], stats=stats, logs=logs,
+                           connected_providers=connected_providers())
 
 
 @admin_api.route("/admin/api/overview", methods=["GET"])
@@ -181,7 +197,7 @@ def admin_logout():
     for conversation_id in session.pop("ai_monitor_conversations", []):
         release_codex_session(f"{owner_id}:{conversation_id}")
     session.pop('admin_authenticated', None)
-    return redirect("/admin/panel")
+    return redirect("/" if request.host == os.getenv("JIETNG_DASHBOARD_HOST") else "/admin/panel")
 
 
 @admin_api.route("/admin/api/hourly", methods=["GET"])
@@ -203,7 +219,7 @@ def admin_api_tasks():
             "success": True,
             "running": tracking.get("running", []),
             "queued": tracking.get("queued", []),
-            "completed": tracking.get("completed", [])[-20:],
+            "completed": tracking.get("completed", [])[:20],
         }
     )
 
@@ -228,10 +244,12 @@ def admin_api_users():
     page = [
         {
             "user_id": user_id,
+            "account_id": account_id,
+            "line_id": line_id,
             "nickname": nickname,
             "json_str": json.dumps(user_info, indent=2, ensure_ascii=False),
         }
-        for user_id, nickname, user_info in rows
+        for user_id, nickname, user_info, account_id, line_id in rows
     ]
     return jsonify(
         {
@@ -256,12 +274,10 @@ def admin_trigger_update():
         return jsonify({'error': 'User ID required'}), 400
 
     try:
-        mock_event = SimpleNamespace(source=SimpleNamespace(user_id=user_id), reply_token=None)
-
         enqueue_tracked(
             _services.task_queue,
             _services.update_task,
-            (mock_event,),
+            (user_id,),
             lane="admin_update",
             name="async_admin_maimai_update_task",
             user_id=user_id,
@@ -347,8 +363,13 @@ def admin_delete_user():
 
     if not user_exists(user_id):
         return jsonify({'success': False, 'message': f'User {user_id} not found'}), 404
-    delete_user(user_id)
-    link_unbound_rich_menu(user_id)
+    current_client().account_removed(user_id)
+    from modules.user_db import ProtectedAccount
+
+    try:
+        delete_user(user_id)
+    except ProtectedAccount as exc:
+        return {"success": False, "message": str(exc)}, 409
     logger.info("[Admin] User deleted: user_id=%s", user_id)
     return jsonify({'success': True, 'message': f'User {user_id} deleted successfully'})
 
@@ -427,6 +448,7 @@ def admin_dxdata_status():
                 'intl': sum(bool(sheet['regions'].get('intl')) for sheet in sheets),
             },
             'versions': len(versions),
+            'update': catalog_status(),
             'version_names': [version.get('abbr', '') for version in versions],
         }
     )
@@ -436,69 +458,11 @@ def admin_dxdata_status():
 @require_admin
 @_admin_error_boundary
 def admin_update_dxdata():
-    result = update_dxdata_with_comparison(DXDATA_URL, DXDATA_FILE)
-    diff = result.get('diff') or {}
-    return jsonify(
-        {
-            'success': bool(result.get('success')),
-            'message': build_dxdata_update_message(result, None),
-            'sheets_added': diff.get('sheets_added', 0),
-            'songs_added': diff.get('songs_added', 0),
-        }
-    )
-
-
-@admin_api.route('/admin/dxdata_audit', methods=['GET', 'POST'])
-@require_admin
-def admin_dxdata_audit():
     try:
-        if request.method == 'GET':
-            return jsonify(get_music_level_report())
-        body = json_body()
-        if body.get('mode') == 'notes':
-            job_id = start_note_count_check()
-        elif body.get('mode', 'all') == 'all':
-            job_id = start_music_level_check(body.get('sega_id'), body.get('password'), body.get('aime', 0))
-        else:
-            raise ValueError('Invalid check mode')
-        return jsonify({'success': True, 'id': job_id}), 202
-    except ValueError as exc:
-        return jsonify({'success': False, 'message': str(exc)}), 409
-
-
-@admin_api.route('/admin/dxdata_audit/correction', methods=['POST'])
-@require_admin
-def admin_dxdata_audit_correction():
-    body = json_body()
-    try:
-        if body.get('field') == 'noteCounts':
-            report = save_note_count_correction(
-                body.get('revision'), body.get('issue_index'), body.get('song_id'), body.get('difficulty')
-            )
-        else:
-            report = save_music_level_correction(
-                body.get('revision'),
-                body.get('region'),
-                body.get('issue_index'),
-                body.get('song_id'),
-                body.get('difficulty'),
-                body.get('field'),
-                body.get('value'),
-            )
-        return jsonify({'success': True, 'report': report})
-    except ValueError as exc:
-        return jsonify({'success': False, 'message': str(exc)}), 409
-
-
-@admin_api.route('/admin/dxdata_audit/versions', methods=['POST'])
-@require_admin
-def admin_dxdata_audit_versions():
-    body = json_body()
-    try:
-        report = save_music_version_corrections(body.get('revision'), body.get('region'))
-        return jsonify({'success': True, 'report': report})
-    except ValueError as exc:
-        return jsonify({'success': False, 'message': str(exc)}), 409
+        start_catalog_update(DXDATA_URL, DXDATA_FILE)
+    except ValueError:
+        return jsonify(success=False, message="曲库正在更新，请稍后再试"), 409
+    return jsonify(success=True, message="已开始更新曲库"), 202
 
 
 _register_admin('/admin/notifications', admin_operations.admin_get_notifications, 'GET')
@@ -506,7 +470,3 @@ _register_admin('/admin/notifications', admin_operations.admin_clear_notificatio
 _register_admin('/admin/vapid-public-key', admin_operations.admin_vapid_public_key, 'GET')
 _register_admin('/admin/push-subscription', admin_operations.admin_add_push_subscription, 'POST')
 _register_admin('/admin/push-subscription', admin_operations.admin_remove_push_subscription, 'DELETE')
-_register_admin('/admin/devtokens', _admin_error_boundary(admin_operations.admin_list_devtokens), 'GET')
-_register_admin('/admin/devtokens', admin_operations.admin_create_devtoken, 'POST')
-_register_admin('/admin/devtokens/<token_id>', admin_operations.admin_update_devtoken, 'PATCH')
-_register_admin('/admin/devtokens/<token_id>', admin_operations.admin_delete_devtoken, 'DELETE')

@@ -1,0 +1,15 @@
+<section id="backgrounds-tab" class="tab-content">
+  <div class="workbar"><h2>背景图片 <small id="admin-bg-count"></small></h2>
+    <button class="act primary" onclick="document.getElementById('bg-upload-input').click()">{{icon("upload")}}选择图片</button>
+    <input type="file" id="bg-upload-input" accept="image/*,.heic,.heif" onchange="onAdminFileSelected(this)" hidden>
+  </div>
+  <div class="upload-review" id="admin-upload-area" hidden>
+    <img alt="" id="upload-thumb"><div><b id="admin-upload-text"></b><small>PNG、JPG、WebP、HEIC · 最大 10 MB</small></div>
+    <button class="act" onclick="cancelUpload()">取消</button><button class="act primary" id="admin-upload-btn" onclick="uploadBackground()">上传</button>
+  </div>
+  <div class="workbar">
+    <label class="find-field">{{icon("search")}}<input type="search" aria-label="搜索图片" placeholder="搜索文件名" oninput="filterCollection('admin-bg-grid')"></label>
+    <select aria-label="图片来源" onchange="filterCollection('admin-bg-grid')"><option value="">全部来源</option><option value="system">系统预设</option><option value="user">用户上传</option></select>
+  </div>
+  <div id="admin-bg-grid" class="gallery"></div>
+</section>

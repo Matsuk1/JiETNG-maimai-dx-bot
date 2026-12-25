@@ -1,0 +1,82 @@
+name: jietng-platform
+x-gateway: &gateway
+  image: jietng-gateway:channels-20261224
+  pull_policy: never
+  platform: linux/amd64
+  network_mode: host
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  depends_on: [core]
+services:
+  core:
+    image: jietng:channels-20261224
+    platform: linux/amd64
+    pull_policy: never
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 130s
+    shm_size: 512mb
+    command: ["gunicorn", "-w", "1", "--threads", "8", "-b", "127.0.0.1:5000", "--timeout", "180", "--graceful-timeout", "120", "main:app"]
+    env_file: ./private/core.env
+    environment:
+      JIETNG_TRUST_PROXY: "1"
+      TZ: Asia/Shanghai
+      JIETNG_NOTESHUB_DATA: /opt/noteshub
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+    volumes:
+      - type: bind
+        source: ./web/base.css
+        target: /app/assets/noteshub/base.css
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./private/core.json
+        target: /app/config.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_ROOT:-/root/jietng_linebot}/data
+        target: /app/data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_ROOT:-/root/jietng_linebot}/assets/covers
+        target: /app/assets/covers
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_ROOT:-/root/jietng_linebot}/assets/pics/bg
+        target: /app/assets/pics/bg
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_ROOT:-/root/jietng_linebot}/.paddle-home
+        target: /app/.paddle-home
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_ROOT:-/root/jietng_linebot}/plugins
+        target: /app/plugins
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JIETNG_NOTESHUB_ROOT:-./noteshub}
+        target: /opt/noteshub
+        read_only: true
+        bind: {create_host_path: false}
+  line:
+    <<: *gateway
+    profiles: [line]
+    env_file: ./private/line.env
+    command: ["gunicorn", "-w", "1", "--threads", "4", "-b", "127.0.0.1:5010", "--timeout", "150", "gateways.app:app"]
+  qq:
+    <<: *gateway
+    profiles: [qq]
+    env_file: ./private/qq.env
+    command: ["gunicorn", "-w", "1", "--threads", "4", "-b", "127.0.0.1:5011", "--timeout", "150", "gateways.app:app"]
+  wechat:
+    <<: *gateway
+    profiles: [wechat]
+    env_file: ./private/wechat.env
+    command: ["gunicorn", "-w", "1", "--threads", "4", "-b", "127.0.0.1:5012", "--timeout", "150", "gateways.app:app"]

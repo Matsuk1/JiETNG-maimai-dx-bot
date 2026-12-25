@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import tempfile
 import threading
 import time
 from datetime import datetime, timedelta
@@ -301,11 +302,27 @@ def update_dxdata_with_comparison(urls, save_to: str | None = None):
 
     if save_to:
         filtered_songs = [_filter_song_fields(song) for song in new_data.get("songs", [])]
+        # A refresh must not publish unreviewed version changes. Preserve the
+        # current regional baseline until the official version audit is approved.
+        if os.path.exists(save_to):
+            with open(save_to,encoding="utf-8") as previous:
+                known={(s["id"],s["type"],s["title"]):s.get("version","") for s in json.load(previous)["songs"]}
+            for song in filtered_songs:
+                if song["type"] in ("std","dx"):
+                    song["version"]=known.get((song["id"],song["type"],song["title"]),"")
         # Keep the stored baseline raw; read_dxdata applies overrides at read time.
         filtered_data = {"songs": filtered_songs, "versions": new_data.get("versions", [])}
 
-        with open(save_to, "w", encoding="utf-8") as file:
-            json.dump(filtered_data, file, ensure_ascii=False, indent=2)
+        if not filtered_songs or (os.path.exists(save_to) and len(filtered_songs) < len(known)*0.9):
+            return {"success": False}
+        fd, temp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(save_to)))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as file:
+                json.dump(filtered_data, file, ensure_ascii=False, indent=2)
+            os.replace(temp, save_to)
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
 
     new_stats = get_dxdata_stats(new_data)
 
@@ -408,15 +425,17 @@ def start_weekly_update_scheduler(urls, save_to=None):
                         f"[DxData] Next weekly update at "
                         f"{target.strftime('%Y-%m-%d %H:%M:%S')} ({int(sleep_s)}s)"
                     )
-                    time.sleep(sleep_s)
+                    from modules.catalog.checks import check_new_release
+
+                    deadline = time.monotonic() + sleep_s
+                    while (remaining := deadline - time.monotonic()) > 0:
+                        time.sleep(min(remaining, 90))
+                        if remaining > 90:
+                            check_new_release(urls, save_to)
                     logger.info("[DxData] → Running weekly auto-update")
-                    result = update_dxdata_with_comparison(urls, save_to)
-                    diff = (result or {}).get('diff', {})
-                    logger.info(
-                        f"[DxData] ✓ Weekly update done: "
-                        f"songs +{diff.get('songs_added', 0)}, "
-                        f"sheets +{diff.get('sheets_added', 0)}"
-                    )
+                    from modules.catalog.checks import start_catalog_update
+
+                    start_catalog_update(urls, save_to)
                 except Exception as e:
                     logger.exception(f"[DxData] ✗ Weekly update failed: {e}")
                     # 失败后稍睡 60s 再算下一次，避免极端情况下错误循环

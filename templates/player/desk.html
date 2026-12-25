@@ -1,0 +1,15 @@
+{% from 'player/controls.html' import glyph with context %}
+{% macro desk(caption,menu_title='菜单',back_title='返回',parent='',admin=false) %}
+<header class="topbar">
+  <div class="desk-head">
+    <button class="desk-toggle" type="button" aria-label="{{menu_title}}" aria-expanded="false" aria-controls="desk-menu">{{glyph('menu')}}{{glyph('close')}}</button>
+    <a href="/" class="brand" {% if parent %}hidden{% endif %}><img src="/static/pics/logo.png" alt="JiETNG" width="48" height="48"></a>
+    <a class="go-back" href="{{parent}}" aria-label="{{back_title}}" {% if not parent %}hidden{% endif %}>{{glyph('arrow')}}</a>
+    <b>JiETNG</b>
+    {{caller('actions')}}
+  </div>
+  <div class="desk-mask" hidden></div>
+  <div class="desk-side" id="desk-menu">{{caller('menu')}}</div>
+  <h1{% if admin %} id="admin-page-title"{% endif %}>{{caption}}</h1>
+</header>
+{% endmacro %}

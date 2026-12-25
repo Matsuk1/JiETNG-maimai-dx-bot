@@ -1,12 +1,12 @@
-"""Public LINE links, generated files, and admin PWA assets."""
+"""Generated files and admin PWA assets."""
 
 import logging
 import os
 from io import BytesIO
 
-from flask import current_app, redirect, send_file, send_from_directory
+from flask import current_app, send_file, send_from_directory
 
-from modules.config_loader import EXPORT_DIR, IMG_DIR, LINE_ADDING_URL
+from modules.config_loader import EXPORT_DIR, IMG_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +25,6 @@ def service_worker():
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/admin/'
     return response
-
-
-def line_add_page():
-    """重定向到LINE添加好友页面"""
-    return redirect(LINE_ADDING_URL)
 
 
 def serve_image(image_id):

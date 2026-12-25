@@ -1,0 +1,89 @@
+{% set endpoint='/player/friends' if game_key else '/player/records' %}
+{% macro member_fields() -%}
+{% if game_key %}<input type="hidden" name="tab" value="game"><input type="hidden" name="member" value="{{game_key}}">{% endif %}
+{%- endmacro %}
+{% macro route(view,n=1) -%}
+{{url_for('player.portal',page='friends' if game_key else 'records',member=game_key or None,tab='game' if game_key else None,kind=view,q=q or None,n=n if n>1 else None,**filters)}}
+{%- endmacro %}
+{% macro head(title) %}
+<span class="rec-grabber" aria-hidden="true"></span>
+<header class="rec-sheet-head">
+  <h2 class="rec-sheet-title" tabindex="-1" autofocus>{{t(title)}}</h2>
+  <button type="button" class="rec-button close-view" aria-label="{{t('关闭')}}">{{glyph('close')}}</button>
+</header>
+{% endmacro %}
+<div class="record-controls">
+<form class="record-search" action="{{endpoint}}">
+  <div class="record-state" hidden>
+    {{member_fields()}}<input type="hidden" name="kind" value="{{kind}}">
+    {% for k,value in filters.items() %}{% for v in (value if k=='diff' else [value]) %}<input type="hidden" name="{{k}}" value="{{v}}">{% endfor %}{% endfor %}
+  </div>
+  <label class="search-box">{{glyph('search')}}<input type="search" name="q" value="{{q}}" maxlength="100" autocomplete="off" placeholder="{{t('搜索曲名')}}" aria-label="{{t('搜索曲名')}}"></label>
+  <button>{{t('查询')}}</button>
+</form>
+<div class="record-tools">
+  {% if not game_key %}
+  <nav class="record-tabs" aria-label="{{t('选择视图')}}">
+    {% for key in ('best','recent') %}
+      <a href="{{route(key)}}" data-quick-view="{{key}}" {% if key==kind %}aria-current="page"{% endif %}>{{t(modes[key][1])}}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <button type="button" class="rec-button rec-toolbar-button{{' is-active' if filters}}" aria-haspopup="dialog" aria-label="{{t('筛选')}}" data-picker="filter-picker">{{glyph('settings')}}</button>
+  <dialog class="rec-layer rec-sheet board-sheet" id="filter-picker" aria-label="{{t('筛选')}}">
+    <form class="rec-sheet-panel score-filters" action="{{endpoint}}">
+      {{head('筛选')}}
+      {{member_fields()}}<input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="q" value="{{q}}">
+      <div class="rec-sheet-body">
+        <fieldset><legend>{{t('难度')}}</legend>
+          <div class="filter-diffs">{% for d in diffs %}
+          <label class="chart-label {{d}}"><input type="checkbox" name="diff" value="{{d}}" {% if d in filters.diff %}checked{% endif %}><span data-font-common>{{'Re:MASTER' if d=='remaster' else d|upper}}</span></label>
+          {% endfor %}</div>
+        </fieldset>
+        <label>{{t('谱面类型')}}<select class="rec-select" name="type"><option value="">{{t('全部类型')}}</option>
+        {% for k in ('dx','std') %}<option value="{{k}}" {% if filters.type==k %}selected{% endif %}>{{k|upper}}</option>{% endfor %}</select></label>
+        <fieldset><legend>{{t('等级范围')}}</legend><div class="filter-pair">
+          {% for k in ('low','high') %}<select class="rec-select" name="{{k}}" aria-label="{{t('下限' if loop.first else '上限')}}"><option value="">{{t('下限' if loop.first else '上限')}}</option>
+          {% for lv in levels %}<option {% if filters[k]==lv %}selected{% endif %}>{{lv}}</option>{% endfor %}</select>{% endfor %}
+        </div></fieldset>
+        <div class="filter-pair">
+          <label>{{t('最低 Rating')}}<input name="ra" type="number" inputmode="numeric" min="0" max="9999" value="{{filters.ra}}" placeholder="0"></label>
+          <label>{{t('最低达成率')}}<input name="ach" type="number" inputmode="decimal" min="0" max="101" step="0.0001" value="{{filters.ach}}" placeholder="0%"></label>
+        </div>
+        {% for k,text in [('dx','按 DX 分数排序')] if kind=='best' and not game_key %}
+          <label class="setting"><span>{{t(text)}}</span><input class="rec-switch" type="checkbox" name="{{k}}" value="1" {% if filters[k] %}checked{% endif %}></label>
+        {% endfor %}
+      </div>
+      <div class="rec-sheet-actions">
+        <a class="rec-button" href="{{url_for('player.portal',page='friends' if game_key else 'records',member=game_key or None,tab='game' if game_key else None,kind=kind,q=q or None)}}">{{t('清除筛选')}}</a>
+        <button class="rec-button primary">{{t('应用筛选')}}</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+</div>
+<div class="record-results" aria-live="polite">
+  {% if total>size %}
+  {% set pages=(total+size-1)//size %}
+  <nav class="page-numbers">
+    {% if num>1 %}<a href="{{route(kind,num-1)}}" aria-label="{{t('上一页')}}">‹</a>{% endif %}
+    {% for i in range(1,pages+1) %}
+      {% if i in (1,pages) or (i-num)|abs<=1 %}<a href="{{route(kind,i)}}" {% if i==num %}aria-current="page"{% endif %}>{{i}}</a>
+      {% elif (i-num)|abs==2 %}<span>…</span>{% endif %}
+    {% endfor %}
+    {% if num<pages %}<a href="{{route(kind,num+1)}}" aria-label="{{t('下一页')}}">›</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% if items %}
+  <div data-scores>{{scores(items,(num-1)*size)}}</div>
+  {% if total>size %}<div class="row catalog-pager">
+    {% if num>1 %}<a href="{{route(kind,num-1)}}">{{t('上一页')}}</a>{% endif %}
+    <span data-font-common>{{num}} / {{(total+size-1)//size}}</span>
+    {% if total>num*size %}<a href="{{route(kind,num+1)}}">{{t('下一页')}}</a>{% endif %}
+  </div>{% endif %}
+  {% else %}
+  <div class="blank"><span class="symbol">{{glyph('records')}}</span><p>{{t('没有符合条件的成绩' if q or filters or profile.bound else '暂无成绩')}}</p>
+  {% if filters or q %}<a href="{{endpoint}}?kind={{kind}}{% if game_key %}&amp;tab=game&amp;member={{game_key}}{% endif %}">{{t('清除筛选')}}</a>
+  {% elif not game_key and (not profile.bound or profile.syncable) %}{{act('sync' if profile.syncable else 'bind',t('同步成绩') if profile.syncable else t(entries.bind),'','primary')}}{% endif %}</div>
+  {% endif %}
+</div>

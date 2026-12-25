@@ -1,0 +1,60 @@
+<dialog id="decision" class="sheet" aria-labelledby="decision-title">
+  <form method="dialog">
+    <h2 id="decision-title"></h2><p></p>
+    <footer><button class="act" value="cancel" autofocus>取消</button><button class="act danger" value="yes">确认删除</button></footer>
+  </form>
+</dialog>
+<dialog id="lightbox" aria-label="图片预览"><form method="dialog"><button class="quiet" aria-label="关闭">{{icon('x')}}</button></form><img alt="预览"></dialog>
+
+{% macro heading(title, id, close) %}
+  <div class="modal-header"><h2 id="{{id}}">{{title}}</h2><button class="quiet" type="button" onclick="{{close}}()" aria-label="关闭">{{icon("x")}}</button></div>
+{% endmacro %}
+<div id="editUserModal" class="modal" role="dialog" aria-modal="true">
+  <div class="modal-content">
+    {{heading('编辑账号','user-edit-title','closeEditModal')}}
+    <form id="editUserForm" onsubmit="saveUserData(event)">
+      <label>账号 ID<input id="edit-user-id" readonly></label>
+      <label>账号数据 · JSON<textarea id="edit-user-data" spellcheck="false" rows="15"></textarea></label>
+      <footer><button type="button" class="act" onclick="closeEditModal()">取消</button><button class="act primary">保存更改</button></footer>
+    </form>
+  </div>
+</div>
+{% for notice in [true,false] %}
+{% set close = 'closeNoticeModal' if notice else 'closeTipAdForm' %}
+<div id="{{'noticeModal' if notice else 'tipadFormModal'}}" class="modal" role="dialog" aria-modal="true">
+  <div class="modal-content">
+    {{heading('新建公告' if notice else '新建内容','notice-modal-title' if notice else 'tipadFormTitle',close)}}
+    <form id="{{'noticeForm' if notice else 'tipadForm'}}" onsubmit="{{'saveNotice' if notice else 'saveTipAd'}}(event)">
+      <input type="hidden" id="{{'notice-id' if notice else 'tipad_id'}}">
+      {% if not notice %}
+        <div class="workbar"><select id="tipad_type" aria-label="类型"><option value="tip">提示</option><option value="ad">推广</option></select>
+        <label class="check"><input type="checkbox" id="tipad_enabled" checked>启用</label></div>
+      {% endif %}
+      <div class="workbar"><b>正文</b>
+        <select aria-label="编辑语言" onchange="editLocale(this.form,this.value)">
+          {% for option in language_options %}<option value="{{option.code}}">{{option.label}}</option>{% endfor %}
+        </select>
+      </div>
+      {% for option in language_options %}
+        <textarea data-language="{{option.code}}" class="{{'notice-content-input' if notice else 'tipad-text-input'}}" placeholder="输入{{option.label}}内容" aria-label="{{option.label}}正文" rows="6"></textarea>
+      {% endfor %}
+      {% if notice %}<label class="check"><input type="checkbox" id="notice-voting-enabled">允许投票</label>{% endif %}
+      <label class="check"><input type="checkbox" id="{{'notice-has-button' if notice else 'tipad_has_button'}}" onchange="{{'toggleNoticeButtonFields' if notice else 'toggleButtonFields'}}()">添加操作按钮</label>
+      <div id="{{'noticeButtonFields' if notice else 'buttonFields'}}" style="display:none">
+        <select aria-label="按钮类型" id="{{'notice-button-type' if notice else 'tipad_button_type'}}"><option value="uri">打开链接</option><option value="message">发送消息</option></select>
+        {% for option in language_options %}
+          <input class="{{'notice-button-label-input' if notice else 'tipad-button-label-input'}}" data-language="{{option.code}}" placeholder="{{option.label}}按钮文字">
+        {% endfor %}
+        <input id="{{'notice-button-value' if notice else 'tipad_button_value'}}" placeholder="链接或消息内容">
+      </div>
+      <footer>
+        {% if notice %}<select id="notice-status" aria-label="发布状态"><option value="draft">保存草稿</option><option value="published">发布公告</option></select>{% endif %}
+        <button class="act" type="button" onclick="{{close}}()">取消</button><button class="act primary" {% if notice %}id="notice-save-btn"{% endif %}>保存</button>
+      </footer>
+    </form>
+  </div>
+</div>
+{% endfor %}
+<div id="noticeStatsModal" class="modal" role="dialog" aria-modal="true"><div class="modal-content">
+  {{heading('公告统计','notice-stats-title','closeStatsModal')}}<div id="stats-content"></div>
+</div></div>

@@ -7,139 +7,14 @@
   <title>{{ i18n_select(page_text.title, language=language, default_language=default_language) }} | JiETNG</title>
   <link rel="icon" type="image/png" href="/static/pics/logo.png">
   {% include 'common_styles.html' %}
-  <style media="not all">
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 24px;
-    }
-
-    .panel {
-      width: 100%;
-      max-width: 520px;
-      padding: 46px 40px 36px;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      background: var(--card-bg);
-      box-shadow: var(--shadow-lg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    .mark {
-      width: 72px;
-      height: 72px;
-      margin: 0 auto 22px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--danger-bg, #FDECEC);
-      color: var(--danger-color, #D93025);
-      font-size: 42px;
-      font-weight: 750;
-    }
-
-    h1 {
-      margin: 0 0 12px;
-      color: var(--text-color);
-      font-size: 24px;
-      font-weight: 750;
-      text-align: center;
-    }
-
-    .lead {
-      margin: 0 0 24px;
-      color: var(--text-secondary);
-      font-size: 15px;
-      line-height: 1.7;
-      text-align: center;
-    }
-
-    .summary {
-      margin: 0 0 24px;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      background: var(--surface-bg);
-    }
-
-    .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border-color);
-      font-size: 14px;
-    }
-
-    .row:last-child {
-      border-bottom: 0;
-    }
-
-    .key {
-      color: var(--text-secondary);
-      font-weight: 700;
-    }
-
-    .value {
-      color: var(--text-color);
-      text-align: right;
-      word-break: break-all;
-    }
-
-    .warning {
-      margin: 0 0 24px;
-      padding: 14px 16px;
-      border: 1px solid rgba(217, 48, 37, 0.24);
-      border-radius: var(--radius-lg);
-      background: rgba(217, 48, 37, 0.08);
-      color: var(--text-color);
-      font-size: 14px;
-      line-height: 1.65;
-    }
-
-    button {
-      width: 100%;
-      padding: 14px 16px;
-      border: 0;
-      border-radius: 999px;
-      background: var(--danger-color, #D93025);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: background var(--transition-base), transform var(--transition-base), box-shadow var(--transition-base);
-    }
-
-    button:hover {
-      box-shadow: var(--shadow-md);
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    @media (max-width: 600px) {
-      body {
-        padding: 16px;
-      }
-
-      .panel {
-        padding: 36px 22px 24px;
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+  <link rel="stylesheet" href="/static/user-portal.css?v=20261224-3">
 </head>
 <body class="user-portal portal-status-page portal-danger-page">
   <main class="panel portal-card portal-status-card">
     <header class="portal-brandbar">
+      {% include 'portal_back.html' %}
       <div class="ui-brand" aria-label="JiETNG">
         <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-        <span class="ui-brand-copy"><span class="ui-brand-name">JiETNG</span><span class="ui-brand-context">Account</span></span>
       </div>
     </header>
     <div class="mark">!</div>
@@ -172,6 +47,7 @@
     <div class="warning">{{ i18n_select(page_text.warning, language=language, default_language=default_language) }}</div>
 
     <form method="POST">
+      <input type="hidden" name="game_revision" value="{{ game_revision }}">
       <input type="hidden" name="token" value="{{ token }}">
       <button type="submit">{{ i18n_select(page_text.submit, language=language, default_language=default_language) }}</button>
     </form>

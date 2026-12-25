@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the NotesHub catalog hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+Unit=jietng-noteshub-sync.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,104 @@
+/* Account forms share the player rail, page width and field colours. */
+.account-editor .user-portal {
+  --portal-paper:var(--panel);
+  --portal-canvas:var(--paper);
+  --portal-field:var(--paper-2);
+  --jietng-line:var(--line);
+  --jietng-accent:var(--orange);
+  --jietng-accent-strong:var(--orange-dark);
+  --jietng-accent-soft:var(--tint);
+  --jietng-ink-950:var(--ink);
+  --jietng-ink-900:var(--ink);
+  --jietng-ink-500:var(--muted);
+  --jietng-surface:var(--panel);
+  color-scheme:light;
+  --content:660px;
+  min-height:0; font-family:var(--font-ui); background:transparent;
+}
+.account-editor .user-portal .portal-card {width:100%;max-width:none;min-width:0}
+.account-editor .editor-actions {display:flex;gap:10px;align-items:center;margin-left:auto}
+.account-editor .editor-actions button {min-height:36px;padding:6px 14px;border-radius:8px;background:var(--orange-dark);color:white}
+.account-editor .editor-actions button:not(.visible) {display:none}
+.account-editor .editor-actions svg {width:16px;height:16px}
+.account-editor .user-portal .list-panel {
+  box-shadow:none; border-radius:10px; padding:18px; border:1px solid var(--line);
+}
+.account-editor .user-portal .list-item {border:none;gap:12px;padding:10px 0}
+.account-editor .list-panel :is(.list-item,.list-panel-header)::before {content:none}
+.account-editor .user-portal .list-panel-header {font:700 17px/1.5 var(--font-ui);margin-bottom:10px}
+.account-editor .user-portal .list-item-meta {font-size:13px}
+.account-editor .user-portal .token-panel:not([open]) summary {margin:0}
+.account-editor .user-portal .list-panel :is(input[type=text],input[type=password],select) {
+  border-radius:8px; min-height:42px; border:1px solid var(--line); background-color:var(--paper-2);
+  color:var(--ink); font-size:16px; padding-inline:12px;
+}
+.account-editor .user-portal .list-panel select {padding-right:34px;background-position:right 10px center;background-repeat:no-repeat;appearance:none}
+.account-editor .user-portal .preferences-general {padding-block:8px}
+.account-editor .user-portal .preferences-general .list-item select {width:min(60%,240px);max-width:240px;flex:0 1 60%;text-align:left;text-align-last:left}
+.account-editor :is(.skin-sample,.skin-choice,.bind-methods,.bind-methods label span,.bg-preview) {border-radius:8px}
+.account-editor .skin-sample:not(.with-image) {background:var(--paper-2)}
+.account-editor .skin-choice input {min-height:0;padding:0}
+.account-editor .skin-choice:focus-within {outline:none}
+.account-editor .skin-choice:has(:focus-visible) {outline:2px solid var(--orange-dark)}
+.account-editor .user-portal .toggle-slider {background-color:#d1d5da}
+.account-editor .user-portal input:checked + .toggle-slider {background-color:var(--orange)}
+.account-editor .portal-form-page form {display:grid;gap:16px}
+.account-editor .portal-form-page .list-item:not(.bind-type-help) {gap:6px}
+.account-editor .portal-form-page .list-panel {padding-block:12px}
+.account-editor .portal-form-page .list-item input {text-align:left}
+.account-editor .user-portal .portal-primary-action,.account-editor #aime-confirm-btn {
+  margin:0;min-height:44px;border-radius:8px;background:var(--orange-dark);color:#fff;box-shadow:none
+}
+.account-editor .editor-hint {margin:6px 0;color:var(--muted);font-size:14px}
+.account-editor .portal-form-page .notice {margin-top:16px;border:0;padding:0}
+.account-editor .portal-form-page .notice summary::after {content:"＋";float:right}
+.account-editor .portal-form-page .notice[open] summary::after {content:"−"}
+.account-editor .user-portal .bg-grid:empty {display:none}
+.account-editor .user-portal [hidden] {display:none!important}
+@media (max-width:480px) {
+  .account-editor .user-portal .list-panel {padding-inline:14px}
+  .account-editor .editor-actions svg {display:none}
+}
+
+.account-editor .user-portal #appearance-settings,.account-editor .user-portal #settings-form > .list-panel:not(.preferences-general) {padding-block:18px}
+.account-editor .user-portal .list-item:last-child {padding-bottom:0}
+.account-editor .preferences-general .list-item:last-child {margin-bottom:8px}
+.account-editor .user-portal form > .list-panel:first-of-type:not(.preferences-general) {padding-block:12px}
+.account-editor .user-portal #bg-toggle-row {border:0}
+.account-editor .user-portal .bind-methods {background:transparent;padding:0;gap:8px}
+.account-editor .bind-methods span {border:1px solid var(--line);background:var(--paper-2)}
+.account-editor .user-portal .bind-methods input:checked + span {background:var(--tint);border-color:var(--orange);color:var(--orange-dark)}
+.account-editor .portal-form-page:has(.modal-overlay.active) {position:relative;z-index:8}
+.account-editor .aime-choice-list .aime-choice {background:var(--panel);border-color:var(--line);box-shadow:none;border-radius:9px}
+.account-editor .aime-choice-list .aime-choice.selected {border-color:var(--orange);background:var(--tint);box-shadow:none}
+.account-editor .aime-choice:has(input:focus-visible) {outline-color:var(--orange-dark)}
+.account-editor .aime-modal .aime-modal-close {background:var(--paper-2);color:var(--ink);min-height:36px;padding:0;width:36px}
+
+/* Labels and values share the first row so neither offsets the slider. */
+.account-editor .range-control {
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  gap:0 12px; margin-top:12px; min-width:0;
+}
+.account-editor .range-value {font:500 14px/1.5 var(--font-ui);font-variant-numeric:tabular-nums}
+.account-editor .range-control input[type=range] {
+  --thumb:20px;
+  grid-column:1 / -1; appearance:none; -webkit-appearance:none;
+  width:100%; min-width:0; height:44px; min-height:44px;
+  border:0; padding:0; margin:0; box-shadow:none; cursor:pointer;
+  background:linear-gradient(to right, var(--orange) var(--fill),var(--line) var(--fill))
+    center / calc(100% - var(--thumb)) 5px no-repeat;
+}
+.account-editor input[type=range]::-webkit-slider-runnable-track {height:var(--thumb);background:transparent}
+.account-editor input[type=range]::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; box-sizing:border-box;
+  width:var(--thumb); height:var(--thumb); margin:0;
+  background:white; border:2px solid var(--orange); border-radius:50%; box-shadow:0 1px 3px #0002;
+}
+.account-editor input[type=range]::-moz-range-track {background:transparent}
+.account-editor input[type=range]::-moz-range-thumb {
+  box-sizing:border-box; width:var(--thumb); height:var(--thumb);
+  background:white; border:2px solid var(--orange); border-radius:50%; box-shadow:0 1px 3px #0002;
+}
+.account-editor .range-control input:focus-visible {outline:none}
+.account-editor input[type=range]:focus-visible::-webkit-slider-thumb {box-shadow:0 0 0 4px var(--tint);border-color:var(--orange-dark)}
+.account-editor input[type=range]:focus-visible::-moz-range-thumb {box-shadow:0 0 0 4px var(--tint);border-color:var(--orange-dark)}

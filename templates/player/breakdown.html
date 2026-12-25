@@ -1,0 +1,14 @@
+<section class="paper breakdown">
+  <div><span>{{t('Rating 总和')}}</span><b data-font-common>{{rating}}</b></div>
+  {% for g in groups|reverse %}
+  <details>
+    <summary class="setting"><span data-font-common>{{'BEST 15' if g.code=='B15' else 'BEST 35'}}</span>
+      <small>{{t('平均')}} {{(g.subtotal/g.rows|length)|round|int}}</small>
+      <small>{{t('合计')}} {{g.subtotal}}</small>{{glyph('arrow')}}</summary>
+    {% for r in g.rows %}<div class="row"><span>{{r.name}}</span><b>{{r.ra}}</b></div>{% endfor %}
+  </details>
+  {% endfor %}
+</section>
+{% for g in groups|reverse %}
+  <section class="rank-songs"><h2>{{'Best 15' if g.code=='B15' else 'Best 35'}}</h2><p>{{t(g.name)}}</p>{{scores(g.rows)}}</section>
+{% else %}<p class="empty-state">{{t('暂无成绩')}}</p>{% endfor %}

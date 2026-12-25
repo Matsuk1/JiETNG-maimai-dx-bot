@@ -395,7 +395,7 @@ function setAIMonitorBusy(busy) {
     button.classList.toggle('stop', busy);
     setAdminIconButtonState(button, busy ? 'Stop diagnosis' : 'Send diagnosis', false, busy ? 'stop' : 'send');
   }
-  setAIMonitorStatus(busy ? 'Checking' : 'Ready', busy);
+  setAIMonitorStatus(busy ? 'Checking' : '就绪', busy);
 }
 
 function renderAIMonitorStatus(element, text, animated) {

@@ -1,4 +1,4 @@
-"""Admin assets, backups, browser notifications and developer tokens."""
+"""Admin assets, backups and browser notifications."""
 
 import json
 import logging
@@ -20,13 +20,6 @@ from modules.config_loader import (
     DB_PASSWORD,
     DB_USER,
     VAPID_PUBLIC_KEY,
-)
-from modules.devtoken_manager import (
-    create_dev_token,
-    list_dev_tokens,
-    load_dev_tokens,
-    revoke_dev_token,
-    save_dev_tokens,
 )
 from modules.images.inputs import BACKGROUND_EXTENSIONS, MAX_ADMIN_BACKGROUND_BYTES, open_background
 from modules.notification_manager import (
@@ -95,7 +88,7 @@ def admin_backgrounds():
         return jsonify({'success': False, 'message': 'File too large (max 10MB)'}), 400
 
     stem = os.path.splitext(os.path.basename(original_name))[0]
-    if not stem or stem.startswith('.'):
+    if not stem or stem.startswith(('.', 'jietnguser_')):
         return jsonify({'success': False, 'message': 'Invalid filename'}), 400
 
     convert = ext in {'.heic', '.heif'}
@@ -218,50 +211,4 @@ def admin_remove_push_subscription():
         return jsonify({'error': 'Missing endpoint'}), 400
 
     remove_push_subscription(endpoint)
-    return jsonify({'success': True})
-
-
-# ==================== Admin DevToken Management ====================
-
-
-def admin_list_devtokens():
-    tokens = list_dev_tokens()
-    all_tokens = load_dev_tokens()
-    for token in tokens:
-        token['allowed_users_count'] = len(all_tokens.get(token['token_id'], {}).get('allowed_users', []))
-    return jsonify({'success': True, 'tokens': tokens})
-
-
-def admin_create_devtoken():
-
-    data = json_body()
-    note = data.get('note', '').strip() if data else ''
-    if not note:
-        return jsonify({'success': False, 'message': 'Note is required'})
-
-    result = create_dev_token(note, created_by='admin')
-    if result:
-        return jsonify({'success': True, 'token_id': result['token_id'], 'token': result['token']})
-    return jsonify({'success': False, 'message': 'Failed to create token'})
-
-
-def admin_update_devtoken(token_id):
-
-    data = json_body()
-    if data and data.get('revoked'):
-        if revoke_dev_token(token_id):
-            return jsonify({'success': True})
-        return jsonify({'success': False, 'message': 'Token not found'})
-
-    return jsonify({'success': False, 'message': 'No valid fields to update'})
-
-
-def admin_delete_devtoken(token_id):
-
-    tokens = load_dev_tokens()
-    if token_id not in tokens:
-        return jsonify({'success': False, 'message': 'Token not found'})
-
-    del tokens[token_id]
-    save_dev_tokens(tokens, force=True)
     return jsonify({'success': True})

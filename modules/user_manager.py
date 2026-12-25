@@ -12,7 +12,6 @@ from typing import Any, Optional
 from modules.config_loader import BG_DIR
 from modules.record_manager import delete_record
 from modules.user_db import (
-    create_user_if_missing,
     delete_user_from_db,
     get_all_user_ids,
     get_user,
@@ -59,25 +58,33 @@ def _now_string() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
-def add_user(user_id: str) -> None:
-    """Create a minimal user document without replacing an existing user."""
-    create_user_if_missing(user_id, {"created_at": _now_string()})
-
-
 def custom_background_names(user_id: str) -> list[str]:
     """The same two file slots are used for upload, selection and account deletion."""
-    return [f"jietnguser_{user_id}.webp", f"jietnguser_{user_id}_2.webp"]
+    from modules.accounts import account_id_for
+
+    aid = account_id_for(user_id)
+    if not aid:
+        return []
+    names = []
+    for suffix in ("", "_2"):
+        name = f"jietnguser_{aid}{suffix}.webp"
+        legacy = f"jietnguser_{user_id}{suffix}.webp"
+        if not os.path.isfile(os.path.join(BG_DIR, name)) and os.path.isfile(os.path.join(BG_DIR, legacy)):
+            name = legacy
+        names.append(name)
+    return names
 
 
 def delete_user(user_id: str) -> None:
     """Delete a user, score records, cached nickname, and custom background."""
+    custom_files = custom_background_names(user_id)
     delete_user_from_db(user_id)
     delete_record(user_id, recent=True)
     delete_record(user_id, recent=False)
     with nickname_cache_lock:
         nickname_cache.pop(user_id, None)
 
-    for filename in custom_background_names(user_id):
+    for filename in custom_files:
         try:
             os.remove(os.path.join(BG_DIR, filename))
         except FileNotFoundError:
@@ -95,7 +102,6 @@ def edit_user_value(
     """Set, increment, decrement, or remove one top-level user field."""
     if operation not in VALID_OPERATIONS:
         raise ValueError(f"Unsupported user edit operation: {operation}")
-    add_user(user_id)
 
     if operation == SET_VALUE:
         update_user_field(user_id, key, word)
@@ -131,15 +137,15 @@ def _cache_nickname(user_id: str, nickname: str) -> None:
         }
 
 
-def get_user_nickname(user_id: str, line_bot_api, use_cache: bool = True) -> str:
-    """Fetch a LINE display name, with a twelve-hour in-process cache."""
+def get_user_nickname(user_id: str, fetch_name, use_cache: bool = True) -> str:
+    """Fetch a client display name, with a twelve-hour in-process cache."""
     if use_cache:
         cached = _get_cached_nickname(user_id)
         if cached is not None:
             return cached
 
     try:
-        nickname = line_bot_api.get_profile(user_id).display_name
+        nickname = fetch_name()
     except Exception as exc:
         if "404" in str(exc):
             logger.warning("[User] User not found or blocked bot: user_id=%s", user_id)
@@ -167,7 +173,6 @@ def _notice_interaction(interactions: dict, notice_id: str) -> dict:
 
 def record_notice_read(user_id: str, notice_id: str) -> None:
     """Mark one notice as read without replacing unrelated user fields."""
-    add_user(user_id)
     interactions = _notice_interactions(user_id)
     interaction = _notice_interaction(interactions, notice_id)
     interaction["read"] = True

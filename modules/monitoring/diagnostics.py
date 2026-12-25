@@ -210,7 +210,7 @@ def get_business_analytics(
                 SELECT DATE(ts),
                        COUNT(DISTINCT CASE WHEN user_id IS NOT NULL THEN user_id END),
                        SUM(event_type='image_gen'),
-                       SUM(event_type='line_webhook'),
+                       SUM(event_type IN ('line_webhook','channel_command')),
                        SUM(event_type='record_export'),
                        SUM(event_type='record_import'),
                        COUNT(DISTINCT CASE WHEN event_type IN ('user_bind','user_rebind') THEN user_id END),
@@ -383,13 +383,13 @@ def query_developer_data(
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Read the user directory, permission requests, or a user's activity without an API token.
+    """Read the user directory or a user's activity without an API token.
 
-    Operations: list_users, permission_requests, or user_activity. list_users supports
+    Operations: list_users or user_activity. list_users supports
     query matching a user ID or nickname. All credentials and token-like fields are redacted.
     """
     operation = operation.strip().lower()
-    allowed_operations = {"list_users", "permission_requests", "user_activity"}
+    allowed_operations = {"list_users", "user_activity"}
     if operation not in allowed_operations:
         return {
             "error": "Unsupported operation",
@@ -487,18 +487,5 @@ def query_developer_data(
                     "recent": recent,
                 }
 
-            cursor.execute("SELECT data FROM users WHERE user_id = %s", (user_id,))
-            row = cursor.fetchone()
-        if not row:
-            return {"transport": "internal", "operation": operation, "exists": False}
-        data = json.loads(row[0]) if isinstance(row[0], str) else row[0]
-        requests_data = data.get("perm_requests", []) if isinstance(data, dict) else []
-        return {
-            "transport": "internal",
-            "operation": operation,
-            "user_id": user_id,
-            "count": len(requests_data),
-            "requests": _bounded(requests_data),
-        }
     except Exception as exc:
         return {"transport": "internal", "operation": operation, "error": _safe_error(exc)}

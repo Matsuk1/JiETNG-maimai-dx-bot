@@ -1,0 +1,24 @@
+dialog.portal-confirm {
+  width: min(360px,calc(100% - 32px)); padding: 22px; margin: auto;
+  background: var(--jietng-surface,#fffdf8); color: var(--jietng-ink-950,#20201d);
+  border-radius: 24px; border: 0; box-shadow: 0 20px 58px #26211a26; overflow-wrap: anywhere;
+}
+dialog.portal-confirm::backdrop { background: #19171655; }
+dialog.portal-confirm p { margin: 0; font: 600 16px/1.55 var(--font-ui); white-space: pre-line; }
+dialog.portal-confirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+dialog.portal-confirm button {
+  display: block; border: 0; min-height: 44px; padding: 10px 12px;
+  font: 600 14px/1.35 var(--font-ui); background: var(--portal-field,#eeeae1);
+  color: inherit; border-radius: 22px; cursor: pointer;
+}
+dialog.portal-confirm button:last-child { background: var(--jietng-ink-950,#20201d); color: var(--portal-canvas,#fffdf8); }
+.portal-failure {
+  position: fixed; z-index: 1200; inset: auto 16px calc(26px + env(safe-area-inset-bottom));
+  margin: auto; width: fit-content; max-width: min(100% - 32px,460px); border-radius: 18px;
+  background: #963626; color: white; padding: 12px 18px; font-size: 14px; line-height: 1.5;
+  text-align: center; overflow-wrap: anywhere; pointer-events: none;
+}
+@media(prefers-reduced-motion:no-preference) {
+  dialog.portal-confirm[open], .portal-failure { animation: prompt-in .19s cubic-bezier(.2,.8,.2,1); }
+  @keyframes prompt-in { from { opacity: 0; transform: translateY(8px); } }
+}

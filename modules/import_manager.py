@@ -14,7 +14,7 @@ from typing import Any
 from modules.dbpool_manager import database_cursor
 from modules.maimai_utils import get_rating_image_path
 from modules.record_manager import write_record
-from modules.user_db import get_user, save_user
+from modules.user_db import lock_user, save_user
 
 _RANK_TO_ICON = {
     "SSS+": "sssp",
@@ -134,13 +134,9 @@ def _transform_profile(profile: dict) -> dict:
     return {k: v for k, v in out.items() if v is not None}
 
 
-def import_processed_payload(user_id: str, payload: dict, source: str = "api_import") -> dict:
+def import_processed_payload(user_id: str, payload: dict, source: str = "api_import", *, revision=None) -> dict:
     if not isinstance(payload, dict):
         raise ImportValidationError("request body must be a JSON object")
-
-    user_data = get_user(user_id)
-    if not user_data:
-        raise ImportValidationError("user does not exist")
 
     records = payload.get("records")
     if not isinstance(records, dict):
@@ -162,38 +158,57 @@ def import_processed_payload(user_id: str, payload: dict, source: str = "api_imp
     best = [_transform_processed_record(item) for item in best_source] if has_best else []
     recent = [_transform_processed_record(item) for item in recent_source] if has_recent else []
 
-    version = str(
-        payload.get("maimai_version") or payload.get("version") or user_data.get("version") or "jp"
-    ).lower()
-    if version not in ("jp", "intl"):
-        version = "jp"
-
-    profile = _transform_profile(payload.get("profile") or {})
-    user_data["version"] = version
-    user_data["personal_info"] = profile
-    user_data["last_update"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    user_data.setdefault("created_at", user_data["last_update"])
-    user_data.setdefault("language", "ja")
-    user_data.setdefault("timezone", 9)
-    if user_data.get("import_only") or user_data.get("auth_type") == "import_token":
-        user_data["auth_type"] = "import_token"
-        user_data["import_only"] = True
-        user_data.setdefault("import_only_created_at", user_data.get("created_at"))
-        user_data["import_only_initialized_at"] = user_data["last_update"]
-    user_data["last_import"] = {
-        "source": source,
-        "imported_at": user_data["last_update"],
-        "schema_version": payload.get("schema_version"),
-        "profile": profile,
-        "best_count": len(best) if has_best else None,
-        "recent_count": len(recent) if has_recent else None,
-    }
     with database_cursor(write=True) as (_, cursor):
+        user_data = lock_user(cursor, user_id)
+        if not user_data or (revision is not None and revision != user_data.get("game_revision", "legacy")):
+            raise ImportValidationError("game account changed")
+        if source.startswith("import_token:") and not any(
+            token.get("token_id") == source.partition(":")[2] and not token.get("revoked")
+            for token in user_data.get("import_tokens", [])
+        ):
+            raise ImportValidationError("import token revoked")
+
+        version = str(
+            payload.get("maimai_version") or payload.get("version") or user_data.get("version") or "jp"
+        ).lower()
+        if version not in ("jp", "intl"):
+            version = "jp"
+
+        profile = _transform_profile(payload.get("profile") or {})
+        user_data["version"] = version
+        user_data["personal_info"] = profile
+        user_data["last_update"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        user_data.setdefault("created_at", user_data["last_update"])
+        user_data.setdefault("language", "ja")
+        user_data.setdefault("timezone", 9)
+        if user_data.get("import_only") or user_data.get("auth_type") == "import_token":
+            user_data["auth_type"] = "import_token"
+            user_data["import_only"] = True
+            user_data.setdefault("import_only_created_at", user_data.get("created_at"))
+            user_data["import_only_initialized_at"] = user_data["last_update"]
+        user_data["last_import"] = {
+            "source": source,
+            "imported_at": user_data["last_update"],
+            "schema_version": payload.get("schema_version"),
+            "profile": profile,
+            "best_count": len(best) if has_best else None,
+            "recent_count": len(recent) if has_recent else None,
+        }
         if has_best:
             write_record(user_id, best, recent=False, cursor=cursor)
         if has_recent:
+            for item, source_row in zip(recent, recent_source, strict=True):
+                item.update(
+                    played_at=source_row.get("played_at") or source_row.get("playedAt"),
+                    playlog_id=source_row.get("playlog_id") or source_row.get("playlogId"),
+                    track=source_row.get("track"),
+                )
             write_record(user_id, recent, recent=True, cursor=cursor)
         save_user(user_id, user_data, cursor=cursor, raise_on_error=True)
+        if revision is not None:
+            from modules.platform.store import remember_rating
+
+            remember_rating(user_id, profile.get("rating"), cursor=cursor)
 
     return {
         "best_count": len(best) if has_best else None,

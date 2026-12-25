@@ -15,9 +15,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable
 
-from linebot.v3.messaging import TextMessage
-
 from modules.commands.command_router import Command, CommandContext, Exact, Matcher, Prefix, Regex
+from modules.messages.results import text_message
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +45,8 @@ class PluginAPI:
         self.plugin_name = plugin_name
         self._registry = registry
 
-    def text(self, value: str) -> TextMessage:
-        return TextMessage(text=str(value))
+    def text(self, value: str) -> dict:
+        return text_message(text=str(value))
 
     def command(
         self,
@@ -166,7 +165,7 @@ def _wrap_handler(handler: PluginHandler, api: PluginAPI) -> Callable[[Any], Any
             return handler(ctx, api) if accepts_api else handler(ctx)
         except Exception:
             logger.exception("[Plugin] command failed: plugin=%s", api.plugin_name)
-            return TextMessage(text="插件命令执行失败，请稍后再试。")
+            return text_message(text="插件命令执行失败，请稍后再试。")
 
     return run
 
@@ -196,13 +195,7 @@ def _wrap_session_handler(
 
 
 def _source_id(ctx: CommandContext) -> str:
-    if ctx.source_type == "group":
-        value = getattr(ctx.event.source, "group_id", None)
-    elif ctx.source_type == "room":
-        value = getattr(ctx.event.source, "room_id", None)
-    else:
-        value = ctx.user_id
-    return str(value or ctx.user_id)
+    return ctx.event.conversation or ctx.user_id
 
 
 def _session_key(ctx: CommandContext, scope: SessionScope) -> tuple[str, str]:
@@ -261,7 +254,7 @@ def dispatch_plugin_session(ctx: CommandContext) -> Any:
                 scope,
             )
             session.end()
-            return TextMessage(text="插件会话执行失败，已自动结束。")
+            return text_message(text="插件会话执行失败，已自动结束。")
     return None
 
 

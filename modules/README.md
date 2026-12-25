@@ -9,17 +9,17 @@
 | 需要修改的功能 | 对应文件 |
 | --- | --- |
 | Flask 初始化、路由、CSRF、安全响应头及服务注入 | `application.py` |
-| LINE Webhook 签名校验及事件注册 | `api/line_webhook.py` |
-| 文本、位置、关注、退订和入群消息 | `messages/events.py` |
-| 按钮操作、权限申请、公告投票 | `messages/postback.py` |
+| LINE Webhook 签名校验及事件注册 | `../gateways/line.py` |
+| 文本、位置和退订 | `platform/commands.py`、`messages/events.py` |
+| 按钮操作、公告投票 | `messages/actions.py` |
 | 新增命令、别名、优先级、队列和 @ 查询策略 | `commands/registry.py` |
 | 命令上下文、帮助、访问控制、限流和派发 | `commands/dispatch.py` |
 | 同步回复与图片命令 | `commands/handlers.py` |
 | 成绩识别、裁切和手动校正 | `commands/recognition.py` |
 | 好友、单曲成绩、用户及后台同步任务 | `commands/web_tasks.py` |
-| SEGA 账号验证和 LINE、开发者 API 共用的成绩同步 | `maimai_sync.py` |
-| LINE 素材下载、已读、加载动画和昵称 | `line_client.py` |
-| 页面入口、绑定、设置、文件下载 | `api/liff.py`、`api/account.py`、`api/settings.py`、`api/public_files.py` |
+| SEGA 账号验证和 各平台与 OAuth API 共用的成绩同步 | `maimai_sync.py` |
+| LINE 素材下载、已读、加载动画和昵称 | `../gateways/line.py`、`clients/line/delivery.py`、`clients/line/profile.py` |
+| 页面入口、绑定、设置、文件下载 | `../gateways/line.py`、`platform/actions.py`、`api/account.py`、`api/settings.py`、`api/public_files.py` |
 
 文本先处理提及过滤和空白字符，再尝试手动校正、识图和插件会话。其余文本去掉可选的前导斜杠后进入通用派发。按钮先处理投票及专用操作，未命中时进入同一个命令派发器。帮助优先于普通命令，注册顺序为前置插件、内置命令、后置插件。第一条匹配的命令决定是否允许执行，权限拒绝时停止匹配。
 
@@ -29,7 +29,7 @@
 
 `task_runtime.py` 负责限流、跟踪入队、执行超时和完成记录。队列已满时撤销该次跟踪。任务超过 120 秒会记为超时，实际执行线程退出后才释放并发名额。`runtime/status.py` 为状态命令和后台概览读取同一组队列及计数器。队列、插件、API 服务配置和统计按进程共享，多次创建 Flask 应用不会创建新的工作线程。
 
-`tests/test_application.py` 用本地签名请求覆盖 LINE SDK 到队列的调用路径，并验证 CSRF、队列回退、入口和启动顺序。修改入口或分发规则后可先运行 `.venv/bin/python -m pytest -q tests/test_application.py tests/test_command_access.py`。
+`tests/test_application.py` 用本地签名请求覆盖 独立网关到内核队列的调用路径，并验证 CSRF、队列回退、入口和启动顺序。修改入口或分发规则后可先运行 `.venv/bin/python -m pytest -q tests/test_application.py tests/test_command_access.py`。
 
 ## 图片：`images/`
 
@@ -45,7 +45,7 @@
 | `cache.py` | 封面及图标下载缓存 |
 | `upload.py` | 图片编码、上传和过期清理 |
 
-难度颜色统一来自 `score_rules.py`。模板仍在仓库根目录的 `templates/images/`，图片资源路径没有迁移。
+难度颜色统一来自 `../shared/score_rules.py`。模板仍在仓库根目录的 `templates/images/`，图片资源路径没有迁移。
 
 ## 成绩识别：`score_recognition/`
 
@@ -58,23 +58,22 @@
 | 字段识别、PaddleOCR 调用、文本解析 | `ocr.py`、`ocr_engine.py`、`ocr_text.py` |
 | 判定表网格定位与读取 | `judgement_grid.py`、`judgement_reader.py` |
 | 判定候选推算、谱面匹配与校验修复 | `judgement_inference.py`、`judgement_validation.py` |
-| 结果变体、错误类型和对外展示 | `results.py`、`presentation.py` |
+| 结果变体、错误类型和对外展示 | `results.py`、`../messages/results.py` |
 
 判定表先整表识别，再对缺失行执行分列或单元格重试。照片布局出现裁切、OCR 异常或最终校验失败时，用同一原图重试一次 DX NET 截图路径。已识别为 DX NET 的输入直接进入后续处理。修复只修改候选副本。
 
-HTTP 路由仍在 `api/score_api.py`。通用评分规则和计算继续由 `score_rules.py`、`score_calculator.py` 负责。
+OAuth 识别接口通过 `platform/player_api.py` 处理。通用评分规则和计算继续由 `../shared/score_rules.py`、`score_calculator.py` 负责。
 
 完整成绩识别先走本地定位、OCR 和校验。定位/裁切/引擎异常，或校验未通过且没有本地补全候选时，才使用已启用 AI Monitor 的 Codex 登录尝试一次原图识别。Codex OCR 沿用后台诊断的模型配置（`JIETNG_CODEX_MODEL` 或 `ai_monitor.model`）；未指定时两者都使用 Codex 默认模型，不单独覆盖推理强度。Codex OCR 使用独立临时会话，不启用后台 MCP、网页或 shell 工具；结果必须再次通过谱面和达成率校验。未登录、不可用或结果不合格时保留原错误/手动修正流程。仅歌名识别、手动 `fix-rcd` 和裁切预览不触发保底。
 
 歌名搜索、OCR 错字与滚动标题匹配统一放在 `song_matcher.py`，识别入口直接调用，不保留转发包装。
 
-## LINE 消息：`messages/`
+## 跨平台命令和展示
 
-- `layout.py`：公共 Flex 布局、颜色、按钮、表头和统计卡片。只有生成帮助文档链接时才读取服务配置。
-- `scores.py`：成绩识别详情和候选结果轮播。先准备展示数据，再分别构建表头、判定表、扣分、BREAK 和验证提示，最后组装消息；各阶段直接返回自己的内容，不修改输入结果。
-- `service.py` 生成账号操作、欢迎、状态和导出卡片。`profiles.py` 生成用户资料、好友、排名、同步结果和运行统计。
-- `notices.py` 生成公告、提示、广告和曲库更新通知。`songs.py` 处理曲目搜索、分页、快捷回复与 Rating 列表。
-- `calculation.py` 组装单卡与轮播共用的判定扣分和容错行。`text.py` 提供消息文案与多语言目录。
+- [客户端接口](../docs/channels-v3.md) 定义命令、操作、位置、附件和任务领取协议。`platform/commands.py` 负责渠道认证、当前档案和请求校验。后台任务继承调用端和语言。
+- `messages/results.py` 只投影展示所需的字段。`messages/replies.py` 处理私聊附加内容和一次性异步结果。内核不生成客户端卡片，不接收平台回复令牌。
+- `../gateways/commands.py` 解析客户端操作并领取结果。`../gateways/cards/render.py` 将结构化结果渲染成 LINE Flex。玩家中心和菜单分别由 `line_ui.py`、`menus.py` 处理。QQ 键盘和图文降级使用 `qq_ui.py` 和 `qq.py`，通用文本使用 `plain.py`，启动时无需加载 LINE 代码。
+- `clients/line/` 仅负责按账号映射调用可选的网关回调，例如昵称、头像、素材、加载状态和推送。语种目录和判定规则分别位于 `../shared/catalog.py`、`../shared/score_rules.py`。
 
 ## maimai 数据与曲库
 
@@ -85,14 +84,14 @@ HTTP 路由仍在 `api/score_api.py`。通用评分规则和计算继续由 `sco
 | HTTP 会话、页面请求和维护状态 | `maimai/transport.py` |
 | 玩家、好友和共用成绩字段 | `maimai/records.py`、`maimai/friends.py`、`maimai/charts.py` |
 | 附近店铺 | `maimai/stores.py` |
-| 官网等级和版本列表 | `maimai/catalog.py` |
+| 官网版本列表 | `maimai/catalog.py` |
 | 曲库下载、合并与每周更新 | `dxdata_manager.py` |
-| 定数与版本比对 | `catalog/audit.py` |
+| 地区版本比对 | `catalog/audit.py` |
 | 检查任务、报告保存和校正 | `catalog/checks.py` |
 
 ## 管理后台与诊断
 
-`api/admin_api.py` 负责路由注册、管理员认证、会话和服务注入。用户编辑放在 `api/admin_users.py`，公告、投票和提示放在 `api/admin_content.py`，备份、背景、通知和令牌放在 `api/admin_operations.py`。诊断任务的所有权、取消和结果查询由 `api/admin_monitor.py` 管理。
+`api/admin_api.py` 负责路由注册、管理员认证、会话和服务注入。用户编辑放在 `api/admin_users.py`，公告、投票和提示放在 `api/admin_content.py`，备份、背景和通知放在 `api/admin_operations.py`。诊断任务的所有权、取消和结果查询由 `api/admin_monitor.py` 管理。
 
 `monitoring/codex_agent.py` 管理进程和会话。`codex_response.py` 解析回复，`codex_media.py` 管理图片。`mcp_server.py` 集中注册工具及其读写属性。运行诊断、文件处理和服务操作分别在 `diagnostics.py`、`file_tools.py`、`service_tools.py` 中实现，工具共用 `tool_policy.py` 的输出限制和脱敏逻辑。
 

@@ -10,8 +10,8 @@ from io import BytesIO
 from flask import Blueprint, current_app, jsonify, request, send_file
 
 from modules.api.api_auth import maimai_session_cors
-from modules.image_orchestrator import generate_profile
 from modules.images.composition import compose_images
+from modules.images.profile import generate_profile
 from modules.images.records import generate_records_picture
 from modules.images.upload import _encode_jpeg
 from modules.maimai.records import get_maimai_info, get_maimai_records
@@ -46,6 +46,7 @@ def _compose_score_card(user_info, up, down, title, ver, details, timezone_offse
 
 
 DEMO_CORS_DEFAULT_ORIGINS = {
+    "https://jietng.org",
     "https://jietng.matsuk1.com",
     "https://my-aime-webpage.pages.dev",
     "https://maiscore.matsuk1.com",

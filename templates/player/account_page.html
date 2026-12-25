@@ -1,0 +1,37 @@
+{% extends 'player/base.html' %}
+{% block before_styles %}
+<meta name="referrer" content="origin">
+<link rel="stylesheet" href="/static/ui-system.css?v=20261105-2">
+<link rel="stylesheet" href="/static/user-portal.css?v=20261224-4">
+{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/account-editor.css?v=2">
+{% block editor_styles %}{% endblock %}
+{% endblock %}
+{% block body %}
+<div class="shell rec-layer signed account-editor">
+  {{frame(menu,'settings',nav.parent)}}
+  <main class="rec-page page-settings user-portal {{'portal-settings-page' if editor=='settings' else 'portal-form-page'}}">
+    <script>
+      const portalHeader = {{ nav | tojson }};
+      const portalBack = document.querySelector('.go-back');
+      function updatePortalHeader(lang) {
+        const title = portalHeader.title[lang] || portalHeader.title.en;
+        document.title = title + ' · JiETNG';
+        document.querySelector('.topbar h1').textContent = title;
+        portalBack.setAttribute('aria-label', portalHeader.back[lang] || portalHeader.back.en);
+      }
+      document.querySelector('.topbar').addEventListener('click', async event => {
+        const link = event.target.closest('a');
+        if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const save = document.querySelector('.editor-actions button');
+        if (save?.disabled || document.querySelector('form[data-busy],form[inert],#submit-btn[aria-busy=true]')) return;
+        if (save?.classList.contains('visible') && !(await portalUI.discard())) return;
+        location.replace(link.href);
+      });
+    </script>
+    {% block editor_content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

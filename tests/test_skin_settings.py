@@ -3,7 +3,7 @@
 import asyncio
 import os
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from flask import Flask
 from PIL import Image
@@ -29,14 +29,13 @@ def settings_app(tmp_path, monkeypatch):
     )
     from modules.api import settings
 
+    monkeypatch.setattr("modules.accounts.account_id_for", lambda uid: "ac91a8bc-44b8-440e-9e79-68580363ef95")
+
     monkeypatch.setattr(settings, "get_user_id_from_settings_token", lambda token: "user")
     monkeypatch.setattr(settings, "user_exists", lambda uid: True)
     monkeypatch.setattr(settings, "get_user", lambda uid: user)
     monkeypatch.setattr(settings, "BG_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "edit_user_value", lambda uid, key, value: user.update({key: value}))
-    monkeypatch.setattr(settings, "link_bound_rich_menu", Mock())
-    monkeypatch.setattr(settings, "load_dev_tokens", lambda: {})
-    monkeypatch.setattr(settings, "generate_perm_token", lambda uid: "permission")
     monkeypatch.setattr(settings, "list_import_tokens", lambda uid: [])
     app.add_url_rule('/linebot/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
     return app, user
@@ -60,7 +59,7 @@ def test_settings_roundtrip_and_invalid_skin_fallback(tmp_path, monkeypatch):
     assert user['image_skin'] == 'glass'
     assert user['bg_files'] == ['sample.png'] and user['bg_blur'] == 12
     html = client.get('/linebot/settings?token=test').get_data(as_text=True)
-    assert 'value="glass" data-uses-background="true" selected' in html
+    assert 'value="glass" data-uses-background="true" checked' in html
     assert 'id="import-token-create-btn"' in html
     assert 'portal-icon-action' in html
     assert 'class="token-generate-icon"' in html
@@ -147,7 +146,7 @@ def test_skin_translations_on_initial_load_without_interaction(tmp_path, monkeyp
         browser = playwright.chromium.launch()
         from itertools import product
 
-        for language, skin in product(['en', 'ja', 'zh', 'zh-tw'], ['origin', 'glass']):
+        for language, skin in product(['en', 'ja', 'zh', 'zh-tw', 'ko'], ['origin', 'glass']):
             user['image_skin'] = skin
             page = browser.new_page()
             page.route('**/*', lambda route: route.abort())
@@ -155,18 +154,67 @@ def test_skin_translations_on_initial_load_without_interaction(tmp_path, monkeyp
             html = client.get('/linebot/settings?token=test').get_data(as_text=True)
             page.set_content(html, wait_until='domcontentloaded')
             # set_content uses about:blank and the request route intentionally blocks network access.
-            for sheet in ("ui-system.css", "user-portal.css"):
+            for sheet in (
+                "ui-system.css",
+                "user-portal.css",
+                "noteshub/base.css",
+                "noteshub/jp-records.css",
+                "player.css",
+                "console.css",
+                "account-editor.css",
+            ):
                 page.add_style_tag(path=ROOT / "assets" / sheet)
             expected = translations[language]
             assert page.locator('#skin-section-title').inner_text() == expected['skinSection']
-            assert page.locator('#label-image-skin').inner_text() == expected['labelSkin']
             hint = "skinBackgroundHint" if skin == "glass" else "skinNoBackgroundHint"
-            assert page.locator('#image_skin').input_value() == skin
+            assert page.locator('input[name=image_skin]:checked').input_value() == skin
             assert page.locator('#skin-background-note').inner_text() == expected[hint]
-            assert (
-                page.locator('#image_skin optgroup').first.get_attribute('label')
-                == expected['skinUsesBackground']
-            )
             assert page.locator('#submit-btn').is_hidden()
+            assert page.locator('#bg-toggle-row').is_visible() == (skin == 'glass')
+            assert page.locator('#bg-settings-area').is_visible() == (skin == 'glass')
+            if skin == 'glass' and language == 'zh':
+                for width in (390, 1220):
+                    page.set_viewport_size(dict(width=width, height=900))
+                    heading = page.locator(".topbar h1").bounding_box()
+                    center = heading["x"] + heading["width"] / 2
+                    for field in ("blur", "overlay"):
+                        slider = page.locator(f"#bg_{field}")
+                        rect = slider.bounding_box()
+                        assert abs(rect["x"] + rect["width"] / 2 - center) < 1
+                        initial = slider.input_value()
+                        maximum = int(slider.get_attribute("max"))
+                        for percent in (0, 50, 100):
+                            value = str(maximum * percent // 100)
+                            slider.fill(value)
+                            assert slider.evaluate("el => el.style.getPropertyValue('--fill')") == f"{percent}%"
+                            assert page.locator(f"#bg-{field}-value").inner_text() == value
+                        slider.fill(initial)
+            other = 'origin' if skin == 'glass' else 'glass'
+            page.locator(f'input[name=image_skin][value={other}]').check()
+            assert page.locator('#bg-toggle-row').is_visible() == (other == 'glass')
+            assert page.locator('#bg-settings-area').is_visible() == (other == 'glass')
+            assert page.locator('#bg_enabled_hidden').input_value() == '1'
+            assert page.locator('#bg_files_input').input_value() == 'sample.png'
+            assert page.locator('#submit-btn').is_visible()
+            page.locator(f'input[name=image_skin][value={skin}]').check()
+            page.wait_for_selector('#submit-btn', state='hidden')
             page.close()
         browser.close()
+
+
+def test_account_settings_navigation_uses_known_entries_and_parents(tmp_path, monkeypatch):
+    app, _ = settings_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    for source, origin, entry, title, parent in [
+        ('player', 'profiles', 'imports', '管理导入', '/player/security'),
+        ('player', 'security', 'preferences', '偏好设置', '/player/security'),
+        ('player', '//example.org', 'connect', '设置', '/player/security'),
+        ('line', 'profiles', 'preferences', '设置', '/'),
+    ]:
+        html = client.get(
+            '/linebot/settings',
+            query_string=dict(token='test', source=source, from_page=origin, entry=entry),
+        ).get_data(as_text=True)
+        assert f'<h1>{title}</h1>' in html
+        assert f'class="go-back" href="{parent}"' in html
+        assert 'id="desk-menu"' in html and 'aria-current="page" href="/player/settings"' in html

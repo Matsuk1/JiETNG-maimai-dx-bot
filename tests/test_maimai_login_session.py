@@ -1,6 +1,6 @@
 import asyncio
 from http.cookies import SimpleCookie
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -187,8 +187,75 @@ def test_rate_limit_reaches_binding_and_sync_user_message(monkeypatch):
     assert asyncio.run(maimai_sync.process_sega_credentials("user", "id", "pwd")) == "RATE_LIMITED"
     result = asyncio.run(maimai_sync.sync_maimai_user_data("user"))
     assert result["success"] is False and result["status_code"] == 429
-    message = asyncio.run(maimai_sync.maimai_update("user"))
-    assert '触发了日服登录速率限制' in message.text
+    from modules.commands import web_tasks
+    message = asyncio.run(web_tasks.maimai_update("user"))
+    assert '触发了日服登录速率限制' in message['text']
+
+
+@pytest.mark.parametrize("case", ["bind", "rebind", "failed_save", "timeout", "partial", "changed"])
+def test_saved_binding_syncs_once_with_verified_card(monkeypatch, case):
+    from contextlib import nullcontext
+
+    from modules import maimai_sync as sync
+    from modules.platform import store
+
+    cookies = {"session": "fixture"}
+    saved = {}
+    monkeypatch.setattr(sync, "login_to_maimai", AsyncMock(return_value=cookies))
+    monkeypatch.setattr(sync.aiohttp, "TCPConnector", lambda **kwargs: None)
+    monkeypatch.setattr(sync.aiohttp, "ClientSession", lambda **kwargs: Session(None))
+    monkeypatch.setattr(sync, "fetch_dom", AsyncMock(return_value=object()))
+
+    original = "previous" if case == "rebind" else "legacy"
+
+    def save(uid, fields, *, revision):
+        assert revision == original and fields["game_revision"] != revision
+        if case == "failed_save":
+            return False
+        saved.update(fields)
+        return True
+
+    monkeypatch.setattr(sync, "update_user_fields", save)
+    cursor = Mock()
+    monkeypatch.setattr(sync, "database_cursor", lambda **kw: nullcontext((None, cursor)))
+    monkeypatch.setattr(sync, "lock_user", lambda cur, uid: dict(saved, game_revision="new") if case == "changed" else dict(saved))
+    monkeypatch.setattr(sync, "save_user", Mock())
+    monkeypatch.setattr(sync, "write_record", Mock())
+    monkeypatch.setattr(store, "remember_rating", Mock())
+    monkeypatch.setattr(sync, "get_maimai_info", AsyncMock(return_value={"rating": 15200}))
+    monkeypatch.setattr(sync, "get_maimai_records", AsyncMock(return_value=["best"]))
+    monkeypatch.setattr(sync, "get_recent_records", AsyncMock(
+        return_value=[] if case == "partial" else ["recent"],
+        side_effect=TimeoutError if case == "timeout" else None,
+    ))
+
+    result = asyncio.run(sync.process_sega_credentials(
+        "user", "id", "pwd", ver="intl", aime=2, revision=original
+    ))
+    sync.login_to_maimai.assert_awaited_once_with("id", "pwd", ver="intl", aime=2)
+    if case == "failed_save":
+        assert result == "SAVE_FAILED" and not saved
+    else:
+        assert saved["aime"] == 2 and saved["version"] == "intl"
+        if case in ("bind", "rebind"):
+            assert result is True
+        else:
+            assert result == "SYNC_INCOMPLETE"
+    for fetch in (sync.get_maimai_info, sync.get_maimai_records, sync.get_recent_records):
+        if case == "failed_save":
+            fetch.assert_not_awaited()
+        else:
+            fetch.assert_awaited_once_with(cookies, "intl")
+    if case in ("bind", "rebind"):
+        assert sync.write_record.call_count == 2
+        sync.write_record.assert_any_call("user", ["best"], cursor=cursor)
+        sync.write_record.assert_any_call("user", ["recent"], recent=True, cursor=cursor)
+        store.remember_rating.assert_called_once_with("user", 15200, cursor=cursor)
+        assert sync.save_user.call_args.args[1]["last_update"]
+    else:
+        sync.write_record.assert_not_called()
+        sync.save_user.assert_not_called()
+        store.remember_rating.assert_not_called()
 
 
 @pytest.mark.parametrize("phase", ["login", "fetch"])

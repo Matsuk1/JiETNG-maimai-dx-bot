@@ -11,7 +11,6 @@ import psutil
 from modules.config_loader import DXDATA_FILE, PORT, read_dxdata
 from modules.event_tracker import get_business_stats
 from modules.memory_manager import get_process_memory_stats
-from modules.messages.profiles import generate_bot_status_flex
 from modules.runtime.workers import (
     MAX_QUEUE_SIZE,
     image_queries,
@@ -33,7 +32,7 @@ def _uptime() -> str:
     return f"{elapsed.days}d {hours}h {remainder // 60}m"
 
 
-def get_bot_status(user_id):
+def bot_status_data(user_id):
     # 用户版本（影响读哪份 dxdata）
     ver = get_user_field(user_id, "version", "jp") if user_id else "jp"
 
@@ -52,7 +51,7 @@ def get_bot_status(user_id):
     bs = get_business_stats()
     tasks_today = bs.get("today_image_calls", 0) + bs.get("today_sync_cmd_calls", 0)
 
-    return generate_bot_status_flex(
+    return dict(
         uptime_str=_uptime(),
         image_queue_size=image_tasks.queue.qsize() + image_queries.queue.qsize(),
         web_queue_size=web_tasks.queue.qsize(),

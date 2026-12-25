@@ -1,17 +1,12 @@
-"""Process-wide LINE and admin task lanes, completion counters and error replies."""
+"""Process-wide shared task lanes, completion counters and error replies."""
 
 import logging
 import os
 import queue
 import threading
 
-from modules.i18n import language_catalog
-from modules.line_client import configuration, resolve_nickname, show_loading
-from modules.line_messenger import notify_admins_error, notify_on_error, smart_reply
-from modules.maimai.transport import MaimaiServiceTimeout
-from modules.messages.service import generate_status_flex
-from modules.messages.text import access_error, system_error
-from modules.task_runtime import TaskOutcome, enqueue_tracked, execute_task, queue_worker
+from modules.runtime.errors import notify_admins_error, notify_on_error
+from modules.task_runtime import TaskOutcome, execute_task, queue_worker
 
 logger = logging.getLogger(__name__)
 
@@ -51,39 +46,6 @@ def task_counts():
         return dict(STATS)
 
 
-def _handle_task_error(func, error, context, traceback_text):
-    is_maimai_service_timeout = isinstance(error, MaimaiServiceTimeout)
-    if not is_maimai_service_timeout:
-        notify_admins_error(
-            error_title=f"Task Execution Failed: {func.__name__}",
-            error_details=f"{type(error).__name__}: {error}\n\n{traceback_text}",
-            context={"Task": func.__name__, "Error Type": type(error).__name__},
-            user_id=context.user_id,
-        )
-    if context.user_id and context.reply_token:
-        try:
-            reply = (
-                generate_status_flex(
-                    language_catalog("main.query_failed_title"),
-                    language_catalog("main.maimai_service_busy_body"),
-                    context.user_id,
-                    tone="danger",
-                )
-                if is_maimai_service_timeout
-                else system_error(context.user_id)
-            )
-            smart_reply(
-                context.user_id,
-                context.reply_token,
-                reply,
-                configuration,
-                addition=False,
-                source_type=context.source_type,
-            )
-        except Exception as exc:
-            logger.warning("[Task] Error reply failed: user_id=%s error=%s", context.user_id, exc)
-
-
 def _complete_task(func, outcome: TaskOutcome):
     with stats_lock:
         STATS["tasks_processed"] += 1
@@ -100,8 +62,19 @@ def _complete_task(func, outcome: TaskOutcome):
         )
 
 
+def _report_failure(func, error, context, traceback_text):
+    notify_admins_error(
+        error_title=f"Task Execution Failed: {func.__name__}",
+        error_details=f"{type(error).__name__}: {error}\n{traceback_text}",
+        context={"Task": func.__name__},
+        user_id=context.user_id,
+    )
+
+
 def _execute_queued_task(item, semaphore):
-    func, args, task_id = item if len(item) == 3 else (*item, None)
+    func, args, *options = item
+    task_id = options[0] if options else None
+    on_error = options[1] if len(options) > 1 else _report_failure
     execute_task(
         func,
         args,
@@ -112,7 +85,7 @@ def _execute_queued_task(item, semaphore):
         max_completed=MAX_COMPLETED_TASKS,
         timeout=TASK_TIMEOUT_SECONDS,
         logger=logger,
-        on_error=_handle_task_error,
+        on_error=on_error,
         on_complete=_complete_task,
     )
 
@@ -167,29 +140,3 @@ def start_workers():
         image_queries.concurrency,
         web_tasks.concurrency,
     )
-
-
-def enqueue_line_task(lane: TaskLane, event, name: str, func, args: tuple) -> None:
-    """Keep queue tracking, loading feedback and overload replies consistent across LINE commands."""
-    user_id = event.source.user_id
-    try:
-        enqueue_tracked(
-            lane.queue,
-            func,
-            args,
-            lane=lane.name,
-            name=name,
-            user_id=user_id,
-            nickname=resolve_nickname(user_id, use_cache=True),
-            tracking=task_tracking,
-            lock=task_tracking_lock,
-            before_put=lambda: show_loading(user_id),
-        )
-    except queue.Full:
-        smart_reply(
-            user_id,
-            event.reply_token,
-            access_error(user_id),
-            configuration,
-            source_type=getattr(event.source, "type", "user"),
-        )

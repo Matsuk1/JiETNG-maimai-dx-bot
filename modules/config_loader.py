@@ -19,13 +19,13 @@ DEFAULT_CONFIG = {
     "record_database": {"host": "localhost", "user": "root", "password": "", "database": "maimai_records"},
     "urls": {
         "line_adding": "",
-        "support_page": "https://github.com/Matsuk1/JiETNG/blob/main/COMMANDS.md",
+        "support_page": "https://jietng.org/guide/getting-started",
         "dxdata": [
             "https://dp4p6x0xfi5o9.cloudfront.net/maimai/data.json",
             "https://raw.githubusercontent.com/gekichumai/dxrating/refs/heads/main/packages/dxdata/dxdata.json",
         ],
     },
-    "line_channel": {"account_id": "", "access_token": "", "secret": ""},
+    "line_channel": {"account_id": ""},
     "liff": {"enabled": False, "id": ""},
     "rich_menu": {
         "enabled": False,
@@ -144,7 +144,6 @@ INTL_OVERRIDE_FILE = "./data/dxdata/intl_override.csv"
 JP_OVERRIDE_FILE = "./data/dxdata/jp_override.csv"
 NOTICE_FILE = "./data/notice.json"
 TIP_AD_FILE = "./data/tip_ad.json"
-DEV_TOKENS_FILE = "./data/dev_tokens.json"
 
 BACKUP_DIR = "./data/backup"
 IMG_DIR = "./data/images"
@@ -175,22 +174,14 @@ DB_PASSWORD = RECORD_DATABASE["password"]
 DB_NAME = RECORD_DATABASE["database"]
 
 URLS = _config["urls"]
-LINE_ADDING_URL = URLS["line_adding"]
 SUPPORT_PAGE = URLS["support_page"]
 DXDATA_URL = URLS["dxdata"]
 
-LINE_CHANNEL = _config["line_channel"]
-LINE_ACCOUNT_ID = LINE_CHANNEL["account_id"]
-LINE_CHANNEL_ACCESS_TOKEN = LINE_CHANNEL["access_token"]
-LINE_CHANNEL_SECRET = LINE_CHANNEL["secret"]
+LINE_ACCOUNT_ID = _config.get("line_channel", {}).get("account_id", "")
 
 LIFF_CONFIG = _config.get("liff", {})
 LIFF_ID = str(LIFF_CONFIG.get("id", "")).strip()
 LIFF_ENABLED = bool(LIFF_CONFIG.get("enabled", False) and LIFF_ID)
-LIFF_CHANNEL_ID = str(LIFF_CONFIG.get("channel_id", "")).strip()
-if not LIFF_CHANNEL_ID and "-" in LIFF_ID:
-    LIFF_CHANNEL_ID = LIFF_ID.split("-", 1)[0]
-
 RICH_MENU = _config.get("rich_menu", {})
 RICH_MENU_ENABLED = bool(RICH_MENU.get("enabled", False))
 RICH_MENU_UNBOUND_ID = RICH_MENU.get("unbound_id", "")
@@ -337,7 +328,9 @@ def read_dxdata(ver="jp", *, include_generated=True, include_manual=True):
             mtimes.append((stat.st_mtime_ns, stat.st_size, stat.st_ino))
         except OSError:
             mtimes.append(0.0)
-    mtimes = tuple(mtimes)
+    from modules.catalog import noteshub
+    source = noteshub.constant_source() if include_generated else None
+    mtimes = tuple(mtimes)+(source,)
 
     # Key by the files actually loaded, so unknown region names cannot retain
     # duplicate copies of the entire Japanese catalog.
@@ -356,12 +349,18 @@ def read_dxdata(ver="jp", *, include_generated=True, include_manual=True):
     # Generated corrections are region-specific; hand-written overrides win.
     if include_generated:
         apply_override(songs, AUTO_OVERRIDE_FILE)
-        apply_override(songs, generated_file)
+        if os.path.isfile(generated_file):
+            with open(generated_file,encoding="utf-8") as stream:
+                apply_override_rows(songs,(r for r in csv.reader(stream) if len(r)==4 and r[2]=="version"))
 
     # 通用 override（所有版本生效）
     if include_manual:
         apply_override(songs, OVERRIDE_FILE)
 
+    if source:
+        noteshub.apply_constants(songs, region, source)
+    if include_generated:
+        songs = noteshub.public_catalog(songs, region, source)
     versions = list(dxdata_file['versions'])
 
     with _dxdata_cache_lock:
@@ -371,7 +370,8 @@ def read_dxdata(ver="jp", *, include_generated=True, include_manual=True):
 
 def load_user():
     """初始化用户表"""
-    from modules.user_db import init_users_table, migrate_legacy_image_skins
+    from modules.accounts import migrate_accounts
+    from modules.user_db import init_users_table
 
     init_users_table()
-    migrate_legacy_image_skins()
+    migrate_accounts()

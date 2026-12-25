@@ -1,0 +1,4 @@
+page{background:#f4f1e9;color:#20201d}.page{padding:36rpx}image{width:96rpx;height:96rpx}.actions,.input{display:flex;flex-wrap:wrap;margin:28rpx 0;gap:12rpx;align-items:center}.page button{background:#20201d;color:#fff;width:auto;margin:0;font-size:26rpx;line-height:2.8;border-radius:48rpx;padding:0 28rpx}input,text{background:#fffdf8;border-radius:32rpx;padding:22rpx;font-size:28rpx}input{flex:1}text{display:block;word-break:break-all;line-height:1.8}
+.locale-0,.locale-0 button,.locale-0 input,.locale-0 text{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+
+.result{width:100%;border-radius:24rpx;margin-bottom:16rpx}

@@ -21,8 +21,8 @@
   const basePath = "/maimai-mobile";
   const baseUrl = `${location.origin}${basePath}`;
   const version = host === "maimaidx-eng.com" ? "intl" : "jp";
-  const imageApiUrl = window.JIETNG_SESSION_IMAGE_API || "https://jietng-endpoint.matsuk1.com/api/web/session-image";
-  const importApiUrl = window.JIETNG_IMPORT_API || "https://jietng-endpoint.matsuk1.com/api/v2/import/records";
+  const imageApiUrl = "https://endpoint.jietng.org/api/web/session-image";
+  const importApiUrl = "https://endpoint.jietng.org/api/v2/import/records";
   const cacheKey = `jietng:maimai-session:${version}:records:v2`;
   const uiCacheKey = `jietng:maimai-session:${version}:ui:v1`;
   const importTokenKey = "jietng:import-token:v1";
@@ -40,16 +40,17 @@
         position: fixed;
         z-index: 2147483646;
         right: 16px;
-        bottom: 16px;
+        bottom: max(16px, env(safe-area-inset-bottom));
         width: min(320px, calc(100vw - 32px));
-        color: #111827;
-        background: rgba(255,255,255,.96);
+        color: #222320;
+        background: #fff;
         border: 1px solid rgba(17,24,39,.12);
         border-radius: 12px;
-        box-shadow: 0 18px 50px rgba(17,24,39,.22);
+        box-shadow: 0 8px 32px rgba(48,34,22,.15);
         font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        overflow: hidden;
-        backdrop-filter: blur(10px);
+        max-height: calc(100dvh - 48px);
+        overflow: auto;
+        text-align: left;
       }
       #jietng-bookmarklet-panel * { box-sizing: border-box; }
       #jietng-bookmarklet-panel header {
@@ -58,15 +59,17 @@
         justify-content: space-between;
         gap: 10px;
         padding: 9px 12px;
-        background: linear-gradient(135deg, #111827, #273449);
-        color: #ffffff;
+        background: #fff;
+        border-bottom: 1px solid #e1e3e6;
+        color: #20201d;
+        font-size: 17px;
         font-weight: 700;
       }
       #jietng-bookmarklet-panel button {
         border: 1px solid rgba(17,24,39,.14);
         border-radius: 8px;
         background: #ffffff;
-        color: #111827;
+        color: #222320;
         cursor: pointer;
         font: inherit;
         padding: 7px 10px;
@@ -76,13 +79,19 @@
         height: 28px;
         padding: 0;
         border-color: rgba(255,255,255,.25);
-        background: rgba(255,255,255,.12);
-        color: #fff;
+        background: #f4f5f6;
+        color: #20201d;
         border-radius: 999px;
         font-size: 18px;
         line-height: 1;
       }
-      #jietng-bookmarklet-panel main { padding: 12px; }
+      #jietng-bookmarklet-panel header small { font: 600 11px system-ui; color:#9b5235; background:#f6eae4; border-radius:6px; padding:3px 7px; vertical-align:middle }
+      #jietng-bookmarklet-panel main { padding: 16px; }
+      #jietng-bookmarklet-panel details { margin-top:14px; border-top:1px solid #e1e3e6; padding-top:12px }
+      #jietng-bookmarklet-panel summary { cursor:pointer; color:#9b5235; font-weight:600 }
+      #jietng-bookmarklet-panel details[open] summary { margin-bottom:10px }
+      #jietng-bookmarklet-panel #jietng-bookmarklet-generate { background:#9b5235; color:white; border:none; min-height:40px }
+      #jietng-bookmarklet-panel #jietng-bookmarklet-upload-token { color:#9b5235; background:#f6eae4; border-color:transparent }
       #jietng-bookmarklet-controls {
         display: grid;
         gap: 9px;
@@ -102,23 +111,17 @@
         border: 1px solid rgba(17,24,39,.16);
         border-radius: 8px;
         background: #ffffff;
-        color: #111827;
+        color: #222320;
         font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         padding: 6px 8px;
         outline: none;
       }
       #jietng-bookmarklet-controls select:focus,
       #jietng-bookmarklet-controls input:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37,99,235,.14);
+        border-color: #9b5235;
+        box-shadow: 0 0 0 3px rgba(155,82,53,.12);
       }
-      #jietng-bookmarklet-generate {
-        min-height: 36px;
-        background: #111827;
-        border-color: #111827;
-        color: #ffffff;
-        font-weight: 750;
-      }
+
       #jietng-bookmarklet-token-row {
         display: grid;
         grid-template-columns: 1fr auto;
@@ -165,7 +168,7 @@
         border: 1px solid rgba(17,24,39,.14);
         border-radius: 8px;
         background: #ffffff;
-        color: #111827;
+        color: #222320;
         font-size: 12px;
         font-weight: 650;
         line-height: 1;
@@ -174,9 +177,7 @@
         background: #f9fafb;
         border-color: rgba(17,24,39,.22);
       }
-      #jietng-bookmarklet-upload-token {
-        color: #047857;
-      }
+
       #jietng-bookmarklet-generate:disabled,
       #jietng-bookmarklet-save-token:disabled,
       #jietng-bookmarklet-upload-token:disabled,
@@ -227,7 +228,7 @@
         padding: 11px 12px 11px 16px;
         border-bottom: 1px solid #e5e7eb;
         font-weight: 700;
-        color: #111827;
+        color: #222320;
         background: #ffffff;
       }
       #jietng-bookmarklet-preview .preview-body {
@@ -254,14 +255,14 @@
         border: 1px solid rgba(17,24,39,.14);
         border-radius: 8px;
         background: #ffffff;
-        color: #111827;
+        color: #222320;
         cursor: pointer;
         font: 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         padding: 8px 11px;
       }
       #jietng-bookmarklet-preview-actions button:first-child {
-        background: #2563eb;
-        border-color: #1d4ed8;
+        background: #9b5235;
+        border-color: #9b5235;
         color: #ffffff;
       }
     `;
@@ -271,7 +272,7 @@
     panel.id = "jietng-bookmarklet-panel";
     panel.innerHTML = `
       <header>
-        <span>JiETNG Image Generator</span>
+        <span>JiETNG <small>${version.toUpperCase()}</small></span>
         <button type="button" title="Close" aria-label="Close">×</button>
       </header>
       <main>
@@ -282,8 +283,11 @@
               ${RECORD_TYPES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
             </select>
           </label>
-          <label>
-            Import Token
+          <button id="jietng-bookmarklet-generate" type="button">Generate</button>
+          <div id="jietng-bookmarklet-status" role="status">Ready</div>
+          <details>
+            <summary>Upload scores</summary>
+            <label for="jietng-bookmarklet-import-token">Import Token</label>
             <div id="jietng-bookmarklet-token-row">
               <input id="jietng-bookmarklet-import-token" type="password" inputmode="text" autocomplete="off" placeholder="jit_...">
               <span id="jietng-bookmarklet-token-state">Saved</span>
@@ -291,11 +295,9 @@
               <button id="jietng-bookmarklet-upload-token" class="token-action" type="button">Upload</button>
               <button id="jietng-bookmarklet-change-token" class="token-action" type="button">Replace</button>
             </div>
-          </label>
-          <button id="jietng-bookmarklet-generate" type="button">Generate</button>
+            <div id="jietng-bookmarklet-upload-status" role="status"></div>
+          </details>
         </div>
-        <div id="jietng-bookmarklet-status">Ready</div>
-        <div id="jietng-bookmarklet-upload-status"></div>
       </main>
     `;
     panel.querySelector("header button").addEventListener("click", () => panel.remove());

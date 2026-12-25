@@ -103,7 +103,7 @@ Record items are intentionally close to JiETNG's internal write format:
 The endpoint is a direct JSON-to-PNG API:
 
 ```http
-POST https://jietng-endpoint.matsuk1.com/api/web/session-image
+POST https://endpoint.jietng.org/api/web/session-image
 Content-Type: application/json
 ```
 
@@ -126,7 +126,7 @@ in an overlay on the source maimai page.
 Optional manual record import:
 
 ```http
-POST https://jietng-endpoint.matsuk1.com/api/v2/import/records
+POST https://endpoint.jietng.org/api/v2/import/records
 Authorization: Bearer <import_token>
 Content-Type: application/json
 ```

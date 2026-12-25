@@ -228,6 +228,10 @@ def _write_record(cursor: Any, user_id: str, record_json: list, recent: bool) ->
 
     if batch_data:
         cursor.executemany(sql, batch_data)
+        if recent:
+            from modules.platform.attendance import save_plays
+
+            save_plays(cursor, user_id, record_json)
 
 
 def write_record(
@@ -279,8 +283,11 @@ def filter_progress_entries(entries, mode):
 def get_detailed_info(song_record, ver="jp", recent_type=False):
     songs, _ = read_dxdata(ver)
 
+    # The public catalog excludes withdrawn songs. Preserve historical score metadata.
+    from itertools import chain
+
     chart_map = {}
-    for song in songs:
+    for song in chain(songs, getattr(songs, 'historical', ())):
         for sheet in song.get("sheets", []):
             key = (song.get("title"), song.get("type"), sheet.get("difficulty"))
             chart_map.setdefault(key, (song, sheet))

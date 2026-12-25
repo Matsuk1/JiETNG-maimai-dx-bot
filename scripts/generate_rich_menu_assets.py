@@ -8,26 +8,20 @@ the corresponding visual layer, so artwork and actions cannot silently drift.
 from __future__ import annotations
 
 import importlib.util
-import math
+from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP_PATH = ROOT / "scripts" / "setup_rich_menu.py"
-FONT_PATH = ROOT / "assets" / "fonts" / "line_seed_jietng.ttf"
+FONT_PATH = ROOT / "assets" / "noteshub" / "line_seed_jietng.ttf"
 
-PAPER = "#F5F1EA"
+PAPER = "#F4F1E9"
 SURFACE = "#FFFEFA"
-INK = "#292724"
-MUTED = "#7F7970"
+INK = "#20201D"
 LINE = "#D9D3CA"
-BLUE = "#3C7FE8"
-BLUE_SOFT = "#E9F1FF"
-MINT_SOFT = "#E4F5F0"
-AMBER_SOFT = "#FFF0D9"
-ROSE_SOFT = "#FBE9EA"
-VIOLET_SOFT = "#F0ECFA"
 
 
 def load_setup():
@@ -37,258 +31,180 @@ def load_setup():
     return module
 
 
-def font(size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(FONT_PATH), size)
+@lru_cache(maxsize=1)
+def simplified_font():
+    for path in (
+        *Path("/System/Library/AssetsV2").glob("com_apple_MobileAsset_Font*/**/PingFang.ttc"),
+        Path("/System/Library/Fonts/PingFang.ttc"),
+    ):
+        for index in range(24):
+            try:
+                if ImageFont.truetype(str(path), 48, index=index).getname() == ("PingFang SC", "Semibold"):
+                    return path, index
+            except OSError:
+                break
+    raise RuntimeError(
+        "Generating zh menus requires PingFang SC Semibold on macOS. Prebuilt menus are in assets/richmenu/zh."
+    )
+
+
+def font(size: int, lang=None):
+    path, index = simplified_font() if lang == "zh" else (FONT_PATH, 0)
+    return ImageFont.truetype(str(path), size, index=index)
 
 
 def rounded(draw: ImageDraw.ImageDraw, box, radius, fill, outline=LINE, width=4):
     draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 
-def fit_text(draw, text: str, max_width: int, initial: int, minimum: int = 34):
+def fit_text(draw, text: str, max_width: int, initial: int, minimum: int = 34, lang=None):
     size = initial
     while size > minimum:
-        candidate = font(size)
+        candidate = font(size, lang)
         if draw.textbbox((0, 0), text, font=candidate)[2] <= max_width:
             return candidate
         size -= 2
-    return font(minimum)
+    return font(minimum, lang)
 
 
-def line(draw, points, fill=INK, width=12, joint="curve"):
-    draw.line(points, fill=fill, width=width, joint=joint)
-
-
-def icon(draw: ImageDraw.ImageDraw, name: str, cx: int, cy: int, size: int, color=INK):
-    """Draw compact, dependency-free line icons."""
-    s = size / 2
-    w = max(8, round(size * 0.075))
-    left, top, right, bottom = cx - s, cy - s, cx + s, cy + s
-
-    if name in {"sync", "status"}:
-        draw.arc((left, top, right, bottom), 35, 205, fill=color, width=w)
-        draw.arc((left, top, right, bottom), 215, 385, fill=color, width=w)
-        line(
-            draw,
-            [
-                (right - size * 0.1, top + size * 0.08),
-                (right, top + size * 0.28),
-                (right - size * 0.24, top + size * 0.3),
-            ],
-            color,
-            w,
-        )
-        line(
-            draw,
-            [
-                (left + size * 0.1, bottom - size * 0.08),
-                (left, bottom - size * 0.28),
-                (left + size * 0.24, bottom - size * 0.3),
-            ],
-            color,
-            w,
-        )
-    elif name in {"b50", "b40", "ap50", "r50"}:
-        draw.ellipse(
-            (left + size * 0.18, top, right - size * 0.18, bottom - size * 0.28), outline=color, width=w
-        )
-        line(
-            draw,
-            [
-                (cx, top + size * 0.18),
-                (cx + size * 0.07, top + size * 0.34),
-                (cx + size * 0.24, top + size * 0.36),
-                (cx + size * 0.11, top + size * 0.47),
-                (cx + size * 0.15, top + size * 0.64),
-                (cx, top + size * 0.54),
-                (cx - size * 0.15, top + size * 0.64),
-                (cx - size * 0.11, top + size * 0.47),
-                (cx - size * 0.24, top + size * 0.36),
-                (cx - size * 0.07, top + size * 0.34),
-                (cx, top + size * 0.18),
-            ],
-            color,
-            max(5, w - 3),
-        )
-        line(
-            draw,
-            [
-                (cx - size * 0.2, bottom - size * 0.3),
-                (cx - size * 0.3, bottom),
-                (cx, bottom - size * 0.16),
-                (cx + size * 0.3, bottom),
-                (cx + size * 0.2, bottom - size * 0.3),
-            ],
-            color,
-            w,
-        )
-    elif name == "ranking":
-        for index, height in enumerate((0.36, 0.62, 0.88)):
-            x0 = left + size * (0.08 + index * 0.31)
-            draw.rounded_rectangle(
-                (x0, bottom - size * height, x0 + size * 0.22, bottom), radius=6, outline=color, width=w
-            )
-        line(draw, [(left, bottom), (right, bottom)], color, w)
-        draw.regular_polygon((cx, top + size * 0.1, size * 0.11), 5, rotation=-90, outline=color)
-    elif name == "friends":
-        draw.ellipse((cx - size * 0.16, top, cx + size * 0.16, top + size * 0.32), outline=color, width=w)
-        draw.ellipse((left, top + size * 0.13, left + size * 0.29, top + size * 0.42), outline=color, width=w)
-        draw.ellipse(
-            (right - size * 0.29, top + size * 0.13, right, top + size * 0.42), outline=color, width=w
-        )
-        draw.arc((cx - size * 0.3, top + size * 0.27, cx + size * 0.3, bottom), 180, 360, fill=color, width=w)
-        draw.arc((left - size * 0.02, top + size * 0.38, cx, bottom), 185, 330, fill=color, width=w)
-        draw.arc((cx, top + size * 0.38, right + size * 0.02, bottom), 210, 355, fill=color, width=w)
-    elif name == "random":
-        rounded(draw, (left, top, right, bottom), size * 0.16, None, color, w)
-        for dx, dy in ((-0.22, -0.22), (0.22, -0.22), (0, 0), (-0.22, 0.22), (0.22, 0.22)):
-            draw.ellipse(
-                (cx + size * dx - w, cy + size * dy - w, cx + size * dx + w, cy + size * dy + w), fill=color
-            )
-    elif name in {"docs", "export"}:
-        line(
-            draw,
-            [
-                (left + size * 0.12, top),
-                (right - size * 0.22, top),
-                (right, top + size * 0.22),
-                (right, bottom),
-                (left + size * 0.12, bottom),
-                (left + size * 0.12, top),
-            ],
-            color,
-            w,
-        )
-        line(
-            draw,
-            [
-                (right - size * 0.22, top),
-                (right - size * 0.22, top + size * 0.22),
-                (right, top + size * 0.22),
-            ],
-            color,
-            w,
-        )
-        if name == "docs":
-            for offset in (0.42, 0.6, 0.78):
-                line(
-                    draw,
-                    [(left + size * 0.28, top + size * offset), (right - size * 0.2, top + size * offset)],
-                    color,
-                    max(5, w - 3),
-                )
-        else:
-            line(
-                draw,
-                [(cx - size * 0.14, cy + size * 0.08), (right + size * 0.14, cy + size * 0.08)],
-                color,
-                w,
-            )
-            line(
-                draw,
-                [
-                    (right - size * 0.04, cy - size * 0.08),
-                    (right + size * 0.14, cy + size * 0.08),
-                    (right - size * 0.04, cy + size * 0.24),
-                ],
-                color,
-                w,
-            )
-    elif name in {"profile", "bind"}:
-        draw.ellipse((cx - size * 0.2, top, cx + size * 0.2, top + size * 0.4), outline=color, width=w)
-        draw.arc(
-            (left + size * 0.08, top + size * 0.32, right - size * 0.08, bottom),
-            180,
-            360,
-            fill=color,
-            width=w,
-        )
-    elif name == "settings":
-        draw.ellipse(
-            (cx - size * 0.18, cy - size * 0.18, cx + size * 0.18, cy + size * 0.18), outline=color, width=w
-        )
-        draw.ellipse(
-            (cx - size * 0.4, cy - size * 0.4, cx + size * 0.4, cy + size * 0.4), outline=color, width=w
-        )
-        for angle in range(0, 360, 45):
-            a = math.radians(angle)
-            line(
-                draw,
-                [
-                    (cx + math.cos(a) * size * 0.4, cy + math.sin(a) * size * 0.4),
-                    (cx + math.cos(a) * size * 0.52, cy + math.sin(a) * size * 0.52),
-                ],
-                color,
-                w,
-            )
-    elif name in {"rebind", "unbind"}:
-        draw.arc(
-            (left, top + size * 0.02, cx + size * 0.1, bottom - size * 0.02), 45, 315, fill=color, width=w
-        )
-        draw.arc(
-            (cx - size * 0.1, top + size * 0.02, right, bottom - size * 0.02), 225, 495, fill=color, width=w
-        )
-        if name == "unbind":
-            line(draw, [(left, bottom), (right, top)], color, w)
-    else:  # help
-        rounded(draw, (left, top, right, bottom), size * 0.14, None, color, w)
-        line(draw, [(cx - size * 0.25, cy - size * 0.18), (cx + size * 0.25, cy - size * 0.18)], color, w)
-        line(draw, [(cx - size * 0.25, cy), (cx + size * 0.12, cy)], color, w)
-        line(draw, [(cx - size * 0.25, cy + size * 0.18), (cx + size * 0.25, cy + size * 0.18)], color, w)
-
-
+# Each key is also the action label key in setup_rich_menu. Keep the artwork
+# on a 24-unit grid, with rounded joins and open counters at phone sizes.
 PAGE_ITEMS = {
-    "start": (("bind", "bind"), ("help", "help")),
-    "main": (("update", "sync"), ("b50", "b50"), ("ap50", "ap50"), ("b40", "b40"), ("r50", "r50")),
-    "extra": (("ranking", "ranking"), ("friends", "friends"), ("random", "random"), ("docs", "docs")),
-    "profile": (
-        ("profile", "profile"),
-        ("status", "status"),
-        ("export", "export"),
-        ("settings", "settings"),
-        ("rebind", "rebind"),
-        ("unbind", "unbind"),
+    "start": ("bind", "login", "lang"),
+    "main": ("update", "b50", "ap50", "b40", "recent"),
+    "extra": ("ranking", "friends", "random", "lang"),
+    "profile": ("login", "settings", "rebind", "help"),
+}
+
+ICONS = {
+    "bind": (
+        '<circle cx="9" cy="7.5" r="4.1"/>'
+        '<path d="M2 20.5v-1a6 5.2 0 0 1 6-5.2h2a6 5.2 0 0 1 6 5.2v1M19 7v6m-3-3h6"/>'
+    ),
+    "login": '<path d="M11 3h7a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-7M2.5 12H15m-5-5 5 5-5 5"/>',
+    "lang": '<circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4" ry="9.4"/><path d="M2.6 12h18.8"/>',
+    # The arrows are half-turn copies. Each arc ends tangent to the tip.
+    "update": (
+        '<path stroke-width="2" d="M2.35 10.3a9.8 9.8 0 0 1 16.58-5.23l2.55 2.55m0-5.2v5.2h-5.2'
+        'M21.65 13.7a9.8 9.8 0 0 1-16.58 5.23l-2.55-2.55m0 5.2v-5.2h5.2"/>'
+    ),
+    "b50": (
+        '<path d="M6.5 3h11v6.5a5.5 5.5 0 0 1-11 0zM6.5 5H2.3v1.2a6 6 0 0 0 5 5.9'
+        'M17.5 5h4.2v1.2a6 6 0 0 1-5 5.9M12 15v3.2q0 2.8-3 2.8h-2m5-2.8q0 2.8 3 2.8h2M9 21h6"/>'
+    ),
+    "ap50": (
+        '<path d="M10.2 4.8C11.4 10.5 12.9 12 18.6 13.2C12.9 14.4 11.4 15.9 10.2 21.6'
+        'C9 15.9 7.5 14.4 1.8 13.2C7.5 12 9 10.5 10.2 4.8ZM18.6 2.2v6.2m-3.1-3.1h6.2"/>'
+    ),
+    "b40": (
+        '<path d="M8.5 10.2 3.5 2.5h5.8l4.2 6.8M15.8 10.2l4.7-7.7h-5.6l-2.8 4.4"/>'
+        '<circle cx="12" cy="15.5" r="6.2"/>'
+        '<path stroke="none" fill="black" d="m12 12 1.12 2.27 2.51.37-1.82 1.77.43 2.5L12 17.73l-2.24 1.18.43-2.5-1.82-1.77 2.51-.37z"/>'
+    ),
+    "recent": '<path d="M2.3 3.8v5.6h5.6M2.6 9.4a9.4 9.4 0 1 1 .7 7M12 6.8v5.4l3.5 2.1"/>',
+    "ranking": (
+        '<path d="M2 20.5V11a1 1 0 0 1 1-1h5.5m7 3H21a1 1 0 0 1 1 1v6.5H2'
+        'M8.5 20.5v-16a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v16"/>'
+    ),
+    "friends": (
+        '<circle cx="8.7" cy="7.6" r="4"/>'
+        '<path d="M1.8 20.4v-.8c0-3.2 2.8-5.2 6.9-5.2s6.9 2 6.9 5.2v.8'
+        'M16 3.9a3.9 3.9 0 0 1 0 7.6m2.7 3.5c2.3.9 3.5 2.6 3.5 4.8v.6"/>'
+    ),
+    "random": (
+        '<rect x="3" y="3" width="18" height="18" rx="4"/>'
+        '<path stroke-width="2.7" d="M7.5 7.5h.01M16.5 7.5h.01M12 12h.01M7.5 16.5h.01M16.5 16.5h.01"/>'
+    ),
+    "settings": (
+        '<path d="M2.5 7h3m5.5 0h10.5M2.5 17H13m5.5 0h3"/>'
+        '<circle cx="8.25" cy="7" r="2.75"/><circle cx="15.75" cy="17" r="2.75"/>'
+    ),
+    "rebind": (
+        '<path d="M9.6 14.4a4.8 4.8 0 0 1 0-6.8l3.7-3.7a4.8 4.8 0 0 1 6.8 6.8l-1.7 1.7'
+        'M14.4 9.6a4.8 4.8 0 0 1 0 6.8l-3.7 3.7a4.8 4.8 0 0 1-6.8-6.8l1.7-1.7"/>'
+    ),
+    "help": (
+        '<circle cx="12" cy="12" r="9.5"/>'
+        '<path d="M9.2 9a2.9 2.6 0 1 1 4.7 2.2c-1.3 1-1.9 1.3-1.9 2.5"/>'
+        '<path stroke-width="2.45" d="M12 17h.01"/>'
     ),
 }
+
+
+@lru_cache(maxsize=1)
+def icon_masks():
+    """Rasterize all local SVGs once with the project's Chromium renderer."""
+    from playwright.sync_api import sync_playwright
+
+    side, columns = 576, 4
+    rows = (len(ICONS) + columns - 1) // columns
+    markup = "".join(
+        f'<svg width="{side}" height="{side}" viewBox="0 0 24 24" fill="none" stroke="black" '
+        f'stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">{svg}</svg>'
+        for svg in ICONS.values()
+    )
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch()
+        sheet = browser.new_page(viewport={"width": side * columns, "height": side * rows})
+        sheet.set_content(
+            f'<body style="margin:0;display:grid;grid-template-columns:repeat({columns},1fr)">' + markup
+        )
+        png = sheet.screenshot(omit_background=True)
+        browser.close()
+    alpha = Image.open(BytesIO(png)).getchannel("A")
+    masks = {}
+    for i, name in enumerate(ICONS):
+        x, y = i % columns * side, i // columns * side
+        mask = alpha.crop((x, y, x + side, y + side))
+        bounds = mask.getbbox()
+        if not bounds or min(bounds[:2]) <= 0 or max(bounds[2:]) >= side:
+            raise ValueError(f"Missing or clipped rich-menu icon: {name}")
+        masks[name] = mask
+    return masks
+
+
+@lru_cache(maxsize=32)
+def icon_mask(name, size):
+    return icon_masks()[name].resize((size, size), Image.Resampling.LANCZOS)
 
 
 def item_label(labels: dict, key: str) -> str:
     return labels.get(key, key.upper())
 
 
-def draw_tab(draw, box, label, selected, icon_name):
+def draw_tab(draw, box, label, selected, lang):
     x0, y0, x1, y1 = box
-    fill = BLUE_SOFT if selected else SURFACE
-    outline = BLUE if selected else LINE
-    rounded(draw, box, 34, fill, outline, 5)
-    icon(draw, icon_name, x0 + 66, (y0 + y1) // 2, 50, BLUE if selected else MUTED)
-    label_font = fit_text(draw, label, x1 - x0 - 155, 43)
+    rounded(draw, box, 75, INK if selected else SURFACE, INK if selected else LINE, 3)
     draw.text(
-        (x0 + 112, (y0 + y1) // 2), label, fill=BLUE if selected else MUTED, font=label_font, anchor="lm"
+        ((x0 + x1) // 2, (y0 + y1) // 2),
+        label,
+        fill=PAPER if selected else INK,
+        font=fit_text(draw, label, x1 - x0 - 80, 57, lang=lang),
+        anchor="mm",
     )
 
 
-def draw_card(draw, box, label, icon_name, index, primary=False):
+def draw_card(draw, box, label, icon_name, lang, primary=False):
     x0, y0, x1, y1 = box
-    palette = (BLUE_SOFT, MINT_SOFT, AMBER_SOFT, ROSE_SOFT, VIOLET_SOFT)
-    accent = (BLUE, "#178D78", "#B97818", "#C6535A", "#7064C8")[index % 5]
-    fill = palette[index % 5] if primary else SURFACE
-    rounded(draw, box, 42, fill, BLUE if primary else LINE, 6 if primary else 4)
-    card_w, card_h = x1 - x0, y1 - y0
-    icon_size = min(150, int(min(card_w, card_h) * 0.25))
-    icon_y = int(y0 + card_h * 0.42)
-    draw.ellipse(
-        (
-            x0 + card_w / 2 - icon_size * 0.58,
-            icon_y - icon_size * 0.58,
-            x0 + card_w / 2 + icon_size * 0.58,
-            icon_y + icon_size * 0.58,
+    cx = (x0 + x1) // 2
+    cy = int(y0 + (y1 - y0) * 0.39)
+    size = min(182, round((y1 - y0) * 0.264))
+    selected = primary and y1 - y0 > 800
+    rounded(draw, box, 72, INK if selected else SURFACE, INK if selected else LINE, 4)
+    color = "#F4F1E9" if selected else "#B74A2B"
+    if selected:
+        size = 260
+        cy = round(y0 + (y1 - y0) * 0.425)
+    draw.bitmap((cx - size // 2, cy - size // 2), icon_mask(icon_name, size), fill=color)
+    draw.text(
+        (cx, int(y0 + (y1 - y0) * (0.645 if selected else 0.73))),
+        label,
+        fill=PAPER if selected else INK,
+        font=fit_text(
+            draw, label, x1 - x0 - 75, 82 if selected else 67, lang=lang if not label.isascii() else None
         ),
-        fill=palette[index % 5],
+        anchor="mm",
     )
-    icon(draw, icon_name, int(x0 + card_w / 2), icon_y, icon_size, accent)
-    label_font = fit_text(draw, label, card_w - 80, 62 if card_w > 800 else 52)
-    draw.text(((x0 + x1) // 2, int(y0 + card_h * 0.72)), label, fill=INK, font=label_font, anchor="mm")
 
 
 def generate(setup, lang: str, page: str):
@@ -296,19 +212,12 @@ def generate(setup, lang: str, page: str):
     image = Image.new("RGB", (width, height), PAPER)
     draw = ImageDraw.Draw(image)
     labels = setup.LABELS[lang]
-    draw.text((125, 56), "JiETNG", fill=INK, font=font(36), anchor="lm")
-    draw.text((2379, 56), "MAIMAI DX", fill=MUTED, font=font(25), anchor="rm")
-
     if page in setup.SWITCH_PAGES:
-        for box, tab, icon_name in zip(
-            setup.SWITCH_BOXES, setup.SWITCH_PAGES, ("sync", "help", "profile"), strict=False
-        ):
-            draw_tab(draw, box, labels[f"tab_{tab}"], tab == page, icon_name)
+        for box, tab in zip(setup.SWITCH_BOXES, setup.SWITCH_PAGES, strict=True):
+            draw_tab(draw, box, labels[f"tab_{tab}"], tab == page, lang)
 
-    for index, ((key, icon_name), box) in enumerate(
-        zip(PAGE_ITEMS[page], setup.CONTENT_BOXES[page], strict=False)
-    ):
-        draw_card(draw, box, item_label(labels, key), icon_name, index, primary=(index == 0))
+    for index, (key, box) in enumerate(zip(PAGE_ITEMS[page], setup.CONTENT_BOXES[page], strict=True)):
+        draw_card(draw, box, item_label(labels, key), key, lang, primary=(index == 0))
 
     target = setup.image_path(lang, page)
     target.parent.mkdir(parents=True, exist_ok=True)

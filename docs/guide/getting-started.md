@@ -1,111 +1,52 @@
-# 快速开始
+# 使用指南
 
-本页按当前 JiETNG 的实际流程说明如何开始使用。JiETNG 支持两种数据来源：绑定 SEGA 账号自动同步，或使用 Import Token 上传网页书签读取到的加工后成绩。
+用 LINE 或用户名登录。已有 LINE 成绩的玩家，请用原来的 LINE 账号登录。
 
-## 添加 LINE 好友
+<div class="guide-steps">
 
-点击下方按钮添加 JiETNG，然后在私聊中完成绑定。
+## 绑定游戏账号
+
+在「账号详情」点「绑定或导入」，选择日服 JP 或国际服 INTL，填写 SEGA 账号并选择 Aime。已绑定的玩家可以跳过这一步。
+
+<a href="/player/security" target="_self">账号详情</a>
+
+## 同步成绩
+
+游玩结束后，在首页点「同步成绩」。更新完成后，个人信息框下方会显示上次更新的时间。
+
+<a href="/player/overview" target="_self">首页</a>
+
+## 查看成绩
+
+「全曲」显示每张谱面的最佳成绩，「最近」按游玩时间排列。点成绩卡片可以查看单曲详情。
+
+<a href="/player/records" target="_self">成绩管理</a>
+
+</div>
+
+## 其他使用方式
+
+<details>
+<summary>不绑定 SEGA 账号怎么导入？</summary>
+
+在「绑定或导入」选择导入模式，保存只显示一次的 Import Token。按[网页书签工具](/zh/bookmarklet)的说明添加书签，登录游戏官方移动站后打开书签，填入令牌并点 **Upload**。丢失令牌时，可在「管理导入」里创建新的令牌并撤销旧令牌。
+
+</details>
+
+<details>
+<summary>怎么在 LINE 里生成成绩图？</summary>
+
+添加 JiETNG 好友，私聊发送 `bind` 绑定账号。已绑定的玩家可以直接发送 `maimai update` 同步成绩，发送 `b50` 或 `rct50` 获取成绩图。还可以查看[命令大全](/zh/commands/)。
 
 <LineFriendButton />
 
-## 准备
+</details>
 
-- 一个 LINE 账号
-- 至少一种数据来源：
-  - SEGA ID 与 maimai NET 账号，用于 `maimai update` 自动同步
-  - 或 JiETNG Import Token，用于网页书签上传成绩
+<details>
+<summary>怎样更新绑定或解除绑定？</summary>
 
-## 绑定方式
+进入「账号详情」，点「更新绑定」修改登录信息。选择「解除游戏绑定」并确认后，登录凭据和导入令牌会被删除，应用授权会被撤销，历史成绩会保留。
 
-在与 Bot 的私聊中发送：
+</details>
 
-```text
-bind
-```
-
-Bot 会发送一个网页按钮。打开后可以选择：
-
-- **绑定 SEGA 账号**：填写 SEGA ID、密码、服务器版本（`jp` 或 `intl`）、语言与 Aime。
-- **Import Token 导入模式**：不绑定 SEGA 账号，创建仅依赖导入数据的账号，适合只想通过网页书签上传成绩的用户。
-
-绑定链接会过期；过期后重新发送 `bind` 即可获取新链接。
-
-## 同步或导入成绩
-
-### SEGA 账号用户
-
-发送：
-
-```text
-maimai update
-```
-
-别名：
-
-```text
-update
-```
-
-Bot 会从对应版本的 maimai NET 同步资料、Best 记录、Recent 记录等数据。这个命令只能查询自己。
-
-### 导入模式用户
-
-发送：
-
-```text
-settings
-```
-
-先保存绑定成功页生成的 Import Token；如需新 Token，可在设置页生成。然后到[网页书签工具](/zh/bookmarklet)页面保存书签。登录 maimai 官方移动站后点击书签，即可在原页面生成 B50 / AP50 图片；保存 token 后，需要上传成绩时点击 **Upload** 上传 best / recent / profile 数据。
-
-Import Token 明文只显示一次。设置页可以查看所有 token、撤销 token，并删除已撤销 token。
-
-## 常用命令
-
-```text
-b50
-rct50
-13.6 records
-13sss+ prog
-真極 plate
-ヒバナ record
-settings
-export json
-```
-
-更多命令见[命令大全](/zh/commands/)和[成绩命令](/zh/commands/record)。
-
-## 修改设置
-
-发送：
-
-```text
-settings
-```
-
-可修改语言、时区、背景、显示设置，并管理 Import Token。`settings` 仅限私聊使用。
-
-如需修改 SEGA 账号密码、版本或 Aime，发送：
-
-```text
-rebind
-```
-
-`rebind` 只适用于已绑定完整 SEGA 账号的用户，且 SEGA ID 本身不可更换。
-
-## 解除绑定
-
-在 LINE 私聊发送 `unbind`，打开 Bot 返回的解绑网页并确认。链接有效期为 10 分钟；过期后重新发送 `unbind`。确认后删除 JiETNG 用户资料、Best/Recent 成绩、自定义背景及昵称缓存，无法通过 Bot 撤销。
-
-## JP 与 INTL
-
-绑定 SEGA 账号时选择 `jp` 或 `intl`。网页书签会根据当前打开的官方域名自动识别：
-
-- JP：`https://maimaidx.jp/maimai-mobile/home/`
-- INTL：`https://maimaidx-eng.com/maimai-mobile/home/`
-
-## 第一次绑定后的提示
-
-选择导入模式后，绑定成功页会立即生成一个 Import Token，请保存当次显示的明文；丢失后可从 `settings` 创建新 Token。导入模式也可以再次发送 `bind` 升级为 SEGA 绑定。绑定/换绑链接有效期为 2 分钟。
-
-皮肤、自定义背景、排行榜与 @ 查询开关详见[基础命令](/zh/commands/basic)。
+[常见问题](/zh/more/faq) · [问题与支持](/zh/more/support)

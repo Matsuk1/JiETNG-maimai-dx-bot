@@ -6,7 +6,6 @@ from modules.config_loader import (
     BACKUP_DIR,
     BG_DIR,
     COVERS_DIR,
-    DEV_TOKENS_FILE,
     DXDATA_FILE,
     DXDATA_VERSION_FILE,
     FONT_FILE,
@@ -116,7 +115,6 @@ def check_required_files() -> dict[str, bool]:
         "intl_override_file": ("file", INTL_OVERRIDE_FILE),
         "notice_file": ("file", NOTICE_FILE),
         "tip_ad_file": ("file", TIP_AD_FILE),
-        "dev_tokens": ("file", DEV_TOKENS_FILE),
         "font": ("file", FONT_FILE),
         "logo": ("file", LOGO_FILE),
         "qrcode": ("file", QR_CODE_FILE),
@@ -161,8 +159,6 @@ def run_system_check() -> dict:
     checks = {
         "database": database_ok,
         "files": check_required_files(),
-        "cleanup": clean_unbound_users(),
-        "deprecated_fields": clean_deprecated_user_fields(),
     }
     logger.log(
         logging.INFO if database_ok else logging.WARNING,

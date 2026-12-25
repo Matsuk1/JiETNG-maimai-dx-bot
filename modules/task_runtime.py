@@ -35,7 +35,7 @@ def _format_thread_stack(thread: threading.Thread | None) -> str:
 @dataclass(frozen=True, slots=True)
 class TaskContext:
     user_id: str | None = None
-    reply_token: str | None = None
+    reply_token: Any = None
     source_type: str = "user"
 
 
@@ -50,16 +50,11 @@ def task_context(args: tuple[Any, ...]) -> TaskContext:
     if not args:
         return TaskContext()
     first = args[0]
+    if len(args) > 1 and hasattr(args[1], "source_type") and hasattr(args[1], "reply_token"):
+        first = args[1]
     if hasattr(first, "user_id") and hasattr(first, "source_type"):
         return TaskContext(first.user_id, first.reply_token, first.source_type)
-    if hasattr(first, "source"):
-        source = first.source
-        return TaskContext(
-            user_id=getattr(source, "user_id", None),
-            reply_token=getattr(first, "reply_token", None),
-            source_type=getattr(source, "type", "user"),
-        )
-    if isinstance(first, str) and first.startswith("U"):
+    if isinstance(first, str):
         reply_token = args[1] if len(args) > 1 and isinstance(args[1], str) else None
         return TaskContext(user_id=first, reply_token=reply_token)
     return TaskContext()
@@ -76,7 +71,7 @@ def discard_queued(tracking: dict, lock: threading.Lock, task_id: str) -> None:
 
 
 def enqueue_tracked(
-    task_queue, func, args, *, lane, name, user_id, nickname, tracking, lock, before_put=None
+    task_queue, func, args, *, lane, name, user_id, nickname, tracking, lock, before_put=None, on_error=None
 ):
     """Publish tracking before the worker can run, rolling it back on failed submission."""
     now = datetime.now()
@@ -95,7 +90,8 @@ def enqueue_tracked(
     try:
         if before_put is not None:
             before_put()
-        task_queue.put_nowait((func, args, task_id))
+        item = (func, args, task_id)
+        task_queue.put_nowait((*item, on_error) if on_error else item)
     except Exception:
         discard_queued(tracking, lock, task_id)
         raise
@@ -193,7 +189,12 @@ def execute_task(
 
     def target():
         try:
-            func(*args)
+            from modules.clients import using_client
+
+            with using_client(
+                getattr(context.reply_token, "client", None), getattr(context.reply_token, "language", None)
+            ):
+                func(*args)
         except Exception as exc:
             errors.append((exc, traceback.format_exc()))
             logger.exception("[Task] Execution error: function=%s", func.__name__)

@@ -1,0 +1,13 @@
+<section id="notices-tab" class="tab-content">
+  <div class="workbar">
+    <label class="find-field">{{icon("search")}}<input type="search" aria-label="搜索公告" placeholder="搜索公告" oninput="filterCollection('notices-list')"></label>
+    <button class="act primary" onclick="showCreateNoticeModal()">{{icon("plus")}}新建公告</button>
+  </div>
+  <div class="workbar">
+    <div class="segments" aria-label="筛选公告">{% for value,label in [("","全部"),("draft","草稿"),("published","已发布")] %}
+      <button data-value="{{value}}" aria-pressed="{{ 'true' if loop.first else 'false' }}" onclick="filterCollection('notices-list',this)">{{label}}</button>
+    {% endfor %}</div>
+    <button class="quiet" onclick="loadNotices()" title="刷新" aria-label="刷新">{{icon("refresh")}}</button>
+  </div>
+  <div id="notices-list" class="entries" aria-live="polite"></div>
+</section>

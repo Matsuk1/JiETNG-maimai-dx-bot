@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-from modules.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
+from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 _BPM_RANGE_PATTERN = re.compile(r"^(\d+(?:\.\d+)?)\s*[-~〜]\s*(\d+(?:\.\d+)?)(?:\s+(\d+))?$")
 

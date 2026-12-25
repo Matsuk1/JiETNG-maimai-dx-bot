@@ -1,0 +1,113 @@
+<section class="paper account-settings">
+  <form action="/player/action" method="post">
+    {{fields('settings' if profile.bound else 'bind')}}
+    <button class="setting">{{glyph('settings' if profile.bound else 'link')}}<span>{{t(entries.settings if profile.bound else entries.bind)}}</span>{{glyph('arrow')}}</button>
+  </form>
+  {% if profile.bound %}
+  <form action="/player/action" method="post">
+    {{fields('bind')}}
+    <button class="setting">{{glyph('link')}}<span>{{t(entries.bind)}}</span>{{glyph('arrow')}}</button>
+  </form>
+  {% if profile.syncable or profile.updated or profile.rating is not none %}
+  <details class="disconnect-game">
+    <summary class="setting">{{glyph('unlink')}}<span>{{t('解除游戏绑定')}}</span>{{glyph('arrow')}}</summary>
+    <form class="stack" action="/player/action" method="post">
+      {{fields('disconnect')}}
+      <input type="hidden" name="game_revision" value="{{game_revision}}">
+      <p>{{i18n_select(i18n_catalog('web.unbind.warning'), language=lang)}}</p>
+      <button class="danger" name="confirm" value="yes">{{t('确认解除')}}</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+<h2 class="group-title">{{t('登录方式')}}</h2>
+<section class="paper settings sign-in-methods">
+  {% for provider in identities %}
+  {% set label = provider_names.get(provider, provider|upper) %}
+  {% set linked %}{{glyph('check')}}<span>{{label}}</span><small>{{t('已绑定')}}</small>{% endset %}
+  {% if has_password and email %}
+  <details class="login-provider" name="login-method">
+    <summary class="setting">{{linked}}{{glyph('arrow')}}</summary>
+    <button type="button" class="danger" data-open-unlink>{{t('解除 {provider} 登录').format(provider=label)}}</button>
+    <dialog class="unlink-dialog" aria-labelledby="unlink-{{provider}}">
+      <form class="stack" action="/player/action" method="post">
+        {{fields('unlink',provider)}}
+        <h2 id="unlink-{{provider}}">{{t('解除 {provider} 登录').format(provider=label)}}</h2>
+        <p>{{t('解除关联后会退出所有登录并撤销 OAuth 授权。')}}</p>
+        {{field('current','验证密码','password',autocomplete='current-password')}}
+        <p role="alert" hidden></p>
+        <div class="row"><button class="danger" name="confirm" value="yes">{{t('确认解除')}}</button>
+        <button class="quiet" type="button" data-close-unlink>{{t('取消')}}</button></div>
+      </form>
+    </dialog>
+  </details>
+  {% else %}
+  <div class="setting login-provider">{{linked}}</div>
+  {% endif %}
+  {% endfor %}
+  <details id="login-email" name="login-method" class="{{'login-provider' if email else ''}}"{% if mail_error or edit_mail or (verification and not password_error) %} open{% endif %}>
+    <summary class="setting">
+      {{glyph('check' if email else 'plus')}}<span>{{t('邮箱') if email else t('绑定邮箱')}}</span>
+      {% if email %}<small>{{t('已绑定')}}</small>{% endif %}{{glyph('arrow')}}
+    </summary>
+    {% if mail_error %}<p role="alert">{{t(mail_error)}}</p>{% endif %}
+    {% if email %}<p class="email-address" dir="auto">{{email[0]}}</p>{% endif %}
+    {% if verification %}
+    <div class="stack verification-step" data-remaining="{{verification[1]}}">
+      <p class="email-address" data-code-status data-expired="{{t('验证码已过期')}}">{{t('验证码已发送')}} · {{verification[0]}}</p>
+      <form class="stack verify-code" action="/player/action" method="post">
+        {{fields('confirm-mail')}}<input type="hidden" name="email" value="{{verification[0]}}">
+        <label>{{t('邮箱验证码')}}<input required name="otp" pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+        {% if email and has_password %}{{field('current','验证密码','password',autocomplete='current-password')}}{% endif %}
+        <p role="alert" hidden></p>
+        <button>{{t('更换邮箱' if email else '绑定邮箱')}}</button>
+      </form>
+      <div class="row">
+        <form action="/player/action" method="post">{{fields('edit-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet">{{t('重新填写')}}</button></form>
+        <form action="/player/action" method="post">{{fields('account-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet" data-resend>{{t('重新发送')}}<span></span></button></form>
+      </div>
+    </div>
+    {% elif mail_enabled %}
+    <form class="stack" action="/player/action" method="post">
+      {{fields('account-mail')}}
+      {{field('email','更换邮箱' if email else '邮箱','email',autocomplete='email',maxlength=254,value=request.form.get('email','')[:254] if mail_error else '')}}
+      <p role="alert" hidden></p>
+      <button>{{t('发送验证邮件')}}</button>
+    </form>
+    {% else %}<p>{{t('邮件服务尚未启用')}}</p>{% endif %}
+  </details>
+  {% if line_login and 'line' not in identities %}
+  <a class="setting" href="/linebot/liff?action=login">{{glyph('plus')}}<span>{{t('关联')}} LINE</span>{{glyph('arrow')}}</a>
+  {% endif %}
+  {% if qq_login and 'qq_connect' not in identities %}
+  <a class="setting" href="/account/qq">{{glyph('plus')}}<span>{{t('关联')}} QQ</span>{{glyph('arrow')}}</a>
+  {% endif %}
+  {% if discord_login and 'discord' not in identities %}
+  <a class="setting" href="/account/discord">{{glyph('plus')}}<span>{{t('关联')}} Discord</span>{{glyph('arrow')}}</a>
+  {% endif %}
+  {% if available_logins %}
+  <details name="login-method">
+    <summary class="setting">{{glyph('plus')}}<span>{{t('添加登录方式')}}</span>{{glyph('arrow')}}</summary>
+    <form class="stack" action="/player/action" method="post" data-confirm="{{t('确认关联本人控制的平台账号？')}}">
+      {{fields('link')}}
+      <p>{{t('在 {providers} 私聊 JiETNG 发送 link。请在 3 分钟内粘贴你本人收到的关联码。').format(providers=available_logins|join(' / '))}}</p>
+      {{field('code','一次性关联码')}}<button>{{t('关联')}}</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if email %}
+  <details id="login-password" name="login-method"{% if password_error %} open{% endif %}>
+    <summary class="setting">{{glyph('lock')}}<span>{{t('修改密码' if has_password else '设置登录密码')}}</span>{{glyph('arrow')}}</summary>
+    <form class="stack" action="/player/action" method="post">
+      {{fields('password')}}
+      {% if has_password %}{{field('current','原密码','password',autocomplete='current-password')}}{% endif %}
+      {{field('password','新密码','password','至少 10 位','new-password',minlength=10,maxlength=256)}}
+      <p>{{t('保存后，其他设备会退出登录，已授权的应用需要重新授权。')}}</p>
+      <p role="alert"{% if not password_error %} hidden{% endif %}>{{t(password_error) if password_error else ''}}</p>
+      <button>{{t('保存密码')}}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{{act('logout',t('退出登录'),'','sign-out')}}

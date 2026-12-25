@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for JiETNG catalog refresh requests
+
+[Path]
+PathExists=/var/lib/jietng-catalog-refresh/request
+
+[Install]
+WantedBy=multi-user.target

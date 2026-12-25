@@ -147,6 +147,14 @@ async def _upload_to_r2(image_bytes, user_id=None):
         return None
 
 
+def _result(url, image_bytes):
+    if url and os.getenv("JIETNG_DASHBOARD") == "1":
+        from modules.platform.chat_images import remember
+
+        remember(url, image_bytes)
+    return (url, url) if url else (None, None)
+
+
 async def smart_upload(image, user_id=None):
     """Upload one image and return identical original and preview URLs."""
     try:
@@ -158,12 +166,12 @@ async def smart_upload(image, user_id=None):
     if R2_ENABLED and len(image_bytes) <= R2_MAX_BYTES:
         url = await _upload_to_r2(image_bytes, user_id)
         if url:
-            return url, url
+            return _result(url, image_bytes)
     elif R2_ENABLED:
         logger.debug("[ImageUploader] Image too large for R2: %.1fMB", len(image_bytes) / 1024 / 1024)
 
     url = await asyncio.to_thread(_save_to_local, image_bytes)
-    return (url, url) if url else (None, None)
+    return _result(url, image_bytes)
 
 
 async def upload_generated_image(image, user_id=None):

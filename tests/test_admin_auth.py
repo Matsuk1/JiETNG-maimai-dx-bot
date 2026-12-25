@@ -45,18 +45,11 @@ admin_download_backup
 admin_delete_backup
 admin_dxdata_status
 admin_update_dxdata
-admin_dxdata_audit
-admin_dxdata_audit_correction
-admin_dxdata_audit_versions
 admin_get_notifications
 admin_clear_notifications
 admin_vapid_public_key
 admin_add_push_subscription
 admin_remove_push_subscription
-admin_list_devtokens
-admin_create_devtoken
-admin_update_devtoken
-admin_delete_devtoken
 """.split()
 
 
@@ -119,23 +112,18 @@ def test_real_admin_session_and_local_bridge_rules(app):
             verify.assert_not_called()
 
 
-def test_dxdata_correction_passes_region_and_selection(app):
+def test_catalog_update_is_queued_and_manual_audits_removed(app):
     client = app.test_client()
     with client.session_transaction() as session:
-        session['admin_authenticated'] = True
-    payload = {
-        'revision': 'r',
-        'region': 'intl',
-        'issue_index': 2,
-        'song_id': 'abc',
-        'difficulty': 'master',
-        'field': 'internalLevelValue',
-        'value': '13.4',
-    }
-    with patch.object(admin, 'save_music_level_correction', return_value={'status': 'complete'}) as save:
-        response = client.post('/admin/dxdata_audit/correction', json=payload)
-    assert response.status_code == 200
-    save.assert_called_once_with('r', 'intl', 2, 'abc', 'master', 'internalLevelValue', '13.4')
+        session["admin_authenticated"] = True
+    for route in ("", "/versions", "/correction"):
+        assert client.post("/admin/dxdata_audit" + route, json={"mode":"notes"}).status_code == 404
+    with patch.object(admin, "start_catalog_update") as start:
+        response = client.post("/admin/update_dxdata", json={"password":"ignored"})
+        assert response.status_code == 202
+        start.assert_called_once_with(admin.DXDATA_URL, admin.DXDATA_FILE)
+        start.side_effect = ValueError()
+        assert client.post("/admin/update_dxdata").status_code == 409
 
 
 def test_dxdata_writes_require_csrf(app):
@@ -145,49 +133,7 @@ def test_dxdata_writes_require_csrf(app):
     client = app.test_client()
     with client.session_transaction() as session:
         session['admin_authenticated'] = True
-    for path in ('/admin/dxdata_audit', '/admin/dxdata_audit/correction', '/admin/dxdata_audit/versions'):
-        assert client.post(path, json={}).status_code == 400
-
-
-def test_bulk_versions_passes_revision_and_region(app):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session['admin_authenticated'] = True
-    with patch.object(admin, 'save_music_version_corrections', return_value={'status': 'complete'}) as save:
-        response = client.post('/admin/dxdata_audit/versions', json={'revision': 'r', 'region': 'intl'})
-    assert response.status_code == 200
-    save.assert_called_once_with('r', 'intl')
-
-
-def test_dxdata_note_check_needs_no_sega_credentials(app):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session['admin_authenticated'] = True
-    with patch.object(admin, 'start_note_count_check', return_value='notes-job') as start:
-        response = client.post('/admin/dxdata_audit', json={'mode': 'notes'})
-    assert response.status_code == 202
-    assert response.json['id'] == 'notes-job'
-    start.assert_called_once_with()
-
-
-def test_note_correction_uses_report_not_client_values(app):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session['admin_authenticated'] = True
-    with patch.object(admin, 'save_note_count_correction', return_value={'status': 'complete'}) as save:
-        response = client.post(
-            '/admin/dxdata_audit/correction',
-            json={
-                'revision': 'r',
-                'issue_index': 3,
-                'song_id': 'a',
-                'difficulty': 'master',
-                'field': 'noteCounts',
-                'value': -999,
-            },
-        )
-    assert response.status_code == 200
-    save.assert_called_once_with('r', 3, 'a', 'master')
+    assert client.post("/admin/update_dxdata", json={}).status_code == 400
 
 
 def test_notice_stats_share_one_user_snapshot():
@@ -214,7 +160,7 @@ def test_notice_stats_share_one_user_snapshot():
 @pytest.fixture
 def admin_page():
     root = Path(__file__).resolve().parents[1]
-    source = (root / 'templates/admin_panel.html').read_text()
+    source = (root / 'templates/dashboard/stats.html').read_text()
     stats = {key: 0 for key in re.findall(r'stats\.([a-zA-Z_0-9]+)', source)}
     stats.update(
         dau_30d=[],
@@ -246,14 +192,14 @@ def admin_page():
 def test_admin_template_renders_config_and_serves_assets(admin_page):
     application, html = admin_page
     page = BeautifulSoup(html, 'html.parser')
-    runtime = page.find('h2', string='Runtime Pressure').find_parent('section')
+    runtime = page.find('h2', string='资源占用').find_parent('section')
     assert 'csrf-test-token' in html
     assert len(runtime.select('[data-memory-component]')) == 2
     assert '512 MiB' in runtime.get_text()
     assert page.select_one('.process-memory-panel') is None
-    assert 'Process Memory' in page.select_one('.system-summary').get_text()
+    assert '进程内存' in page.select_one('.system-summary').get_text()
     assert html.index('window.JIETNG_ADMIN_CONFIG') < html.index('src="/static/admin-panel.js?')
-    assert '/static/admin-panel.css?v=' in html
+    assert '/static/dashboard.css?v=' in html
     static_icon_actions = page.select('.btn-icon')
     assert static_icon_actions
     assert all(action.get('aria-label') and action.get('title') for action in static_icon_actions)
@@ -281,7 +227,7 @@ def test_admin_template_renders_config_and_serves_assets(admin_page):
     assert 'aria-label="Delete user"' in admin_js
     assert 'aria-label="Copy notification"' in admin_js
     assert 'button.textContent = \'Copy\'' not in admin_js
-    for name in ('admin-panel.css', 'admin-monitor.css', *scripts):
+    for name in ('dashboard.css', 'dashboard-tools.css', *scripts):
         assert '/static/' + name in html
         response = application.test_client().get('/static/' + name)
         assert response.status_code == 200
@@ -326,7 +272,8 @@ def test_admin_tabs_in_browser(admin_page):
             page.route('**/*', serve)
             page.goto('http://localhost/admin/panel')
             tabs = page.locator('.tab[data-tab]')
-            assert tabs.count() == 9
+            assert tabs.count() == 12
+            assert page.locator('[data-tab=devtoken],#devtoken-tab').count() == 0
             for tab in tabs.all():
                 tab.click()
                 name = tab.get_attribute('data-tab')
@@ -334,7 +281,8 @@ def test_admin_tabs_in_browser(admin_page):
                 assert page.locator('.tab-content.active').get_attribute('id') == f'{pane}-tab'
                 assert page.evaluate("localStorage.getItem('admin_active_tab')") == name
             page.reload()
-            assert page.locator('.tab-content.active').get_attribute('id') == 'devtoken-tab'
+            assert page.locator('.tab-content.active').get_attribute('id') == f'{pane}-tab'
+            assert page.locator('.desk-side [aria-current=page]').get_attribute('data-tab') == name
             assert not errors
         finally:
             browser.close()

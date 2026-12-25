@@ -1,0 +1,12 @@
+{% if profile.rating or game_badge %}
+<div class="rec-profile-badge{{' has-course' if art.course_rank_url}}" data-font-common><div class="rec-profile-badge-art">
+{% if art.icon_url %}<img {% if game_badge %}loading="lazy" {% endif %}class="rec-profile-avatar-image" src="{{art.icon_url}}" alt="">{% else %}<div class="rec-profile-avatar-fallback">{{profile.name[:1]}}</div>{% endif %}
+<img {% if game_badge %}loading="lazy" {% endif %}class="rec-profile-rating-image" src="/static/pics/rating/{{rating_image}}" alt="">
+<div class="rec-profile-rating-digits" aria-label="Rating {{profile.rating}}">{% for digit in ('%5s'|format(profile.rating)) %}<span>{{digit}}</span>{% endfor %}</div>
+<h2 class="rec-profile-badge-name">{{t('游戏账号') if profile.name=='主档案' else profile.name}}</h2>
+{% if art.trophy_url %}<img {% if game_badge %}loading="lazy" {% endif %}class="trophy" alt="" src="{{art.trophy_url}}">{% endif %}
+{% if art.trophy_url or (game_badge and art.trophy_content) %}<div class="rec-profile-badge-trophy">{{art.trophy_content}}</div>{% elif not game_badge %}<div class="rec-profile-fish-details">{{t('已绑定') if profile.syncable else t('仅导入') if profile.bound else t('未绑定')}}</div>{% endif %}
+{% if art.course_rank_url %}<img {% if game_badge %}loading="lazy" {% endif %}class="course-rank" alt="{{t('段位')}}" src="{{art.course_rank_url}}">{% endif %}
+{% if art.class_rank_url %}<img {% if game_badge %}loading="lazy" {% endif %}class="class-rank" alt="" src="{{art.class_rank_url}}">{% endif %}
+</div></div>
+{% else %}<div class="rec-profile-name"><h2>{{t('游戏账号') if profile.name=='主档案' else profile.name}}</h2></div>{% endif %}

@@ -7,8 +7,8 @@
 import logging
 import re
 
-from linebot.v3.messaging import TextMessage
-
+from modules.accounts import account_id_for
+from modules.catalog import noteshub
 from modules.commands.command_parsers import format_bpm_number, parse_bpm_number
 from modules.config_loader import read_dxdata
 from modules.export_manager import export_records
@@ -19,10 +19,16 @@ from modules.i18n import (
     language_catalog,
     select_text,
 )
-from modules.messages.calculation import generate_calc_carousel
-from modules.messages.profiles import generate_ranking_flex, generate_user_info_flex
-from modules.messages.service import generate_export_flex, generate_status_flex
-from modules.messages.songs import generate_rc_flex, generate_song_list_flex
+from modules.messages.results import (
+    calculations,
+    export_result,
+    profile_result,
+    ranking,
+    rating,
+    song_page,
+    status,
+    text_message,
+)
 from modules.messages.text import song_error
 from modules.record_manager import get_single_ra
 from modules.score_calculator import get_note_score
@@ -36,19 +42,19 @@ def handle_export_command(user_id: str, fmt: str):
         meta = export_records(user_id, fmt)
     except Exception as e:
         logger.exception(f"[Export] ✗ Handler error: user_id={user_id}, fmt={fmt}, error={e}")
-        return TextMessage(text=select_text(language_catalog("messages.export_failed_text"), user_id))
+        return text_message(text=select_text(language_catalog("messages.export_failed_text"), user_id))
 
     status = meta.get("status")
     if status == "empty":
-        return TextMessage(text=select_text(language_catalog("messages.export_empty_text"), user_id))
+        return text_message(text=select_text(language_catalog("messages.export_empty_text"), user_id))
     if status != "ok":
-        return TextMessage(text=select_text(language_catalog("messages.export_failed_text"), user_id))
+        return text_message(text=select_text(language_catalog("messages.export_failed_text"), user_id))
 
     logger.info(
         f"[Export] ✓ Export delivered: user_id={user_id}, fmt={fmt}, "
         f"size={meta['size']}, best={meta['best_count']}, recent={meta['recent_count']}"
     )
-    return generate_export_flex(user_id, meta)
+    return export_result(user_id, meta)
 
 
 def handle_rc_command(msg: str, user_id: str):
@@ -59,21 +65,21 @@ def handle_rc_command(msg: str, user_id: str):
     except ValueError:
         language = get_user_language(user_id)
         error_texts = language_catalog("main.invalid_constant")
-        return TextMessage(
+        return text_message(
             text=select_text(error_texts, language=language, default_language=DEFAULT_WEB_LANGUAGE)
         )
 
     if level < 1.0 or level > 15.0:
         language = get_user_language(user_id)
         error_texts = format_catalog("main.constant_out_of_range", level=level)
-        return TextMessage(
+        return text_message(
             text=select_text(error_texts, language=language, default_language=DEFAULT_WEB_LANGUAGE)
         )
 
     if round(level, 1) != level:
         language = get_user_language(user_id)
         error_texts = format_catalog("main.constant_precision", level=level)
-        return TextMessage(
+        return text_message(
             text=select_text(error_texts, language=language, default_language=DEFAULT_WEB_LANGUAGE)
         )
 
@@ -91,7 +97,7 @@ def get_rc(level: float, user_id=None):
             rc_data.append((score, ra))
             last_ra = ra
 
-    return generate_rc_flex(level, rc_data, user_id)
+    return rating(level, rc_data, user_id)
 
 
 def get_ranking(user_id, id_use, ver=None):
@@ -119,7 +125,7 @@ def get_ranking(user_id, id_use, ver=None):
             )
 
     if not ranked_users:
-        return TextMessage(text=select_text(language_catalog("messages.ranking_no_data_text"), user_id))
+        return text_message(text=select_text(language_catalog("messages.ranking_no_data_text"), user_id))
 
     ranked_users.sort(key=lambda x: x["rating_int"], reverse=True)
 
@@ -138,7 +144,7 @@ def get_ranking(user_id, id_use, ver=None):
         return entry
 
     if ver is not None:
-        return generate_ranking_flex(
+        return ranking(
             user_id,
             [display_entry(user, False) for user in ranked_users[:15]],
             nearby_entries=None,
@@ -155,7 +161,7 @@ def get_ranking(user_id, id_use, ver=None):
         nearby_end = min(len(ranked_users), user_idx + 4)
         nearby_entries = [display_entry(user) for user in ranked_users[nearby_start:nearby_end]]
 
-    return generate_ranking_flex(
+    return ranking(
         user_id,
         top5,
         nearby_entries=nearby_entries,
@@ -165,7 +171,7 @@ def get_ranking(user_id, id_use, ver=None):
 
 def _private_chat_warning(user_id, source_type, message):
     if source_type != 'user':
-        return generate_status_flex(
+        return status(
             language_catalog("main.private_chat_title"), message, user_id, tone="warning"
         )
 
@@ -190,7 +196,7 @@ def search_by_artist(user_id, artist_query, ver="jp", page=1, source_type="user"
         return song_error(user_id)
 
     title = f"Artist: {artist_query}"
-    return generate_song_list_flex(user_id, title, matching_songs, page, "artist", artist_query)
+    return song_page(user_id, title, matching_songs, page, "artist", artist_query)
 
 
 def search_by_designer(user_id, designer_query, ver="jp", page=1, source_type="user"):
@@ -220,7 +226,7 @@ def search_by_designer(user_id, designer_query, ver="jp", page=1, source_type="u
         return song_error(user_id)
 
     title = f"Designer: {designer_query}"
-    return generate_song_list_flex(
+    return song_page(
         user_id, title, matching_songs, page, "designer", designer_query, matched_sheets_map
     )
 
@@ -264,12 +270,12 @@ def search_by_bpm(user_id, bpm_min, bpm_max=None, ver="jp", page=1, source_type=
         query = f"{format_bpm_number(bpm_min)}-{format_bpm_number(bpm_max)}"
         title = f"BPM: {query}"
 
-    return generate_song_list_flex(user_id, title, matching_songs, page, "bpm", query)
+    return song_page(user_id, title, matching_songs, page, "bpm", query)
 
 
 def calc_by_id(user_id, song_id, ver="jp"):
     songs, _ = read_dxdata(ver)
-    matching_song = next((song for song in songs if song.get('id') == song_id), None)
+    matching_song = noteshub.resolve(songs, song_id)
 
     if not matching_song:
         return song_error(user_id)
@@ -294,16 +300,16 @@ def calc_by_id(user_id, song_id, ver="jp"):
         scores = get_note_score(notes)
         calc_data.append((notes, scores, difficulty, level))
 
-    return generate_calc_carousel(calc_data, user_id)
+    return calculations(calc_data, user_id)
 
 
 def get_user_info(user_id, source_type):
     if source_type != "user":
-        return generate_status_flex(
+        return status(
             language_catalog("main.private_chat_title"),
             language_catalog("messages.private_info_group_warning_text"),
             user_id,
             tone="warning",
         )
 
-    return generate_user_info_flex(user_id)
+    return profile_result(user_id, account_id=account_id_for(user_id))

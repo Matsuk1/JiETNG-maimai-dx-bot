@@ -88,7 +88,9 @@ const elements = {
   editUserModal: {classList: {add() {}, remove() {}}}
 };
 global.document = {getElementById: id => elements[id]};
-global.confirm = () => true;
+global.window = {JIETNG_ADMIN_CONFIG:{csrfToken:"test"}};
+global.confirmAction = async () => true;
+global.loadUsers = global.showToast = () => {};
 global.alert = () => {};
 global.location = {reload() {}};
 const sent = [];
@@ -99,13 +101,15 @@ global.fetch = (url, options) => {
 '''
             + editor
             + '''
+(async()=>{
 editUser('user');
 elements['edit-user-data'].value = '{"nickname":"new","version":"jp","settings":{"a":1}}';
-saveUserData({preventDefault() {}});
+await saveUserData({preventDefault() {}});
 assert.deepEqual(sent, [{user_id: 'user', user_data: {nickname: 'new'}}]);
 editUser('user');
-saveUserData({preventDefault() {}});
+await saveUserData({preventDefault() {}});
 assert.equal(sent.length, 1);
+})().catch(err=>{console.error(err);process.exitCode=1});
 '''
         )
         subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True, timeout=10)

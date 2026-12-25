@@ -4,45 +4,81 @@ import base64
 import hmac
 import json
 import queue
+import re
 import runpy
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import ANY, AsyncMock, Mock
 
 import pytest
 
-from modules import application, logging_config, task_runtime
-from modules.api import admin_api, developer_api, image_api, line_webhook
-from modules.commands import dispatch, recognition, registry, web_tasks
+from gateways import app as gateway
+from gateways import line
+from modules import application, logging_config, maimai_sync, task_runtime, user_db
+from modules.api import admin_api, image_api
+from modules.clients.line import adapter
+from modules.commands import dispatch, recognition, registry, tasks, web_tasks
 from modules.messages import events
+from modules.platform import commands as operations
 from modules.runtime import lifecycle, workers
 
 
 @pytest.fixture
 def app(monkeypatch):
+    monkeypatch.setattr(
+        operations.accounts, "by_identity", lambda provider, subject: SimpleNamespace(user_id=subject)
+    )
+    monkeypatch.setattr(operations, "preferred", lambda *_: "zh")
+    monkeypatch.setattr(operations.replies, "_pending", {})
+    monkeypatch.setattr(adapter.line_client, "nickname", Mock(return_value="Player"))
     monkeypatch.setattr(application, "load_session_key", lambda: "local-only")
-    monkeypatch.setattr(line_webhook, "LINE_CHANNEL_SECRET", "fixture")
-    monkeypatch.setattr(line_webhook, "notify_admins_error", Mock())
-    monkeypatch.setattr(line_webhook, "track_event", Mock())
-    monkeypatch.setattr(line_webhook, "smart_reply", Mock())
-    monkeypatch.setattr(line_webhook, "system_error", Mock())
-    for module in (admin_api, developer_api, image_api):
+    monkeypatch.setenv("PROVIDER", "line")
+    monkeypatch.setenv("LINE_SECRET", "fixture")
+    monkeypatch.setenv("LINE_ACCESS_TOKEN", "test-token")
+    monkeypatch.setenv("CHANNEL_KEY", "k" * 32)
+    monkeypatch.setenv("JIETNG_LINE_KEY", "k" * 32)
+    monkeypatch.setenv("JIETNG_LINE_GATEWAY_URL", "http://gateway")
+    monkeypatch.setattr(line, "enqueue", lambda event: line.process(event) or True)
+    monkeypatch.setattr(line, "send", Mock())
+    monkeypatch.setattr(
+        operations, "valid_subject", lambda provider, subject: subject in ("Ufixture", "Uother")
+    )
+    monkeypatch.setattr(line, "USER", re.compile(r"U(fixture|other)"))
+
+    monkeypatch.setattr(operations, "notify_admins_error", Mock())
+    monkeypatch.setattr(operations, "track_event", Mock())
+    monkeypatch.setattr(operations.replies, "smart_reply", Mock())
+    monkeypatch.setattr(operations, "system_error", Mock())
+    for module in (admin_api, image_api):
         monkeypatch.setattr(module, "_services", None)
-    for module in (application, dispatch):
+    for module in (registry, dispatch):
         monkeypatch.setattr(module, "get_commands", lambda: registry.CORE_COMMANDS)
     monkeypatch.setattr(dispatch, "get_user", lambda uid: {"version": "intl"})
     monkeypatch.setattr(dispatch, "smart_reply", Mock())
     monkeypatch.setattr(dispatch, "track_event", Mock())
-    monkeypatch.setattr(events, "mark_message_as_read", Mock())
     monkeypatch.setattr(events, "dispatch_plugin_session", Mock(return_value=None))
-    monkeypatch.setattr(workers, "resolve_nickname", Mock(return_value="Player"))
-    monkeypatch.setattr(workers, "show_loading", Mock())
-    monkeypatch.setattr(workers, "smart_reply", Mock())
+    monkeypatch.setattr(tasks, "resolve_nickname", Mock(return_value="Player"))
+    monkeypatch.setattr(tasks, "show_loading", Mock())
+    monkeypatch.setattr(tasks, "smart_reply", Mock())
     monkeypatch.setattr(workers, "task_tracking", {"queued": [], "running": [], "completed": []})
     monkeypatch.setattr(workers, "STATS", dict.fromkeys(workers.STATS, 0))
     monkeypatch.setattr(task_runtime, "user_request_tracking", {})
     for lane in (workers.image_tasks, workers.image_queries, workers.web_tasks):
         monkeypatch.setattr(lane, "queue", queue.Queue(maxsize=1))
     instance = application.create_app()
+
+    def core(route, **data):
+        r = instance.test_client().post(
+            "/internal/v3/" + route, json=data, headers={"Authorization": "Bearer " + "k" * 32}
+        )
+        assert r.status_code < 500
+        if r.status_code == 202:
+            assert r.json["job"]
+            return SimpleNamespace(
+                status_code=200, json=lambda: dict(messages=[]), raise_for_status=lambda: None
+            )
+        return SimpleNamespace(status_code=r.status_code, json=lambda: r.json, raise_for_status=lambda: None)
+
+    monkeypatch.setattr(line, "core", core)
     instance.testing = True
     return instance
 
@@ -59,18 +95,20 @@ def webhook(app, payload, *, valid=True):
     }
     body = json.dumps({"destination": "Ubot", "events": [event]}).encode()
     signature = base64.b64encode(hmac.digest(b"fixture", body, "sha256")).decode()
-    response = app.test_client().post(
+    response = gateway.app.test_client().post(
         "/linebot/webhook",
         data=body,
         content_type="application/json",
         headers={"X-Line-Signature": signature if valid else "bad"},
     )
-    assert response.status_code == 200 and response.data == b"OK"
+    assert response.status_code == (200 if valid else 401)
     if valid:
-        line_webhook.notify_admins_error.assert_not_called()
-        line_webhook.track_event.assert_called_with(
-            "line_webhook", user_id="Ufixture", metadata={"type": event["type"]}
-        )
+        operations.notify_admins_error.assert_not_called()
+        if (
+            event["type"] not in ("join", "memberJoined", "follow")
+            and event.get("message", {}).get("type") != "image"
+        ):
+            operations.track_event.assert_called()
 
 
 def text_message(text, **fields):
@@ -82,9 +120,9 @@ def text_message(text, **fields):
 
 def test_webhook_signature_precedes_dispatch_and_metrics(app):
     webhook(app, text_message("update"), valid=False)
-    events.mark_message_as_read.assert_not_called()
-    line_webhook.track_event.assert_not_called()
-    line_webhook.notify_admins_error.assert_called_once()
+    line.send.assert_not_called()
+    operations.track_event.assert_not_called()
+    operations.notify_admins_error.assert_not_called()
     assert workers.web_tasks.queue.empty()
 
 
@@ -99,8 +137,9 @@ def test_webhook_signature_precedes_dispatch_and_metrics(app):
 )
 def test_signed_events_reach_the_correct_queue(app, message, lane, name):
     webhook(app, message)
-    workers.show_loading.assert_called_once_with("Ufixture")
-    task, args, task_id = lane.queue.get_nowait()
+    tasks.show_loading.assert_called_once_with("Ufixture")
+    task, args, task_id, on_error = lane.queue.get_nowait()
+    assert on_error is tasks._handle_task_error
     lane.queue.task_done()
     (queued,) = workers.task_tracking["queued"]
     assert queued["function"] == name
@@ -110,7 +149,7 @@ def test_signed_events_reach_the_correct_queue(app, message, lane, name):
         assert args[1:] == ("rec", "456", True)
     else:
         assert args[-1].mai_ver == "intl"
-        assert args[-1].reply_token == "reply"
+        assert args[-1].reply_token.subject == "Ufixture"
         assert task is (
             dispatch._image_worker_task if lane is workers.image_tasks else web_tasks.async_maimai_update_task
         )
@@ -121,25 +160,29 @@ def test_plugin_session_precedes_slash_commands(app, monkeypatch):
     events.dispatch_plugin_session.return_value = "plugin"
     webhook(app, text_message("/update"))
     assert events.dispatch_plugin_session.call_args.args[0].text == "/update"
-    assert events.smart_reply.call_args.args[:3] == ("Ufixture", "reply", "plugin")
+    assert events.smart_reply.call_args.args[:3] == ("Ufixture", ANY, "plugin")
     assert workers.task_counts()["tasks_processed"] == 1
     assert workers.web_tasks.queue.empty()
 
 
 def test_full_queue_rolls_back_only_rejected_task(app, monkeypatch):
-    monkeypatch.setattr(workers, "access_error", lambda uid: "busy")
+    monkeypatch.setattr(tasks, "access_error", lambda uid: "busy")
     webhook(app, text_message("update"))
     original = list(workers.task_tracking["queued"])
     webhook(app, text_message("update"))
     assert workers.task_tracking["queued"] == original
-    assert workers.smart_reply.call_args.args[:3] == ("Ufixture", "reply", "busy")
+    assert tasks.smart_reply.call_args.args[:3] == ("Ufixture", ANY, "busy")
 
 
 def test_admin_and_line_share_queue_and_completion_tracking(app, monkeypatch):
     monkeypatch.setattr(web_tasks, "maimai_update", AsyncMock(return_value="synced"))
     monkeypatch.setattr(web_tasks, "track_event", Mock())
     monkeypatch.setattr(web_tasks, "smart_reply", Mock())
-    monkeypatch.setattr(web_tasks, "get_user_field", lambda *args: "jp")
+    from modules import event_tracker
+
+    monkeypatch.setattr(event_tracker, "track_event", Mock())
+    monkeypatch.setattr(maimai_sync, "sync_maimai_user_data", AsyncMock(return_value={"success": True}))
+    monkeypatch.setattr(user_db, "get_user_field", lambda *args: "jp")
     lane = workers.web_tasks
     client = app.test_client()
     with client.session_transaction() as session:
@@ -154,8 +197,8 @@ def test_admin_and_line_share_queue_and_completion_tracking(app, monkeypatch):
     lane.queue.task_done()
     assert [call.args for call in web_tasks.maimai_update.await_args_list] == [
         ("Ufixture", "intl"),
-        ("Uadmin", "jp"),
     ]
+    maimai_sync.sync_maimai_user_data.assert_awaited_once_with("Uadmin", "jp")
     web_tasks.smart_reply.assert_called_once()
     assert not workers.task_tracking["queued"] and not workers.task_tracking["running"]
     assert [item["status"] for item in workers.task_tracking["completed"]] == ["completed", "completed"]
@@ -215,7 +258,6 @@ def test_runtime_initializes_and_closes_once(monkeypatch):
         "start_image_cleanup",
         "start_export_cleanup",
         "start_dxdata_weekly_update",
-        "save_dev_tokens",
         "shutdown_event_tracker",
         "shutdown_export_cleanup",
         "close_pool",
@@ -240,7 +282,6 @@ def test_runtime_initializes_and_closes_once(monkeypatch):
         "start_image_cleanup",
         "start_export_cleanup",
         "start_dxdata_weekly_update",
-        "save_dev_tokens",
         "shutdown_event_tracker",
         "shutdown_export_cleanup",
         "close_pool",
@@ -254,12 +295,13 @@ def test_runtime_initializes_and_closes_once(monkeypatch):
 def test_sync_status_does_not_enter_worker_queues(app, monkeypatch):
     from modules.commands import handlers
 
-    monkeypatch.setattr(handlers, "get_bot_status", Mock(return_value="ready"))
+    monkeypatch.setattr(handlers, "bot_status_data", Mock(return_value={}))
+    monkeypatch.setattr(handlers, "service_status", Mock(return_value="ready"))
     webhook(app, text_message("/status"))
     dispatch.track_event.assert_called_once_with(
         "sync_cmd", user_id="Ufixture", metadata={"command": "status", "source": "line"}
     )
-    assert dispatch.smart_reply.call_args.args[:3] == ("Ufixture", "reply", "ready")
+    assert dispatch.smart_reply.call_args.args[:3] == ("Ufixture", ANY, "ready")
     assert not workers.task_tracking["queued"]
     assert workers.task_counts()["tasks_processed"] == 1
 
@@ -273,9 +315,11 @@ def test_sync_status_does_not_enter_worker_queues(app, monkeypatch):
     ],
 )
 def test_mention_privacy_before_rate_limits(app, monkeypatch, text, registered, reason):
-    from modules.commands import mention_parser
-
-    monkeypatch.setattr(mention_parser, "user_exists", lambda uid: registered)
+    monkeypatch.setattr(
+        operations.accounts,
+        "by_identity",
+        lambda provider, uid: SimpleNamespace(user_id=uid) if registered or uid != "Uother" else None,
+    )
     monkeypatch.setattr(dispatch, "get_user", lambda uid: {"allow_mention_score_query": False})
     monkeypatch.setattr(dispatch, reason, lambda uid: reason)
     mention = {"mentionees": [{"type": "user", "userId": "Uother", "index": 0, "length": 4, "isSelf": False}]}
@@ -284,23 +328,17 @@ def test_mention_privacy_before_rate_limits(app, monkeypatch, text, registered, 
     assert not workers.task_tracking["queued"] and not task_runtime.user_request_tracking
 
 
-@pytest.mark.parametrize(("action", "expected"), [("accept", "已接受"), ("reject", "已拒绝")])
-def test_permission_postback(app, monkeypatch, action, expected):
-    from modules import i18n
-    from modules.messages import postback
+@pytest.mark.parametrize("action", ["accept", "reject"])
+def test_old_permission_postbacks_cannot_be_dispatched(action):
+    from gateways.commands import parse_action
+    from modules.messages.actions import valid_action
 
-    monkeypatch.setattr(i18n, "get_user_language", lambda *args: "zh")
-    monkeypatch.setattr(postback, "smart_reply", Mock())
-    handler = Mock(return_value={"success": True, "token_id": "sample", "requester_name": "Tester"})
-    monkeypatch.setattr(postback, action + "_perm_request", handler)
-    webhook(app, {"type": "postback", "postback": {"data": action + "-perm-request abc"}})
-    handler.assert_called_once_with("Ufixture", "abc")
-    reply = postback.smart_reply.call_args.args[2].text
-    assert expected in reply and "Tester" in reply and "sample" in reply
+    assert parse_action(action + "-perm-request abc") is None
+    assert not valid_action(dict(name="permission", request_id="abc", decision=action))
 
 
 def test_notice_vote_consumes_postback(app, monkeypatch):
-    from modules.messages import postback
+    from modules.messages import actions as postback
 
     monkeypatch.setattr(postback, "smart_reply", Mock())
     monkeypatch.setattr(postback, "get_notice_by_id", lambda key: {"voting_enabled": True})
@@ -311,14 +349,14 @@ def test_notice_vote_consumes_postback(app, monkeypatch):
     )
     webhook(app, {"type": "postback", "postback": {"data": "action=vote_notice&notice_id=abc&vote=support"}})
     postback.record_notice_vote.assert_called_once_with("Ufixture", "abc", "support")
-    assert "75" in postback.smart_reply.call_args.args[2].text
+    assert "75" in postback.smart_reply.call_args.args[2]["text"]
     assert postback.smart_reply.call_args.kwargs["addition"] is False
 
 
 def test_line_location_limits_results_and_marks_read(app, monkeypatch):
     monkeypatch.setattr(events, "get_nearby_maimai_stores", AsyncMock(return_value=list(range(40))))
     monkeypatch.setattr(events, "get_nearby_stores_alt_text", lambda uid: "nearby")
-    monkeypatch.setattr(events, "generate_store_buttons", Mock(return_value="stores"))
+    monkeypatch.setattr(events, "nearby", Mock(return_value="stores"))
     monkeypatch.setattr(events, "smart_reply", Mock())
     webhook(
         app,
@@ -327,37 +365,38 @@ def test_line_location_limits_results_and_marks_read(app, monkeypatch):
             "message": {
                 "type": "location",
                 "id": "567",
+                "markAsReadToken": "read",
                 "latitude": 35.0,
                 "longitude": 139.0,
                 "address": "Tokyo",
             },
         },
     )
-    events.mark_message_as_read.assert_called_once()
-    events.generate_store_buttons.assert_called_once_with("Ufixture", "nearby", list(range(35)))
+    line.send.assert_called_once_with("chat/markAsRead", markAsReadToken="read")
+    events.nearby.assert_called_once_with("Ufixture", "nearby", list(range(35)))
     assert events.smart_reply.call_args.args[2] == "stores"
 
 
 def test_follow_and_unfollow_keep_account_menu_in_sync(app, monkeypatch):
-    for name in (
-        "add_user",
-        "delete_user",
-        "link_rich_menu_for_state",
-        "unlink_rich_menu",
-        "smart_reply",
-        "track_event",
-    ):
-        monkeypatch.setattr(events, name, Mock())
-    monkeypatch.setattr(events, "get_user", lambda uid: {"version": "jp"})
-    monkeypatch.setattr(events, "generate_bind_token", lambda uid: "fixture")
-    monkeypatch.setattr(events, "generate_welcome_flex", Mock(return_value="welcome"))
+    from modules import event_tracker
+    from modules.platform import channels
+
+    monkeypatch.setattr(adapter.line_client, "disconnect", Mock())
+    monkeypatch.setattr(event_tracker, "track_event", Mock())
+    monkeypatch.setattr(channels.accounts, "by_identity", lambda *a: SimpleNamespace(user_id="Ufixture"))
+    monkeypatch.setattr(channels, "execute", Mock(return_value={"language": "ja", "linked": True}))
+    monkeypatch.setattr(channels, "refresh_menu", Mock())
     webhook(app, {"type": "follow", "follow": {"isUnblocked": False}})
-    events.add_user.assert_called_once_with("Ufixture")
-    events.link_rich_menu_for_state.assert_called_once_with("Ufixture", {"version": "jp"})
-    assert "token=fixture" in events.generate_welcome_flex.call_args.kwargs["bind_url"]
+    channels.refresh_menu.assert_called_once_with("Ufixture", "line")
+    channels.execute.assert_called_once_with("line", "Ufixture", "lang", True)
+    line.send.assert_called_once_with(
+        "message/reply", replyToken="reply", messages=[{"type": "text", "text": "JiETNG へようこそ"}]
+    )
     webhook(app, {"type": "unfollow"})
-    events.unlink_rich_menu.assert_called_once_with("Ufixture")
-    events.delete_user.assert_called_once_with("Ufixture")
+    adapter.line_client.disconnect.assert_called_once_with("Ufixture")
+    operations.track_event.assert_called_once_with(
+        "channel_disconnect", user_id="Ufixture", metadata={"provider": "line"}
+    )
 
 
 @pytest.mark.parametrize(
@@ -368,11 +407,10 @@ def test_follow_and_unfollow_keep_account_menu_in_sync(app, monkeypatch):
     ],
 )
 def test_group_welcome(app, monkeypatch, payload):
-    monkeypatch.setattr(events, "generate_welcome_flex", Mock(return_value="welcome"))
-    monkeypatch.setattr(events, "smart_reply", Mock())
-    webhook(app, dict(payload, source={"type": "group", "groupId": "Gfixture", "userId": "Ufixture"}))
-    events.generate_welcome_flex.assert_called_once_with(group=True)
-    assert events.smart_reply.call_args.args[:3] == (None, "reply", "welcome")
+    webhook(app, dict(payload, source={"type": "group", "groupId": "Gfixture"}))
+    assert line.send.call_args.kwargs["replyToken"] == "reply"
+    assert "commands" in str(line.send.call_args.kwargs["messages"])
+    operations.track_event.assert_not_called()
 
 
 def test_default_handler_marks_other_messages_read(app):
@@ -383,12 +421,13 @@ def test_default_handler_marks_other_messages_read(app):
             "message": {
                 "type": "image",
                 "id": "567",
+                "markAsReadToken": "read",
                 "quoteToken": "quote",
                 "contentProvider": {"type": "line"},
             },
         },
     )
-    events.mark_message_as_read.assert_called_once()
+    line.send.assert_called_once_with("chat/markAsRead", markAsReadToken="read")
     assert not workers.task_tracking["queued"]
 
 
@@ -424,6 +463,7 @@ def test_rebind_preview_combines_regions(app, monkeypatch, jp, intl, status, ver
     monkeypatch.setattr(
         account, "get_user", lambda uid: {"sega_id": "account", "sega_pwd": "fixture", "version": "jp"}
     )
+    monkeypatch.setattr(account, "process_sega_credentials", AsyncMock())
     monkeypatch.setattr(maimai_sync, "get_aime_candidates", AsyncMock(side_effect=[jp, intl]))
     with app.test_request_context(
         "/linebot/sega_bind?mode=rebind&token=local",
@@ -431,24 +471,58 @@ def test_rebind_preview_combines_regions(app, monkeypatch, jp, intl, status, ver
         data={"aime_preview": "1", "segaid": "account", "password": "fixture"},
     ):
         response = app.make_response(account.website_segaid_bind())
+    account.process_sega_credentials.assert_not_awaited()
     assert response.status_code == status
     assert response.json["success"] is (status == 200)
     assert [card["ver"] for card in response.json.get("candidates", [])] == versions
 
 
+@pytest.mark.parametrize(("mode", "result"), [("bind", True), ("bind", "SYNC_INCOMPLETE"), ("rebind", True), ("rebind", "SYNC_INCOMPLETE")])
+def test_successful_binding_only_refreshes_line_menu(app, monkeypatch, mode, result):
+    from modules.api import account
+
+    profile = {"language": "zh", "version": "jp"}
+    saved = dict(profile, sega_id="sample", sega_pwd="fixture")
+    monkeypatch.setattr(account, "get_user_id_from_token", lambda token: "user")
+    monkeypatch.setattr(account, "user_exists", lambda uid: True)
+    monkeypatch.setattr(
+        account, "get_user", Mock(side_effect=[saved if mode == "rebind" else profile, saved])
+    )
+    monkeypatch.setattr(account, "process_sega_credentials", AsyncMock(return_value=result))
+    monkeypatch.setattr(account, "track_event", Mock())
+    monkeypatch.setattr(account, "current_client", lambda: adapter.line_client)
+    monkeypatch.setattr(adapter, "recipient", lambda uid: "Ufixture")
+    monkeypatch.setattr(adapter, "deliver", Mock())
+    monkeypatch.setattr(adapter.line_client, "push", Mock())
+
+    with app.test_request_context(
+        f"/account/bind?mode={mode}&token=test",
+        method="POST",
+        data={"segaid": "sample", "password": "fixture", "language": "zh"},
+    ):
+        response = app.make_response(account.website_segaid_bind())
+    assert response.status_code == 200
+    assert account.process_sega_credentials.await_args.kwargs == {"revision": "legacy"}
+    assert ("成绩同步未完成" in response.get_data(as_text=True)) == (result == "SYNC_INCOMPLETE")
+    assert account.track_event.call_args.args == (f"user_{mode}",)
+    adapter.deliver.assert_called_once_with("account", subject="Ufixture", bound=True, language="zh")
+    adapter.line_client.push.assert_not_called()
+
+
 @pytest.mark.parametrize(("action", "expected"), [("settings", 200), ("unbind", 200), ("rebind", 403)])
 def test_liff_import_only_access(app, monkeypatch, action, expected):
-    from modules.api import liff
+    from modules.platform import actions as liff
 
-    monkeypatch.setattr(liff, "LIFF_ENABLED", True)
-    monkeypatch.setattr(liff, "LIFF_CHANNEL_ID", "test")
-    monkeypatch.setattr(liff, "verify_liff_id_token", lambda *_: "Ufixture")
+    monkeypatch.setenv("LIFF_ID", "test-123")
+    monkeypatch.setenv("LIFF_CHANNEL_ID", "test")
+    monkeypatch.setattr(line, "verify_liff_id_token", lambda *_: "Ufixture")
     monkeypatch.setattr(liff, "get_user", lambda uid: {"import_only": True})
-    monkeypatch.setattr(liff, "generate_settings_token", lambda uid: "test")
     monkeypatch.setattr(liff, "generate_unbind_token", lambda uid: "test")
-    response = app.test_client().post("/linebot/liff/session", json={"action": action, "id_token": "fixture"})
+    response = gateway.app.test_client().post(
+        "/linebot/liff/session", json={"action": action, "id_token": "fixture"}
+    )
     assert response.status_code == expected
     if expected == 200:
-        assert response.json["redirect"] == f"/linebot/{action}?token=test"
+        assert response.json["redirect"] == ("/player/settings" if action=="settings" else "/account/unbind?token=test")
     else:
         assert response.json["code"] == "NOT_BOUND"

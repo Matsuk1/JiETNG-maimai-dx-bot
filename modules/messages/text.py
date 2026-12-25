@@ -1,8 +1,7 @@
-"""Shared localized LINE text and short error messages."""
-
-from linebot.v3.messaging import TextMessage
+"""Shared localized command text and short error messages."""
 
 from modules.i18n import localized_catalog, select_text
+from modules.messages.results import text_message
 
 MESSAGE_TEXTS = localized_catalog("messages")
 system_error_text = MESSAGE_TEXTS["system_error_text"]
@@ -20,7 +19,7 @@ def create_text_message(msg_text_dict, user_id=None):
         TextMessage: 多语言文本消息
     """
     text = select_text(msg_text_dict, user_id)
-    return TextMessage(text=text)
+    return text_message(text=text)
 
 
 def _message_factory(message_text):
@@ -30,7 +29,6 @@ def _message_factory(message_text):
     return build_message
 
 
-rebind_msg = _message_factory(MESSAGE_TEXTS["rebind_msg_text"])
 segaid_error = _message_factory(MESSAGE_TEXTS["segaid_error_text"])
 record_error = _message_factory(MESSAGE_TEXTS["record_error_text"])
 info_error = _message_factory(MESSAGE_TEXTS["info_error_text"])
@@ -57,13 +55,13 @@ mention_no_matching_data = _message_factory(MESSAGE_TEXTS["mention_no_matching_d
 def level_record_not_found(level, page, user_id=None):
     """生成指定等级记录未找到消息"""
     text = select_text(MESSAGE_TEXTS["level_record_not_found_text"], user_id).format(level=level, page=page)
-    return TextMessage(text=text)
+    return text_message(text=text)
 
 
 def level_record_page_hint(page, user_id=None):
     """生成等级记录页面提示消息"""
     text = select_text(MESSAGE_TEXTS["level_record_page_hint_text"], user_id).format(page=page)
-    return TextMessage(text=text)
+    return text_message(text=text)
 
 
 def get_friend_list_alt_text(user_id=None):

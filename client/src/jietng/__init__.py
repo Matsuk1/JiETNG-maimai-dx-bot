@@ -1,55 +1,6 @@
-"""jietng — Python SDK for the JiETNG maimai DX score management API.
+"""JiETNG OAuth v3 clients."""
 
-Quick start::
+from .oauth import AsyncOAuthClient, OAuthClient
 
-    from jietng import jietngClient
-
-    client = jietngClient(token="your_token_here")
-    users = client.users.list()
-    b50_png = client.images.records("U1234567890", command="b50")
-
-Async usage::
-
-    import asyncio
-    from jietng import AsyncjietngClient
-
-    async def main():
-        async with AsyncjietngClient(token="your_token_here") as client:
-            png = await client.images.records("U1234567890", command="b50")
-
-    asyncio.run(main())
-
-See https://jietng.matsuk1.com/developer-api for API details and how to
-obtain an access token.
-"""
-
-__version__ = "0.3.2"
-
-from .async_client import AsyncjietngClient
-from .client import jietngClient
-from .exceptions import (
-    APIError,
-    AuthenticationError,
-    NotFoundError,
-    PermissionDeniedError,
-    QueueFullError,
-    RateLimitedError,
-    ServerError,
-    ValidationError,
-    jietngError,
-)
-
-__all__ = [
-    "__version__",
-    "jietngClient",
-    "AsyncjietngClient",
-    "jietngError",
-    "APIError",
-    "AuthenticationError",
-    "PermissionDeniedError",
-    "NotFoundError",
-    "ValidationError",
-    "RateLimitedError",
-    "ServerError",
-    "QueueFullError",
-]
+__all__ = ["AsyncOAuthClient", "OAuthClient"]
+__version__ = "0.4.0"

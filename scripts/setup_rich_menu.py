@@ -2,10 +2,7 @@
 """
 Create JiETNG multilingual advanced LINE rich menus.
 
-Creates 13 menus:
-- 1 start(A) menu: en/start
-- 4 languages × 3 pages: main(B), extra(C), profile(D)
-
+Five languages, with welcome, scores, discovery and account pages.
 BCD pages have a top switch bar backed by LINE rich menu aliases.
 """
 
@@ -32,10 +29,10 @@ MAX_UPLOAD_BYTES = 1024 * 1024
 LINE_API = "https://api.line.me/v2/bot"
 LINE_DATA_API = "https://api-data.line.me/v2/bot"
 
-LANGUAGES = ("zh", "zh-tw", "en", "ja")
+LANGUAGES = ("zh", "zh-tw", "en", "ja", "ko")
 SWITCH_PAGES = ("main", "extra", "profile")
-MENU_KEYS = (("en", "start"),) + tuple((lang, page) for lang in LANGUAGES for page in SWITCH_PAGES)
-IMAGE_DIR_BY_LANG = {"zh": "zh", "zh-tw": "zh_tw", "en": "en", "ja": "ja"}
+MENU_KEYS = tuple((lang, page) for lang in LANGUAGES for page in ("start", *SWITCH_PAGES))
+IMAGE_DIR_BY_LANG = {"zh": "zh", "zh-tw": "zh_tw", "en": "en", "ja": "ja", "ko": "ko"}
 IMAGE_FILE_BY_PAGE = {
     "start": "A_start.png",
     "main": "B_main.png",
@@ -130,6 +127,40 @@ LABELS = {
     },
 }
 
+LABELS["ko"] = dict(
+    bind="계정 연동",
+    help="도움말",
+    update="기록 동기화",
+    b50="Best 50",
+    b40="Best 40",
+    ap50="AP 50",
+    ranking="랭킹",
+    friends="친구",
+    random="랜덤 선곡",
+    docs="도움말",
+    status="상태",
+    rebind="연동 갱신",
+    settings="설정",
+    unbind="연동 해제",
+    profile="프로필",
+    export="내보내기",
+)
+for lang, words in {
+    "zh": ("成绩", "发现", "账号", "打开网站", "语言", "最近成绩"),
+    "zh-tw": ("成績", "探索", "帳號", "開啟網站", "語言", "最近成績"),
+    "en": ("Scores", "Explore", "Account", "Open website", "Language", "Recent"),
+    "ja": ("スコア", "探す", "アカウント", "Web を開く", "言語", "最近のスコア"),
+    "ko": ("기록", "탐색", "계정", "웹 열기", "언어", "최근 기록"),
+}.items():
+    LABELS[lang].update(
+        dict(
+            zip(
+                ("tab_main", "tab_extra", "tab_profile", "login", "lang", "recent"),
+                words,
+                strict=True,
+            )
+        )
+    )
 PAGE_SIZE = {
     "start": (WIDTH, SHORT_HEIGHT),
     "main": (WIDTH, TALL_HEIGHT),
@@ -137,37 +168,21 @@ PAGE_SIZE = {
     "profile": (WIDTH, TALL_HEIGHT),
 }
 
-SWITCH_BOXES = [
-    (125, 113, 806, 264),
-    (906, 113, 1590, 264),
-    (1696, 113, 2379, 264),
-]
-
+# Use the same rectangles for painting and LINE hit testing.
+COLUMNS = ((84, 820), (882, 1618), (1680, 2416))
+SWITCH_BOXES = [(left, 76, right, 244) for left, right in COLUMNS]
+ROWS = ((306, 900), (962, 1556))
 CONTENT_BOXES = {
-    "start": [
-        (120, 109, 1183, 735),
-        (1316, 109, 2379, 735),
-    ],
+    "start": [(left, 76, right, SHORT_HEIGHT - 76) for left, right in COLUMNS],
     "main": [
-        (125, 337, 976, 1538),
-        (1053, 337, 1668, 891),
-        (1764, 337, 2379, 891),
-        (1053, 983, 1668, 1538),
-        (1764, 983, 2379, 1538),
+        (84, 306, 982, 1556),
+        *((left, top, right, bottom) for top, bottom in ROWS for left, right in ((1044, 1699), (1761, 2416))),
     ],
     "extra": [
-        (125, 337, 1199, 891),
-        (1301, 337, 2379, 891),
-        (125, 983, 1199, 1538),
-        (1301, 983, 2379, 1538),
+        (left, top, right, bottom) for top, bottom in ROWS for left, right in ((84, 1219), (1281, 2416))
     ],
     "profile": [
-        (125, 337, 806, 891),
-        (906, 337, 1590, 891),
-        (1696, 337, 2379, 891),
-        (125, 983, 806, 1538),
-        (906, 983, 1590, 1538),
-        (1696, 983, 2379, 1538),
+        (left, top, right, bottom) for top, bottom in ROWS for left, right in ((84, 1219), (1281, 2416))
     ],
 }
 
@@ -198,8 +213,8 @@ def switch_action(lang: str, page: str) -> dict:
     }
 
 
-def message_action(label: str, text: str) -> dict:
-    return {"type": "message", "label": label, "text": text}
+def command_action(label: str, data: str) -> dict:
+    return {"type": "postback", "label": label, "data": data}
 
 
 def liff_uri_action(label: str, liff_id: str, action: str) -> dict:
@@ -215,31 +230,30 @@ def page_actions(lang: str, page: str, liff_id: str) -> list[dict]:
     if page == "start":
         return [
             liff_uri_action(t["bind"], liff_id, "bind"),
-            message_action(t["help"], "help"),
+            liff_uri_action(t["login"], liff_id, "login"),
+            command_action(t["lang"], "player:lang"),
         ]
     if page == "main":
         return [
-            message_action(t["update"], "maimai update"),
-            message_action(t["b50"], "b50"),
-            message_action(t["ap50"], "ap50"),
-            message_action(t["b40"], "b40"),
-            message_action("R50", "r50"),
+            command_action(t["update"], "player:sync"),
+            command_action(t["b50"], "best50"),
+            command_action(t["ap50"], "ap50"),
+            command_action(t["b40"], "b40"),
+            command_action(t["recent"], "r50"),
         ]
     if page == "extra":
         return [
-            message_action(t["ranking"], "ranking"),
-            message_action(t["friends"], "friends"),
-            message_action(t["random"], "random"),
-            message_action(t["docs"], "help"),
+            command_action(t["ranking"], "ranking"),
+            command_action(t["friends"], "friends"),
+            command_action(t["random"], "random"),
+            command_action(t["lang"], "player:lang"),
         ]
     if page == "profile":
         return [
-            message_action(t["profile"], "profile"),
-            message_action(t["status"], "status"),
-            message_action(t["export"], "export json"),
+            liff_uri_action(t["login"], liff_id, "login"),
             liff_uri_action(t["settings"], liff_id, "settings"),
             liff_uri_action(t["rebind"], liff_id, "rebind"),
-            liff_uri_action(t["unbind"], liff_id, "unbind"),
+            command_action(t["help"], "commands"),
         ]
     raise ValueError(page)
 
@@ -437,6 +451,11 @@ def update_aliases(token: str, menus: dict, aliases: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--stage-new",
+        action="store_true",
+        help="Create a separate complete menu set and save candidate IDs. Leave active aliases and config unchanged.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="generate images and print payloads only")
     parser.add_argument(
         "--aliases-only",
@@ -485,6 +504,19 @@ def main() -> int:
         raise SystemExit("line_channel.access_token is empty in config.json")
     aliases = build_aliases()
     existing_menus = (config.get("rich_menu", {}) or {}).get("menus", {}) or {}
+
+    if args.stage_new:
+        if args.aliases_only or args.force or args.delete_existing:
+            raise SystemExit("--stage-new cannot be used with existing-menu actions")
+        candidate = ROOT / "rich-menu-candidate.json"
+        menus = json.loads(candidate.read_text()) if candidate.exists() else {}
+        for lang, page in MENU_KEYS:
+            group = menus.setdefault(lang, {})
+            if not group.get(page):
+                group[page] = create_menu(token, lang, page, payloads[lang][page], images[lang][page])
+                candidate.write_text(json.dumps(menus, indent=2) + "\n")
+        print("Candidate created. Active menu aliases and config unchanged.")
+        return 0
 
     if args.aliases_only:
         if not has_complete_menu_config(config):

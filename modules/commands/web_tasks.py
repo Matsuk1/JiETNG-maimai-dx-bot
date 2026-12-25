@@ -1,24 +1,66 @@
-"""Network tasks for LINE commands and administrator-triggered updates."""
+"""Network tasks for chat commands."""
 
 import asyncio
 import logging
 import re
+from datetime import datetime
 
 from modules.commands.command_config import RANK_COMMANDS
 from modules.event_tracker import track_event
 from modules.i18n import language_catalog
-from modules.image_orchestrator import generate_friend_record, get_song_record, login_rate_limit_message
-from modules.line_client import configuration
-from modules.line_messenger import smart_reply
+from modules.image_orchestrator import (
+    generate_friend_record,
+    generate_records,
+    get_song_record,
+    login_rate_limit_message,
+)
 from modules.maimai.friends import get_friends_list
 from modules.maimai_manager import login_to_maimai
-from modules.maimai_sync import maimai_update
-from modules.messages.profiles import generate_friend_buttons
-from modules.messages.service import generate_status_flex
+from modules.maimai_sync import sync_maimai_user_data
+from modules.messages.replies import smart_reply
+from modules.messages.results import friends, status, sync_result
 from modules.messages.text import friend_error, get_friend_list_alt_text, maintenance_error, segaid_error
-from modules.user_db import get_user, get_user_field
+from modules.user_db import get_user
 
 logger = logging.getLogger(__name__)
+
+
+async def maimai_update(user_id, ver="jp"):
+    previous_rating = ((get_user(user_id) or {}).get("personal_info") or {}).get("rating")
+    result = await sync_maimai_user_data(user_id, ver)
+
+    if result.get("error") == "Account not bound" or result.get("error") == "Authentication failed":
+        return segaid_error(user_id)
+    if result.get("error") == "Rate limited":
+        return login_rate_limit_message(user_id)
+    if result.get("error") == "Maintenance":
+        return maintenance_error(user_id)
+
+    extra_messages = []
+
+    if (
+        result.get("func_status", {}).get("Best Records")
+        and result.get("func_status", {}).get("User Info")
+        and result.get("rating") is not None
+        and str(result["rating"]) != str(previous_rating)
+    ):
+        b50_message = await generate_records(user_id, user_id, ver=ver)
+        if b50_message is not None:
+            extra_messages.append(b50_message)
+
+    messages = [
+        sync_result(
+            user_id=user_id,
+            update_time=result.get("last_update") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            elapsed_time=result.get("elapsed_time", 0),
+            func_status=result.get("func_status", {}),
+            success=bool(result.get("success")),
+        )
+    ]
+
+    messages.extend(extra_messages)
+
+    return messages
 
 
 def _run_update(user_id, ver, trigger):
@@ -38,13 +80,7 @@ def _run_update(user_id, ver, trigger):
 def async_maimai_update_task(ctx):
     reply = _run_update(ctx.user_id, ctx.mai_ver, "user")
     if ctx.reply_token:
-        smart_reply(ctx.user_id, ctx.reply_token, reply, configuration, source_type=ctx.source_type)
-
-
-def async_admin_maimai_update_task(event):
-    user_id = event.source.user_id
-    ver = get_user_field(user_id, "version")
-    _run_update(user_id, ver if ver is not None else "jp", "admin")
+        smart_reply(ctx.user_id, ctx.reply_token, reply, source_type=ctx.source_type)
 
 
 def async_get_friend_list_task(ctx):
@@ -57,20 +93,19 @@ def async_get_friend_list_task(ctx):
         smart_reply(
             user_id,
             reply_token,
-            generate_status_flex(
+            status(
                 language_catalog("main.private_chat_title"),
                 language_catalog("messages.friend_rcd_group_warning_text"),
                 user_id,
                 tone="warning",
             ),
-            configuration,
             addition=False,
         )
         return
 
     _udata = get_user(user_id)
     if not _udata or 'sega_id' not in _udata:
-        smart_reply(user_id, reply_token, segaid_error(user_id), configuration, source_type=source_type)
+        smart_reply(user_id, reply_token, segaid_error(user_id), source_type=source_type)
         return
 
     sega_id = _udata.get('sega_id')
@@ -85,47 +120,30 @@ def async_get_friend_list_task(ctx):
                 user_id,
                 reply_token,
                 login_rate_limit_message(user_id),
-                configuration,
                 source_type=source_type,
             )
             return
         if cookies is None:
-            smart_reply(user_id, reply_token, segaid_error(user_id), configuration, source_type=source_type)
+            smart_reply(user_id, reply_token, segaid_error(user_id), source_type=source_type)
             return
         if cookies == "MAINTENANCE":
-            smart_reply(
-                user_id, reply_token, maintenance_error(user_id), configuration, source_type=source_type
-            )
+            smart_reply(user_id, reply_token, maintenance_error(user_id), source_type=source_type)
             return
 
         friend_list = asyncio.run(get_friends_list(cookies, ver))
         if friend_list == "MAINTENANCE":
-            smart_reply(
-                user_id, reply_token, maintenance_error(user_id), configuration, source_type=source_type
-            )
+            smart_reply(user_id, reply_token, maintenance_error(user_id), source_type=source_type)
             return
         if not friend_list:
-            smart_reply(user_id, reply_token, friend_error(user_id), configuration, source_type=source_type)
+            smart_reply(user_id, reply_token, friend_error(user_id), source_type=source_type)
             return
 
-        friend_num = len(friend_list)
-        if friend_num <= 10:
-            group_size = 10
-        elif 14 < friend_num <= 16:
-            group_size = 8
-        elif 17 <= friend_num <= 18:
-            group_size = 9
-        else:
-            group_size = 7
-
-        reply_msg = generate_friend_buttons(
-            user_id, get_friend_list_alt_text(user_id), friend_list, group_size
-        )
-        smart_reply(user_id, reply_token, reply_msg, configuration, source_type=source_type)
+        reply_msg = friends(user_id, get_friend_list_alt_text(user_id), friend_list)
+        smart_reply(user_id, reply_token, reply_msg, source_type=source_type)
 
     except Exception as e:
         logger.exception(f"[FriendList] ✗ Failed to get friend list: user_id={user_id}, error={e}")
-        smart_reply(user_id, reply_token, friend_error(user_id), configuration, source_type=source_type)
+        smart_reply(user_id, reply_token, friend_error(user_id), source_type=source_type)
 
 
 def async_generate_friend_record_task(ctx):
@@ -137,13 +155,13 @@ def async_generate_friend_record_task(ctx):
     # 检查是否在群聊中发送
     source_type = ctx.source_type
     if source_type != 'user':
-        reply_message = generate_status_flex(
+        reply_message = status(
             language_catalog("main.private_chat_title"),
             language_catalog("messages.friend_rcd_group_warning_text"),
             user_id,
             tone="warning",
         )
-        return smart_reply(user_id, reply_token, reply_message, configuration, addition=False)
+        return smart_reply(user_id, reply_token, reply_message, addition=False)
 
     # 只拆分前两个空格，剩余内容作为 command
     parts = user_message.replace("friend-rcd ", "").strip().split(maxsplit=2)
@@ -164,18 +182,29 @@ def async_generate_friend_record_task(ctx):
     # 获取用户版本
     ver = ctx.mai_ver
 
-    track_event("image_gen", user_id=user_id, metadata={"command": "friend-rcd", "source": "line"})
+    track_event(
+        "image_gen",
+        user_id=user_id,
+        metadata={
+            "command": "friend-rcd",
+            "source": getattr(getattr(ctx, "event", None), "provider", "chat"),
+        },
+    )
 
     # 直接通过网页爬取获取好友信息
     reply_msg = asyncio.run(generate_friend_record(user_id, friend_code, record_type, command, ver))
 
-    smart_reply(user_id, reply_token, reply_msg, configuration, source_type=source_type)
+    smart_reply(user_id, reply_token, reply_msg, source_type=source_type)
 
 
 def async_get_song_record_task(ctx):
     """Query using the command context resolved before queueing."""
     text = ctx.text.strip()
     acronym = "" if text.lower() == "record" else re.sub(r"\s+record$", "", text, flags=re.IGNORECASE).strip()
-    track_event("image_gen", user_id=ctx.user_id, metadata={"command": "record", "source": "line"})
+    track_event(
+        "image_gen",
+        user_id=ctx.user_id,
+        metadata={"command": "record", "source": getattr(getattr(ctx, "event", None), "provider", "chat")},
+    )
     reply_msg = asyncio.run(get_song_record(ctx.user_id, ctx.id_use, acronym, ctx.mai_ver_use))
-    smart_reply(ctx.user_id, ctx.reply_token, reply_msg, configuration, source_type=ctx.source_type)
+    smart_reply(ctx.user_id, ctx.reply_token, reply_msg, source_type=ctx.source_type)

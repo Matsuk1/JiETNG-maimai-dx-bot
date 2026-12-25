@@ -1,0 +1,16 @@
+<div class="backup-head">
+  <h2>{{t('备份成绩')}}</h2>
+  <p>{{t('导入会替换所选区服的成绩，请先导出备份。')}}</p>
+</div>
+<div class="backup-actions">
+  <a class="paper" download="JiETNG.csv" href="/player/backup.csv">{{glyph('download')}}<b>{{t('导出成绩')}}</b><small>JiETNG CSV</small></a>
+  {% if profile.bound and not profile.syncable %}
+  <form class="paper" action="/player/action" method="post" enctype="multipart/form-data" data-confirm="{{t('导入会替换所选区服的成绩，请先导出备份。')}}">
+    {{fields('restore')}}<input type="hidden" name="confirm" value="yes">
+    <label>{{glyph('upload')}}<b>{{t('导入成绩')}}</b><input type="file" accept=".csv,text/csv" name="backup" required></label>
+    <button>{{t('导入成绩')}}</button>
+  </form>
+  {% else %}
+  <div class="paper">{{glyph('upload')}}<b>{{t('导入成绩')}}</b><small>{{t('仅允许导入到已开启导入模式的档案')}}</small></div>
+  {% endif %}
+</div>

@@ -16,11 +16,11 @@ TEXTS = {
         },
         "unbind": {
             "title": "Unlink Account",
-            "lead": "Confirm in this browser to remove your linked account from JiETNG.",
+            "lead": "Confirm which game account to disconnect.",
             "type": "Type",
             "account": "SEGA Account",
             "server": "Server",
-            "warning": "This will delete saved account credentials, related settings, records, and recent records. This action cannot be undone.",
+            "warning": "This disconnects SEGA and permanently deletes your game profile, all scores, recent plays and Rating history from JiETNG. Your JiETNG logins, import tokens and app authorizations stay active.",
             "submit": "Unlink Account",
         },
         "success": {
@@ -34,7 +34,7 @@ TEXTS = {
             "descriptions": {
                 "settings": "Your settings have been saved successfully.",
                 "import_token": "Save this token in the bookmarklet. Your JiETNG profile will be initialized after the first record upload.",
-                "unbind": "Your linked account and saved records have been removed from JiETNG.",
+                "unbind": "Game disconnected. Your saved game profile and scores have been deleted from JiETNG.",
                 "rebind": "Your account settings have been successfully updated.",
                 "bind": "Successfully linked with JiETNG.",
             },
@@ -431,15 +431,14 @@ TEXTS["web"]["bind"] = {
     "labelLanguage": "Language",
     "languagePlatformHint": "Language settings may not apply to third-party platforms outside LINE.",
     "labelBindType": "Link Type",
-    "optBindSega": "SEGA Account",
-    "optBindImport": "Import Token Only",
+    "optBindSega": "SEGA ID",
+    "optBindImport": "Import only",
     "bindTypeImportHelp": "Do not save SEGA credentials. Upload records from an export tool instead.",
     "submitBtn": "Bind",
     "submitBtnImport": "Generate Token",
     "submitBtnRebind": "Update",
     "noticeTitle": "Notice",
     "aimeModalTitle": "Select Aime",
-    "aimeModalDescription": "Choose the account to link.",
     "aimeConfirm": "Confirm",
     "aimeFallbackName": "Aime Account",
     "ratingLabel": "Rating",
@@ -459,15 +458,15 @@ TEXTS["web"]["settings"] = {
     "labelSkin": "Skin",
     "skinUsesBackground": "Uses background images",
     "skinNoBackground": "No background images",
-    "skinBackgroundHint": "Uses the background, blur and overlay settings below. Turning backgrounds off uses the default base color.",
-    "skinNoBackgroundHint": "This skin does not use background images. Your background settings are kept for when you switch back.",
+    "skinBackgroundHint": 'Adjust the blur and brightness of your background.',
+    "skinNoBackgroundHint": 'Solid background. Your selected images are kept.',
     "labelBgEnabled": "Background Image",
     "privacyPanelTitle": "Privacy Settings",
     "rankingPanelTitle": "Ranking Settings",
     "labelMentionScoreQuery": "Allow Mention Record Lookup",
-    "metaMentionScoreQuery": "When enabled, other users can mention you on LINE to view your record images and progress.",
+    "metaMentionScoreQuery": "People who mention you on LINE can see your score images and progress.",
     "labelGlobalRanking": "Join Global Ranking",
-    "metaGlobalRanking": "Shown in the global rank / ranking list.",
+    "metaGlobalRanking": "Other players can see your position on the global leaderboard.",
     "labelBgBlur": "Background Blur",
     "labelBgOverlay": "Background Fade",
     "bgHint": "If none selected, a random background will be used.",
@@ -500,13 +499,6 @@ TEXTS["web"]["settings"] = {
     "importTokenRevokeError": "Failed to revoke.",
     "importTokenDeleteConfirm": "Delete this revoked import token?",
     "importTokenDeleteError": "Failed to delete.",
-}
-TEXTS["web"]["settings_permissions"] = {
-    "panelTitle": "Manage Access Permissions",
-    "ownerLabel": "Creator",
-    "revokeBtn": "Revoke",
-    "revokeConfirm": "Revoke access for this service?",
-    "revokeError": "Failed to revoke. Please try again.",
 }
 # END TEMPLATE TEXTS
 
@@ -574,22 +566,6 @@ MESSAGE_TEXTS = {
     'nearby_stores_alt_text': 'Nearby maimai Arcade Stores',
     'no_matching_data_text': 'No records matched the criteria.',
     'notice_header_text': '📢 Notice',
-    'perm_request_accept_button_text': 'Accept',
-    'perm_request_accept_success_text': '✅ Access permission request accepted!\n'
-    '\n'
-    'Token ID: {token_id}\n'
-    'Requester: {requester_name}\n'
-    '\n'
-    'This token can now access your account information.',
-    'perm_request_already_processed_text': 'This request has already been processed.',
-    'perm_request_notification_alt_text': 'You have {count} access permission request(s)',
-    'perm_request_notification_subtitle_text': '{count} new requests',
-    'perm_request_notification_title_text': 'Access Permission Requests',
-    'perm_request_reject_button_text': 'Reject',
-    'perm_request_reject_success_text': '✅ Access permission request rejected.\n'
-    '\n'
-    'Token ID: {token_id}\n'
-    'Requester: {requester_name}',
     'plate_error_text': 'Plate not found.',
     'private_info_group_warning_text': 'Personal info commands are only available in private chat. '
     'Message the bot directly.',
@@ -605,12 +581,11 @@ MESSAGE_TEXTS = {
     'ranking_no_data_text': 'No ranking data available.',
     'ranking_title_text': 'Rating Ranking',
     'rate_limit_msg_text': '🔄 The system is currently busy.\nPlease try again in a moment.',
-    'rebind_button_text': 'Edit Account',
+    'rebind_button_text': 'Change link',
     'rebind_description_text': 'Update password, server, or Aime for your linked SEGA account.',
     'rebind_group_warning_text': 'rebind is only available in private chat. Message the bot directly.',
-    'rebind_msg_text': '✅ SEGA account settings updated.',
     'rebind_not_bound_text': 'No SEGA account is linked yet. Link one with bind first.',
-    'rebind_title_alt_text': 'Edit Account Settings',
+    'rebind_title_alt_text': 'Change link',
     'record_error_text': 'No maimai records found yet. Run `maimai update` first, then try again.',
     'search_group_warning_text': 'artist / designer / bpm search is only available in private chat.',
     'sega_bind_alt_text': 'Link SEGA Account',
@@ -667,7 +642,7 @@ MESSAGE_TEXTS = {
         'server_label': 'Server',
         'settings_section': 'Settings',
         'title': 'User Information',
-        'user_id_label': 'LINE ID',
+        'user_id_label': 'JiETNG ID',
     },
     'version_error_text': 'Version not found.',
     'view_info_button_text': 'View Song Info',

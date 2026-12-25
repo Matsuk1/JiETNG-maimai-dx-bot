@@ -1,0 +1,75 @@
+{% macro regions(availability) -%}
+<span class="chart-regions" aria-label="{{t('收录地区')}}">
+{% for k in ('jp','intl','usa') %}{% set available=availability.get(k) %}
+<span class="{{'available' if available else ''}}" data-font-common>{{k|upper}} {% if available is none %}—{% else %}<span aria-label="{{t('已收录' if available else '未收录')}}">{{'✓' if available else '×'}}</span>{% endif %}</span>
+{% endfor %}
+</span>
+{%- endmacro %}
+{% macro difficulty(s,l) -%}
+<b data-font-common class="chart-label {{color(s,l)}}">{{l.difficulty}} <span>{{l.level}}</span></b>
+{%- endmacro %}
+{% macro loss(number) -%}
+{{'−%.7f%%'|format(number) if number is number else '—'}}
+{%- endmacro %}
+<article class="song-detail">
+  <div class="chart-back"><a class="return-songs" href="{{route(num)}}">{{glyph('arrow')}} {{t('返回曲库')}}</a></div>
+  {% for s in details %}
+  <header>{{cover(s)}}<div>
+    <div class="song-meta-row" data-font-common><span class="chart-type-badge {{s.type}}">{{s.type|upper}}{{' · ' ~ s.key[-1] if s.key.endswith(('_L','_R'))}}</span> #{{s.key}} · BPM {{s.bpm|int if s.bpm else '—'}}</div>
+    <h2 data-font-common {% if loop.first %}tabindex="-1" autofocus{% endif %}>{{s.title}}</h2>
+    <p data-font-common>{{s.artist}}</p>
+    <div class="chart-meta">{% for k,value in [('分类',s.genre),('版本',s.version)] if value %}<span>{{t(k)}} <b data-font-common>{{value}}</b></span>{% endfor %}</div>
+  </div></header>
+  {% if s.aliases %}<div class="aliases">{% for alias in s.aliases[:10] %}<span>{{alias}}</span>{% endfor %}</div>{% endif %}
+  <section class="chart-section">
+    <div class="chart-heading"><h3>{{t('音符分布')}}</h3>{% if not s.split_regions %}{{regions(s.regions)}}{% endif %}</div>
+    <table class="note-counts">
+      <thead><tr><th>{{t('难度')}}</th><th>{{t('总数')}}</th>{% for kind in ('TAP','HOLD','SLIDE','TOUCH','BREAK') %}<th data-font-common>{{kind}}</th>{% endfor %}</tr></thead>
+      {% for l in s.levels %}
+      <tbody><tr>
+        <th scope="row">{{difficulty(s,l)}}<span class="chart-level">{{t('定数')}} <b data-font-common>{{'%.1f'|format(l.constant) if l.constant is number and l.constant>0 else '—'}}</b></span></th>
+        <td data-font-common>{{l.maxNotes or '—'}}</td>
+        {% for n in l.counts %}<td data-font-common>{{n if n is number else '—'}}</td>{% endfor %}
+      </tr>
+      {% if s.split_regions or (not l.ratings and l.designer and l.designer!='-') %}
+      <tr><td class="chart-extra" colspan="7">{% if s.split_regions %}{{regions(l.regions)}}{% endif %}{% if not l.ratings and l.designer and l.designer!='-' %}{{t('谱师')}} · {{l.designer}}{% endif %}</td></tr>
+      {% endif %}
+      </tbody>{% endfor %}
+    </table>
+  </section>
+  {% if s.levels|selectattr('ratings')|list %}
+  <section class="chart-section">
+    <h3>{{t('谱师与评级 Rating')}}</h3>
+    <p>{{t('按评级最低达成率计算，不含 AP 加成。')}}</p>
+    {% for l in s.levels if l.ratings %}
+    <div class="chart-rating">
+      <div class="chart-heading">{{difficulty(s,l)}}<span data-font-common>{{l.designer or '—'}}</span></div>
+      <div class="chart-targets" data-font-common>{% for rank,percent in s.thresholds %}
+        <div><b>{{rank}}</b><small>{{percent}}%</small><strong>{{l.ratings[loop.index0]}}</strong></div>
+      {% endfor %}</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if s.levels|selectattr('losses')|list %}
+  <section class="chart-section">
+    <h3>{{t('判定失分')}}</h3>
+    <p>{{t('每个音符扣除的达成率')}}</p>
+    {% for l in s.levels if l.losses %}{% set card=l.losses %}
+    <div class="chart-loss">
+      {{difficulty(s,l)}}
+      <table data-font-common><thead><tr><th></th><th class="great">GREAT</th><th class="good">GOOD</th><th class="miss">MISS</th></tr></thead>
+        <tbody>{% for kind,n,values in card.normal %}<tr><th scope="row">{{kind}}</th>{% for v in values %}<td class="{{('great','good','miss')[loop.index0]}}">{{loss(v)}}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      <div class="break-cost" data-font-common><b>BREAK</b>{% for name,v in card.breaks %}<div class="{{'perfect' if name.startswith('P') else 'great' if name in ('G1','G2','G3') else name|lower}}"><span>{{name}}</span> {{loss(v)}}</div>{% endfor %}</div>
+      {% if card.tolerance %}
+      <div class="chart-tolerance"><b>{{t('TAP GREAT 容错次数')}}</b>
+      {% for target,n in card.tolerance %}<span><b data-font-common>{{target}}</b> {{t('最多 {count} 次').format(count=n)}}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% endfor %}
+</article>

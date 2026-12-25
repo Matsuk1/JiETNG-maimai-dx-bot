@@ -1,0 +1,22 @@
+{% if page in ('security','apps','records','friends') and not friend %}
+  {% if page in ('security','apps') %}
+    {% set subtitle='管理游戏数据与应用授权' %}
+    {% set views=[('security','账号详情','/player/security'),('apps','应用授权','/player/apps')] %}
+    {% set current=page %}
+  {% elif page=='records' %}
+    {% set subtitle='查看和管理你的游玩成绩' %}
+    {% set views=[('list','成绩列表','/player/records'),('rating','分数构成','/player/records?section=rating'),('backup','备份成绩','/player/records?section=backup')] %}
+    {% set current=section or 'list' %}
+  {% else %}
+    {% set descriptions=['管理好友和收到的申请','仅显示游戏内已收藏的好友。'] %}
+    {% set subtitle=descriptions[1 if game_tab else 0] %}
+    {% set views=[('list','我的好友','/player/friends'),('game','游戏好友','/player/friends?tab=game'),('requests','好友申请','/player/friends?tab=requests')] %}
+    {% set current='game' if game_tab else 'requests' if request.args.get('tab')=='requests' else 'list' %}
+  {% endif %}
+  <div class="panel-intro">
+    {% if page=='friends' %}
+    <p data-alternate="{{t(descriptions[0 if game_tab else 1])}}"><span>{{t(subtitle)}}</span></p>
+    {% else %}<p>{{t(subtitle)}}</p>{% endif %}
+    <nav>{% for key,caption,url in views %}<a href="{{url}}" {% if current==key %}aria-current="page"{% endif %}>{{t(caption)}}</a>{% endfor %}</nav>
+  </div>
+{% endif %}

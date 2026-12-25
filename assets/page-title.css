@@ -1,0 +1,22 @@
+/* Shared page headings. Sheet titles inside dialogs retain their compact layout. */
+.shell > .topbar h1,
+.user-portal .account-heading #page-heading,
+.user-portal.portal-status-page .portal-status-card h1,
+.standalone-score .score-panel .rec-sheet-title,
+#VPContent .vp-doc h1,
+main.error-page h1 {
+  font-size:clamp(24px,2.4vw,30px);
+  font-weight:700;
+  line-height:1.3;
+  letter-spacing:-.025em;
+  text-align:center;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+.user-portal .portal-card .account-heading {
+  grid-template-columns:44px minmax(0,1fr) 44px;
+}
+.user-portal .account-heading #settings-saved { text-align:center; overflow-wrap:anywhere }
+.standalone-score .score-panel .rec-sheet-head::before {
+  content:""; flex:0 0 40px;
+}

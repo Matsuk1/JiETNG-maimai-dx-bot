@@ -1,0 +1,10 @@
+{% extends 'player/base.html' %}
+{% set title=t('授权给 ') ~ app %}
+{% block dialog %}
+<p>{{t('请核对应用的回调域名')}} <b>{{domain}}</b>{{t('。只授权你信任的应用。')}}</p>
+<div class="member"><span class="symbol">{{glyph('user')}}</span><b>{{t('游戏账号') if profile.name=='主档案' else profile.name}} · {{profile.region|upper}}</b></div>
+<p>{{t('应用将获得以下权限')}}</p>
+<ul class="permissions">{% for scope in scopes %}<li>{{glyph('check')}}{{t(scope)}}</li>{% endfor %}</ul>
+<p>{{t('你可以在「应用授权」中随时撤销授权。')}}</p>
+<form method="post" class="row">{{csrf()}}<input type="hidden" name="profile_id" value="{{profile.id}}"><button class="quiet" name="decision" value="deny">{{t('拒绝')}}</button><button name="decision" value="allow">{{t('允许访问')}}</button></form>
+{% endblock %}

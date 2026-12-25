@@ -17,7 +17,7 @@ from modules.i18n import image_language, image_text
 from modules.images import cache as image_cache
 from modules.images.skins import DEFAULT_USER_SKIN, skinnable
 from modules.maimai_utils import get_rating_image_path
-from modules.score_rules import DIFFICULTY_STYLES
+from shared.score_rules import DIFFICULTY_STYLES
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +78,7 @@ def generate_records_picture(
         skin=skin,
         title=title,
         stats=stats,
+        subtotals=(_format_rating_value(up_ra), _format_rating_value(down_ra)),
         texts={key: image_text(f"records.{key}", language) for key in ("heading", "tracks", "best_slot")},
         rating=str(int(all_ra)).rjust(5),
         rating_src=file_uri(get_rating_image_path(int(all_ra))),

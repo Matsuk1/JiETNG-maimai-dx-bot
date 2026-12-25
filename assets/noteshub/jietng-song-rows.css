@@ -1,0 +1,39 @@
+/* Verbatim declarations from JiETNG templates/images/{inline_record,song_records,thumbnail,song}.html. Only selectors are scoped. */
+.rec-original-row .inline-record {
+    width: 600px;
+    height: 180px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 164px 132px;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    border: 2px solid #dce3ed;
+    border-radius: 22px;
+    background: white;
+    color: #293851;
+  }.rec-original-row .inline-record.is-glass {
+    border-color: #ffffffdd;
+    background: linear-gradient(135deg, #ffffffc7, #f2f5ff99);
+    backdrop-filter: blur(14px) saturate(.95);
+    box-shadow: inset 0 1px 2px #ffffff, 0 8px 18px #24355524, 0 2px 4px #24355512;
+  }.rec-original-row .inline-record-score { font-size: 48px; line-height: 1.15; letter-spacing: -1.7px; white-space: nowrap; }.rec-original-row .inline-record-score small { margin-left: 4px; font-size: .5em; letter-spacing: 0; }.rec-original-row .inline-record-dx { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 9px; font-size: 16px; color: #65758d; white-space: nowrap; }.rec-original-row .inline-record-history { margin-top: 9px; font-size: 12px; color: #78869a; }.rec-original-row .inline-record-icons { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 4px; }.rec-original-row .inline-record-icons::before, .rec-original-row .inline-record-ra::before { content: ""; position: absolute; left: -12px; top: 50%; transform: translateY(-50%); height: 58px; border-left: 1px solid #52678b26; }.rec-original-row .inline-record-ra::before { left: 0; }.rec-original-row .inline-record-rank { width: 124px; height: 54px; object-fit: contain; }.rec-original-row .inline-record-status { width: 66px; height: 60px; object-fit: contain; }.rec-original-row .inline-record-ra { position: relative; align-self: center; text-align: center; padding-left: 12px; }.rec-original-row .inline-record-ra-label { font-size: 12px; color: #78869a; letter-spacing: 1px; }.rec-original-row .inline-record-ra-value { font-size: 34px; line-height: 1.25; }.rec-original-row .inline-record-constant { display: inline-block; margin-top: 5px; border-radius: 10px; padding: 3px 10px; background: var(--difficulty); color: var(--difficulty-text); font-size: 16px; }.rec-original-row .inline-record-star { width: 90px; height: 22px; object-fit: contain; flex-shrink: 0; transform: translateY(-2px); }
+
+.rec-original-row .song-results { padding: 20px; color: #293851; }.rec-original-row .song-results-hero, .rec-original-row .song-results-panel { border: 1px solid #dbe3ef; border-radius: 28px; background: #fff; }.rec-original-row .song-results-hero { display: flex; align-items: center; gap: 30px; padding: 26px; }.rec-original-row .song-results-cover { width: 220px; height: 220px; flex-shrink: 0; border-radius: 18px; overflow: hidden; }.rec-original-row .song-results-cover > div { transform: scale(1.4666667); transform-origin: top left; }.rec-original-row .song-results-info { min-width: 0; flex: 1; }.rec-original-row .song-results-title { font-size: 38px; line-height: 1.3; margin: 0 0 12px; }.rec-original-row .song-results-artist { font-size: 19px; color: #68758a; }.rec-original-row .song-results-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }.rec-original-row .song-results-tag { padding: 7px 12px; border-radius: 12px; background: #eef3f9; font-size: 16px; }.rec-original-row .song-results-tag small { color: #7c899d; margin-right: 8px; font-size: 12px; letter-spacing: 1px; }.rec-original-row .song-results-category { margin-top: 14px; font-size: 15px; color: #6c7c94; }.rec-original-row .song-results-panel { margin-top: 20px; padding: 24px; }.rec-original-row .song-results-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px; }.rec-original-row .song-results-heading strong { font-size: 23px; }.rec-original-row .song-results-heading span { font-size: 14px; color: #708096; }.rec-original-row .song-results-rows { display: grid; gap: 12px; }.rec-original-row .song-result-row { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; }.rec-original-row .song-result-difficulty { border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }.rec-original-row .song-result-difficulty span { font-size: 13px; }.rec-original-row .song-result-difficulty strong { font-size: 31px; }.rec-original-row .song-result-row .inline-record { width: 100%; height: 148px; }.rec-original-row .song-result-row .inline-record-constant { display: none; }.rec-original-row .song-result-empty { height: 148px; border: 1px dashed #c9d3e2; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 12px; color: #91a0b5; background: #f6f8fb; font-size: 19px; }.rec-original-row .song-result-empty span { font-size: 26px; color: #b3bfce; }.rec-original-row .glass-song .song-results-hero, .rec-original-row .glass-song .song-results-panel { background: linear-gradient(135deg, #ffffffb8, #f2f7ff70); border-color: #ffffffe0; box-shadow: inset 0 1px 1px white, 0 8px 18px #24355512; }.rec-original-row .glass-song .song-results-tag { background: #ffffffb3; }.rec-original-row .glass-song .song-result-empty { background: #ffffff66; border-color: #ffffffc9; }
+
+.rec-original-row .cl-inline .inline-record {
+      border: 2px solid #E6E1D6;
+      border-radius: 20px;
+      background: #FFFFFF;
+      color: #141413;
+    }.rec-original-row .cl-inline .inline-record-dx, .rec-original-row .cl-inline .inline-record-history, .rec-original-row .cl-inline .inline-record-ra-label { color: #87867F; }.rec-original-row .cl-inline .inline-record-icons::before, .rec-original-row .cl-inline .inline-record-ra::before { border-left-color: #E6E1D6; }.rec-original-row .cl-inline .inline-record-ra-value { color: #D97757; }
+
+.rec-original-row .cl-song .song-results { color: #141413; }.rec-original-row .cl-song .song-results-hero, .rec-original-row .cl-song .song-results-panel {
+    border: 2px solid #E6E1D6;
+    border-radius: 26px;
+    background: #FFFFFF;
+  }.rec-original-row .cl-song .song-results-artist, .rec-original-row .cl-song .song-results-category, .rec-original-row .cl-song .song-results-tag small { color: #87867F; }.rec-original-row .cl-song .song-results-tag { background: #F5F2EA; }.rec-original-row .cl-song .song-result-difficulty { border-radius: 16px; }.rec-original-row .cl-song .song-result-empty {
+    border: 2px dashed #E6E1D6;
+    border-radius: 18px;
+    background: #FAF9F5;
+    color: #87867F;
+  }.rec-original-row .cl-song .song-result-empty span { color: #C9C4B8; }

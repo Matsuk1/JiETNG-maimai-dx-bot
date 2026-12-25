@@ -1,4 +1,4 @@
-"""Run, persist and apply music level, version and note-count checks."""
+"""Refresh the catalog and verify regional release dates in a single background job."""
 
 import asyncio
 import copy
@@ -7,26 +7,26 @@ import fcntl
 import hashlib
 import json
 import logging
-import math
 import os
 import secrets
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from modules import config_loader as config
-from modules.catalog.audit import audit_music_levels, audit_music_versions
-from modules.maimai.catalog import get_music_level_lists, get_music_version_lists
+from modules.catalog import noteshub
+from modules.catalog.audit import _version_index, audit_music_versions
+from modules.maimai.catalog import get_music_version_lists
 from modules.maimai_manager import login_to_maimai
-from modules.simai_audit import FIELDS, audit_note_counts, source_signature
 
 logger = logging.getLogger(__name__)
 
 _AUDIT_REPORT_PATH = Path('data/dxdata/music_level_audit.json')
 _AUDIT_LOCK_PATH = Path('data/dxdata/music_level_audit.lock')
-_AUDIT_ANALYSIS_VERSION = 6
+_AUDIT_ANALYSIS_VERSION = 8
 
 
 def _audit_now():
@@ -62,19 +62,13 @@ def _audit_atomic_write(path, write):
 
 def _audit_fingerprint():
     digest = hashlib.sha256()
-    digest.update(b'constant-order-and-version-v4-level12')
+    digest.update(b'noteshub-jp-intl-v2')
+    source = noteshub.constant_source()
+    if source and source[1][0]:
+        digest.update((source[0] / 'index.json').read_bytes())
     for path in (config.DXDATA_FILE, config.JP_OVERRIDE_FILE, config.INTL_OVERRIDE_FILE):
         digest.update(str(path).encode())
         digest.update(Path(path).read_bytes() if Path(path).exists() else b'<missing>')
-    return digest.hexdigest()
-
-
-def _note_fingerprint():
-    digest = hashlib.sha256(b'simai-note-counts-v6-ignore-utage')
-    digest.update(json.dumps(source_signature()).encode())
-    digest.update(Path(config.DXDATA_FILE).read_bytes())
-    auto_path = Path(config.AUTO_OVERRIDE_FILE)
-    digest.update(auto_path.read_bytes() if auto_path.exists() else b'<missing>')
     return digest.hexdigest()
 
 
@@ -85,255 +79,71 @@ def _persist_audit(report):
 def _load_audit_report():
     if not _AUDIT_REPORT_PATH.exists():
         return {'status': 'idle', 'regions': {}}
-    return json.loads(_AUDIT_REPORT_PATH.read_text(encoding='utf-8'))
-
-
-def get_music_level_report():
-    report = _load_audit_report()
-    if report.get('status') == 'running':
-        try:
-            with _audit_lock():
-                # A live job holds this lock; a free lock means its worker exited.
-                report = _load_audit_report()
-                if report.get('status') == 'running':
-                    for result in report.get('regions', {}).values():
-                        if result.get('status') in ('pending', 'running'):
-                            result.update(status='failed', error='Check interrupted; please run it again')
-                    report['status'] = 'complete'
-                    if report.get('notes', {}).get('status') == 'running':
-                        report['notes'] = {'status': 'failed', 'message': '检查被中断，请重新运行'}
-                    _persist_audit(report)
-        except ValueError:
-            pass
-    if report.get('status') == 'complete' and report.get('analysis_version') != _AUDIT_ANALYSIS_VERSION:
-        try:
-            with _audit_lock():
-                report = _load_audit_report()
-                if (
-                    report.get('status') == 'complete'
-                    and report.get('analysis_version') != _AUDIT_ANALYSIS_VERSION
-                ):
-                    for region, old in list(report.get('regions', {}).items()):
-                        if old.get('status') == 'complete' and 'levels' in old:
-                            updated = _recheck_music_levels(
-                                region,
-                                old['levels'],
-                                report.get('corrections', {}).get(region, []),
-                                old.get('version_lists', []),
-                            )
-                            updated.update(status='complete', fetched_at=old.get('fetched_at'))
-                            report['regions'][region] = updated
-                    report.update(
-                        analysis_version=_AUDIT_ANALYSIS_VERSION,
-                        revision=secrets.token_urlsafe(18),
-                        fingerprint=_audit_fingerprint(),
-                        checked_at=_audit_now(),
-                    )
-                    _persist_audit(report)
-        except ValueError:
-            pass
-    report['stale'] = bool(report.get('fingerprint') and report['fingerprint'] != _audit_fingerprint())
-    notes = report.get('notes', {})
-    notes['stale'] = bool(notes.get('fingerprint') and notes['fingerprint'] != _note_fingerprint())
-    for result in report.get('regions', {}).values():
-        result.pop('levels', None)
-        result.pop('version_lists', None)
+    report = json.loads(_AUDIT_REPORT_PATH.read_text(encoding='utf-8'))
+    report.pop('notes', None)
     return report
 
 
-def _recheck_music_levels(region, levels, corrections=(), version_lists=None):
-    # Each run reviews the baseline anew, not corrections left by an older run.
-    songs, versions = config.read_dxdata(region, include_generated=False, include_manual=False)
+def _recheck_versions(region, version_lists, corrections=()):
+    songs, _ = config.read_dxdata(region, include_generated=False, include_manual=False)
     if corrections:
         songs = copy.deepcopy(songs)
         config.apply_override_rows(songs, corrections)
-    result = audit_music_levels(levels, {'songs': songs, 'versions': versions}, region=region)
-    result['version_lists'] = version_lists or []
-    version_issues = audit_music_versions(result['version_lists'], {'songs': songs})
-    result['issues'].extend(version_issues)
-    result['summary']['version_mismatches'] = len(version_issues)
-    result['summary']['issues'] = len(result['issues'])
-    return result
+    issues = audit_music_versions(version_lists, {"songs": songs})
+    return dict(
+        version_lists=version_lists,
+        issues=issues,
+        summary=dict(
+            charts=sum(len(group["charts"]) for group in version_lists),
+            version_mismatches=len(issues),
+            issues=len(issues),
+        ),
+    )
 
 
-def _check_notes():
-    songs, _ = config.read_dxdata('jp', include_generated=False, include_manual=False)
-    songs = copy.deepcopy(songs)
-    config.apply_override(songs, config.AUTO_OVERRIDE_FILE)
-    result = audit_note_counts(songs)
-    result['checked_at'] = _audit_now()
-    return result
+def _approved_versions(region):
+    path = Path(config.INTL_OVERRIDE_FILE if region == 'intl' else config.JP_OVERRIDE_FILE)
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as stream:
+        return [row for row in csv.reader(stream) if len(row) == 4 and row[2] == "version"]
 
 
-def _check_and_persist_notes(report):
-    report['notes'] = {'status': 'running'}
-    _persist_audit(report)
+def _fresh(timestamp):
     try:
-        fingerprint = _note_fingerprint()
-        report['notes'] = _check_notes()
-        report['notes']['fingerprint'] = fingerprint
-    except Exception:
-        logger.exception('Simai note audit failed')
-        report['notes'] = {'status': 'failed', 'message': '音符检查失败，请查看服务器日志'}
-    _persist_audit(report)
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(timestamp)
+        return 0 <= age.total_seconds() < 48 * 3600
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
-def start_note_count_check():
-    """Run the local check through the same report/lock without SEGA credentials."""
-    guard = _audit_lock()
-    guard.__enter__()
+def _cached_intl(report):
+    cache = report.get("intl_cache")
+    if not isinstance(cache, dict) or not _fresh(cache.get("at")):
+        return None
     try:
-        report = _load_audit_report()
-        report.update(status='running', revision=secrets.token_urlsafe(18), notes={'status': 'running'})
-        # Do not mark old regional evidence fresh when only notes are rechecked.
-        _persist_audit(report)
-        thread = threading.Thread(target=_run_note_check, args=(report, guard), daemon=True)
-        thread.start()
-    except BaseException:
-        guard.__exit__(None, None, None)
-        raise
-    return report['revision']
+        _version_index(cache.get("groups"))
+    except ValueError:
+        return None
+    return cache
 
 
-def _run_note_check(report, guard):
-    try:
-        _check_and_persist_notes(report)
-        report['status'] = 'complete'
-        _persist_audit(report)
-    finally:
-        guard.__exit__(None, None, None)
+async def _fetch_intl(sega_id, password):
+    cookies = await asyncio.wait_for(login_to_maimai(sega_id.strip(), password, ver="intl"), 90)
+    if not isinstance(cookies, dict) or not cookies:
+        raise ValueError("Login failed")
+    return await get_music_version_lists(cookies, ver="intl")
 
 
-def start_music_level_check(sega_id, password, aime=0):
-    if not isinstance(sega_id, str) or not sega_id.strip() or not isinstance(password, str) or not password:
-        raise ValueError('Enter SEGA ID and password to check both versions')
-    if isinstance(aime, bool) or not isinstance(aime, int) or not 0 <= aime <= 2:
-        raise ValueError('Aime index must be 0, 1 or 2')
-    # Acquire before dispatch so separate server workers cannot start duplicate jobs.
-    guard = _audit_lock()
-    guard.__enter__()
-    try:
-        report = {
-            'id': secrets.token_urlsafe(18),
-            'revision': secrets.token_urlsafe(18),
-            'analysis_version': _AUDIT_ANALYSIS_VERSION,
-            'status': 'running',
-            'started_at': _audit_now(),
-            'fingerprint': _audit_fingerprint(),
-            'regions': {r: {'status': 'pending'} for r in ('jp', 'intl')},
-            'corrections': {'jp': [], 'intl': []},
-        }
-        _persist_audit(report)
-        thread = threading.Thread(
-            target=_run_check, args=(report, sega_id.strip(), password, aime, guard), daemon=True
-        )
-        thread.start()
-    except BaseException:
-        guard.__exit__(None, None, None)
-        raise
-    return report['id']
-
-
-def _run_check(report, sega_id, password, aime, guard):
-    async def run():
-        for region in ('jp', 'intl'):
-            report['regions'][region] = {'status': 'running'}
-            _persist_audit(report)
-            try:
-                cookies = await asyncio.wait_for(
-                    login_to_maimai(sega_id, password, ver=region, aime=aime), 90
-                )
-                if cookies == 'RATE_LIMITED':
-                    report['regions'][region] = {
-                        'status': 'failed',
-                        'error': 'The JP login rate limit was reached. Please try again later.',
-                    }
-                    _persist_audit(report)
-                    continue
-                if cookies == 'MAINTENANCE':
-                    raise RuntimeError('Official site is under maintenance')
-                if not cookies:
-                    raise RuntimeError('Login failed')
-                levels = await get_music_level_lists(cookies, ver=region)
-                version_lists = await get_music_version_lists(cookies, ver=region)
-                result = _recheck_music_levels(region, levels, version_lists=version_lists)
-                result.update(status='complete', fetched_at=_audit_now())
-                report['regions'][region] = result
-            except Exception as exc:
-                # No credential, cookie or raw network exception in persisted errors.
-                message = str(exc) if isinstance(exc, (RuntimeError, ValueError)) else type(exc).__name__
-                report['regions'][region] = {'status': 'failed', 'error': message}
-            _persist_audit(report)
-
-    try:
-        _check_and_persist_notes(report)
-        asyncio.run(run())
-        report['status'] = 'complete'
-        report['finished_at'] = _audit_now()
-        _persist_audit(report)
-    finally:
-        guard.__exit__(None, None, None)
-
-
-def save_music_level_correction(revision, region, issue_index, song_id, difficulty, field, value):
-    if region not in ('jp', 'intl') or field not in ('internalLevelValue', 'version'):
-        raise ValueError('Invalid region or field')
-    if isinstance(issue_index, bool) or not isinstance(issue_index, int) or issue_index < 0:
-        raise ValueError('Invalid issue index')
-    with _audit_lock():
-        report = _load_audit_report()
-        if report.get('status') != 'complete' or report.get('revision') != revision:
-            raise ValueError('Report changed; refresh before saving')
-        if report.get('fingerprint') != _audit_fingerprint():
-            raise ValueError('DXData or overrides changed; run the check again')
-        result = report['regions'].get(region, {})
-        if result.get('status') != 'complete' or issue_index >= len(result['issues']):
-            raise ValueError('Issue no longer available')
-        issue = result['issues'][issue_index]
-        if field != ('version' if issue['kind'] == 'version_mismatch' else 'internalLevelValue'):
-            raise ValueError('Field does not match this issue')
-        allowed = [issue.get(key, {}) for key in ('chart', 'before', 'after')]
-        if not song_id or not any(
-            row.get('song_id') == song_id and row.get('difficulty') == difficulty for row in allowed
-        ):
-            raise ValueError('Select an unambiguous chart from this issue')
-        songs, _ = config.read_dxdata(region, include_generated=False, include_manual=False)
-        song, sheet_index = _resolve_audit_chart(songs, song_id, difficulty)
-        if field == 'internalLevelValue':
-            if isinstance(value, bool):
-                raise ValueError('Invalid constant')
-            try:
-                value = float(value)
-            except (ValueError, TypeError):
-                raise ValueError('Enter a numeric constant') from None
-            if (
-                not math.isfinite(value)
-                or not 1 <= value <= 15.9
-                or abs(value * 10 - round(value * 10)) > 1e-8
-            ):
-                raise ValueError('Constant must have at most one decimal place, between 1 and 15.9')
-            value = str(round(value, 1))
-        else:
-            value = str(value)
-            if value != issue.get('official_version'):
-                raise ValueError('Choose the official version from this issue')
-        # Rewrite only this run's selected set. Never import or append old CSV rows.
-        selected = report.setdefault('corrections', {'jp': [], 'intl': []})
-        rows = selected.get(region, [])
-        key = (
-            [song['title'], song['type'], 'version']
-            if field == 'version'
-            else [song['title'], song['type'], 'sheets', str(sheet_index), field]
-        )
-        rows = [row for row in rows if row[:-1] != key]
-        rows.append(key + [value])
-        _save_audit_selection(report, region, rows)
-    return get_music_level_report()
+def _check_evidence(result, region):
+    if region == "intl" and not _fresh(result.get("fetched_at")):
+        raise ValueError("国际服版本数据已过期，请重新检查")
 
 
 def _save_audit_selection(report, region, rows):
     path = Path(config.INTL_OVERRIDE_FILE if region == 'intl' else config.JP_OVERRIDE_FILE)
     selected = report.setdefault('corrections', {'jp': [], 'intl': []})
+    rows = [r for r in rows if len(r) == 4 and r[2] == 'version']
     rows.sort(key=lambda row: row[:-1])
     _audit_atomic_write(path, lambda stream: csv.writer(stream).writerows(rows))
     selected[region] = rows
@@ -342,14 +152,11 @@ def _save_audit_selection(report, region, rows):
     # Re-evaluate raw dxdata with only this run's selected corrections.
     for name, old in list(report['regions'].items()):
         if old.get('status') == 'complete':
-            updated = _recheck_music_levels(
-                name, old['levels'], selected.get(name, []), old.get('version_lists', [])
-            )
-            updated.update(status='complete', fetched_at=old.get('fetched_at'))
+            updated = _recheck_versions(name, old['version_lists'], selected.get(name, []))
+            updated.update(status="complete", fetched_at=old.get("fetched_at"), applied=old.get("applied", 0))
             report['regions'][name] = updated
     report.update(
         analysis_version=_AUDIT_ANALYSIS_VERSION,
-        revision=secrets.token_urlsafe(18),
         fingerprint=_audit_fingerprint(),
         checked_at=_audit_now(),
     )
@@ -369,93 +176,190 @@ def _resolve_audit_chart(songs, song_id, difficulty):
     return song, indices[0]
 
 
-def save_music_version_corrections(revision, region):
-    """Approve all version mismatches for one region in a single CSV rewrite."""
-    if region not in ('jp', 'intl'):
-        raise ValueError('Invalid region')
-    with _audit_lock():
-        report = _load_audit_report()
-        if report.get('status') != 'complete' or report.get('revision') != revision:
-            raise ValueError('Report changed; refresh before saving')
-        if report.get('fingerprint') != _audit_fingerprint():
-            raise ValueError('DXData or overrides changed; run the check again')
-        result = report.get('regions', {}).get(region, {})
-        if result.get('status') != 'complete':
-            raise ValueError('Region check is not complete')
-        issues = [issue for issue in result['issues'] if issue['kind'] == 'version_mismatch']
-        if not issues:
-            raise ValueError('No version corrections available')
-        songs, _ = config.read_dxdata(region, include_generated=False, include_manual=False)
-        replacements = {}
-        for issue in issues:
-            chart = issue['chart']
-            song, _ = _resolve_audit_chart(songs, chart.get('song_id'), chart.get('difficulty'))
-            value = issue.get('official_version')
-            if not isinstance(value, str) or not value:
-                raise ValueError('Official version is missing')
-            key = (song['title'], song['type'], 'version')
-            if key in replacements and replacements[key] != value:
-                raise ValueError('Conflicting official versions')
-            replacements[key] = value
-        rows = [
-            row
-            for row in report.get('corrections', {}).get(region, [])
-            if tuple(row[:-1]) not in replacements
-        ]
-        rows.extend(list(key) + [value] for key, value in replacements.items())
-        _save_audit_selection(report, region, rows)
-    return get_music_level_report()
+def _approve_versions(report, region):
+    """Apply verified version differences only while the catalog job owns the lock."""
+    if report.get("status") != "running":
+        raise ValueError("Catalog job is not running")
+    if (
+        report.get('analysis_version') != _AUDIT_ANALYSIS_VERSION
+        or report.get('fingerprint') != _audit_fingerprint()
+    ):
+        raise ValueError('DXData or overrides changed; run the check again')
+    result = report.get('regions', {}).get(region, {})
+    if result.get('status') != 'complete':
+        raise ValueError('Region check is not complete')
+    _check_evidence(result, region)
+    issues = [issue for issue in result['issues'] if issue['kind'] == 'version_mismatch']
+    if not issues:
+        raise ValueError('No version corrections available')
+    songs, _ = config.read_dxdata(region, include_generated=False, include_manual=False)
+    replacements = {}
+    for issue in issues:
+        chart = issue['chart']
+        song, _ = _resolve_audit_chart(songs, chart.get('song_id'), chart.get('difficulty'))
+        value = issue.get('official_version')
+        if not isinstance(value, str) or not value:
+            raise ValueError('Official version is missing')
+        key = (song['title'], song['type'], 'version')
+        if key in replacements and replacements[key] != value:
+            raise ValueError('Conflicting official versions')
+        replacements[key] = value
+    rows = [
+        row for row in report.get('corrections', {}).get(region, []) if tuple(row[:-1]) not in replacements
+    ]
+    rows.extend(list(key) + [value] for key, value in replacements.items())
+    _save_audit_selection(report, region, rows)
 
 
-def save_note_count_correction(revision, issue_index, song_id, difficulty):
-    """Save only the selected chart's server-computed differences, preserving other rows."""
-    if isinstance(issue_index, bool) or not isinstance(issue_index, int) or issue_index < 0:
-        raise ValueError('Invalid issue index')
-    with _audit_lock():
-        report = _load_audit_report()
-        notes = report.get('notes', {})
-        if report.get('status') != 'complete' or report.get('revision') != revision:
-            raise ValueError('Report changed; refresh before saving')
-        if notes.get('status') != 'complete' or notes.get('fingerprint') != _note_fingerprint():
-            raise ValueError('DXData, overrides or charts changed; run the note check again')
-        if issue_index >= len(notes.get('issues', [])):
-            raise ValueError('Issue no longer available')
-        issue = notes['issues'][issue_index]
-        chart = issue.get('chart', {})
-        if (
-            issue.get('kind') != 'note_mismatch'
-            or not song_id
-            or chart.get('song_id') != song_id
-            or chart.get('difficulty') != difficulty
-        ):
-            raise ValueError('Select an unambiguous note-count mismatch')
-        songs, _ = config.read_dxdata('jp', include_generated=False, include_manual=False)
-        song, sheet_index = _resolve_audit_chart(songs, song_id, difficulty)
-        replacements = {}
-        for field, values in issue['differences'].items():
-            value = values.get('simai')
-            if field not in FIELDS or type(value) is not int or value < 0:
-                raise ValueError('Invalid note count in report; run the check again')
-            key = (song['title'], song['type'], 'sheets', str(sheet_index), 'noteCounts', field)
-            replacements[key] = str(value)
-        path = Path(config.AUTO_OVERRIDE_FILE)
-        rows = []
-        if path.exists():
-            with path.open(encoding='utf-8', newline='') as stream:
-                rows = list(csv.reader(stream))
-        rows = [row for row in rows if tuple(row[:-1]) not in replacements]
-        rows.extend(list(key) + [value] for key, value in replacements.items())
-        _audit_atomic_write(path, lambda stream: csv.writer(stream).writerows(rows))
-        with config._dxdata_cache_lock:
-            config._dxdata_cache.clear()
+def _check_region(report, region, sega_id=None, password=None):
+    if region == "jp":
+        groups = noteshub.jp_version_lists()
+        fetched_at = _audit_now()
+    elif password:
+        groups = asyncio.run(_fetch_intl(sega_id, password))
+        fetched_at = _audit_now()
+    else:
+        cached = _cached_intl(report)
+        if not cached:
+            raise ValueError("International catalog unavailable")
+        groups, fetched_at = cached["groups"], cached["at"]
+    result = _recheck_versions(region, groups, report["corrections"][region])
+    result.update(status="complete", fetched_at=fetched_at)
+    if region == "intl":
+        report["intl_cache"] = {"groups": groups, "at": fetched_at}
+    report["regions"][region] = result
 
-        # The validated report already contains the accepted counts. Saving must not
-        # parse the library again; only remove this selection from the current report.
-        notes['issues'].pop(issue_index)
-        notes['summary']['mismatches'] -= 1
-        notes['summary']['equal'] += 1
-        notes['saved_at'] = _audit_now()
-        notes['fingerprint'] = _note_fingerprint()
-        report['revision'] = secrets.token_urlsafe(18)
+
+def _sync_source():
+    """Request a pull by the existing sandboxed host service. Offline installs use the mounted snapshot."""
+    queue = os.environ.get("JIETNG_CATALOG_QUEUE")
+    if not queue:
+        return
+    root = Path(queue)
+    request = root / "request"
+    token = secrets.token_hex(16)
+    _audit_atomic_write(request, lambda file: file.write(token))
+    for _ in range(1250):
+        for name in ("synced", "failed"):
+            path = root / name
+            if path.exists() and path.read_text() == token:
+                if name == "failed":
+                    raise ValueError("NotesHub sync failed")
+                return
+        time.sleep(1)
+    raise TimeoutError("NotesHub sync timed out")
+
+
+def _credentials():
+    path = Path(os.getenv("JIETNG_CATALOG_CREDENTIALS", "/run/secrets/catalog.json"))
+    if not path.is_file():
+        return None, None
+    data = json.loads(path.read_text())
+    if not data.get("id") or not data.get("password"):
+        raise ValueError("Missing catalog credentials")
+    return data["id"], data["password"]
+
+
+def catalog_status():
+    report = _load_audit_report()
+    if report.get("status") == "running":
+        try:
+            with _audit_lock():
+                report = _load_audit_report()
+                if report.get("status") == "running":
+                    report.update(status="failed", message="更新中断，请重新更新曲库")
+                    _persist_audit(report)
+        except ValueError:
+            pass  # A live worker owns the lock.
+    return {key: report[key] for key in ("status", "message", "finished_at") if key in report}
+
+
+def start_catalog_update(urls, save_to, *, release_only=False):
+    guard = _audit_lock()
+    guard.__enter__()
+    try:
+        previous = _load_audit_report()
+        if release_only and previous.get("release") == _release():
+            guard.__exit__(None, None, None)
+            return
+        report = dict(
+            status="running",
+            message="正在同步 NotesHub 曲库",
+            release=previous.get("release"),
+            regions={},
+            started_at=_audit_now(),
+            analysis_version=_AUDIT_ANALYSIS_VERSION,
+        )
+        if cache := _cached_intl(previous):
+            report["intl_cache"] = cache
         _persist_audit(report)
-    return get_music_level_report()
+        threading.Thread(
+            target=_refresh,
+            args=(report, guard, urls, save_to, release_only),
+            name="CatalogUpdate",
+            daemon=True,
+        ).start()
+    except BaseException:
+        guard.__exit__(None, None, None)
+        raise
+
+
+def _refresh(report, guard, urls, save_to, release_only):
+    from modules.dxdata_manager import update_dxdata_with_comparison
+
+    try:
+        if not release_only:
+            _sync_source()
+        report["release"] = _release()
+        report["message"] = "正在更新曲目和谱面"
+        _persist_audit(report)
+        diff = update_dxdata_with_comparison(urls, save_to)
+        if not diff.get("success"):
+            raise ValueError("Catalog unavailable")
+        report.update(
+            fingerprint=_audit_fingerprint(), corrections={r: _approved_versions(r) for r in ("jp", "intl")}
+        )
+        results = []
+        for region, title in (("jp", "日服"), ("intl", "国际服")):
+            report["message"] = f"正在核对{title}歌曲版本"
+            _persist_audit(report)
+            try:
+                auth = _credentials() if region == "intl" else (None, None)
+                _check_region(report, region, *auth)
+                if report["fingerprint"] != _audit_fingerprint():
+                    raise ValueError("Catalog changed")
+                count = len(report["regions"][region]["issues"])
+                if count:
+                    _approve_versions(report, region)
+                report["regions"][region]["applied"] = count
+                results.append(f"{title}修正 {count} 首" if count else f"{title}已核对")
+            except Exception as exc:
+                logger.warning("Catalog verification failed for %s (%s)", region, type(exc).__name__)
+                report["regions"][region] = {"status": "failed"}
+                results.append(f"{title}核对失败，保留原版本")
+        partial = any(r["status"] == "failed" for r in report["regions"].values())
+        report.update(status="partial" if partial else "complete", message=" · ".join(results))
+    except Exception as exc:
+        logger.warning("Catalog update failed (%s)", type(exc).__name__)
+        report.update(status="failed", message=report["message"].removeprefix("正在") + "失败，请稍后重试")
+    finally:
+        try:
+            report.update(finished_at=_audit_now())
+            _persist_audit(report)
+        finally:
+            guard.__exit__(None, None, None)
+
+
+def _release():
+    source = noteshub.constant_source()
+    if source and (path := source[0] / "release.json").is_file():
+        return json.loads(path.read_text()).get("sha256")
+
+
+def check_new_release(urls, save_to):
+    if not os.getenv("JIETNG_CATALOG_QUEUE"):
+        return
+    current = _release()
+    previous = _load_audit_report()
+    if current and previous.get("release") and previous["release"] != current and catalog_status()["status"] != "running":
+        start_catalog_update(urls, save_to, release_only=True)

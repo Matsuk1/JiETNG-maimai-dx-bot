@@ -34,8 +34,8 @@ from modules.score_recognition.ocr_text import (
     parse_sub_judgement,
     parse_sub_judgement_items,
 )
-from modules.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
-from modules.score_rules import JUDGEMENT_VALUES as JUDGEMENT_VALUE_NAMES
+from shared.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
+from shared.score_rules import JUDGEMENT_VALUES as JUDGEMENT_VALUE_NAMES
 
 logger = logging.getLogger(__name__)
 

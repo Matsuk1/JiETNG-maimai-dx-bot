@@ -1,4 +1,5 @@
 <style>
+
   .cl-records {
     --cl-accent: #D97757;
     --cl-text: #141413;
@@ -50,12 +51,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .cl-equation {
-    margin-top: 8px;
-    font-size: 15px;
-    color: var(--cl-muted);
-  }
-
   .cl-stats {
     display: grid;
     grid-auto-flow: column;
@@ -104,6 +99,13 @@
   }
 
   .cl-section-name { flex-shrink: 0; color: var(--cl-text); }
+  .cl-section-rating {
+    color: var(--cl-accent);
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
   .cl-section-rule { flex: 1; height: 1px; background: var(--cl-line); }
   .cl-section-count { flex-shrink: 0; font-size: 13px; }
 
@@ -113,27 +115,18 @@
     gap: 10px;
   }
 
-  .cl-footer {
-    margin: 22px 4px 0;
-    font-size: 13px;
-    letter-spacing: 3px;
-    color: var(--cl-muted);
-    text-align: right;
-  }
-
-  .cl-footer b { font-weight: normal; color: var(--cl-accent); }
+  .cl-header { background: transparent; border-color: transparent; border-radius: 0; }
 </style>
 <section class="cl-records">
   <header class="cl-header">
     <div class="cl-header-main">
       <div class="cl-identity">
-        <div class="cl-kicker">MAIMAI DX · {{ texts.best_slot }}</div>
+        <div class="cl-kicker">{{ texts.best_slot }}</div>
         <h1 class="cl-title" data-fit="38">{{ title }}</h1>
       </div>
       <div class="cl-rating">
         <div class="cl-label">DX RATING</div>
         <div class="cl-rating-value">{{ rating|trim }}</div>
-        {% if equation %}<div class="cl-equation">{{ equation }}</div>{% endif %}
       </div>
     </div>
     <dl class="cl-stats">
@@ -160,7 +153,7 @@
   {% for cards in [up, down] %}
     {% if cards %}
       <div class="cl-section">
-        <span class="cl-section-name">{{ 'B35' if title == 'B50' and loop.first else 'B15' if title == 'B50' else texts.heading }}</span>
+        <span class="cl-section-rating">{{ subtotals[loop.index0] if subtotals else texts.heading }}</span>
         <span class="cl-section-rule"></span>
         <span class="cl-section-count">{{ cards|length }} {{ texts.tracks }}</span>
       </div>
@@ -170,5 +163,5 @@
     {% endif %}
   {% endfor %}
 
-  <footer class="cl-footer">JiETNG</footer>
+
 </section>

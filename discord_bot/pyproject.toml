@@ -4,17 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jietng-discord-bot"
-version = "0.1.0"
-description = "Discord bot for the JiETNG maimai DX score API."
+version = "2.0.0"
+description = "Discord gateway for JiETNG Core."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "discord.py>=2.4,<3",
-    "jietng>=0.3.0,<0.4",
+    "aiohttp>=3.9,<4",
+    "requests>=2.31,<3",
 ]
 
 [project.scripts]
-jietng-discord-bot = "jietng_discord_bot.bot:main"
+jietng-discord-bot = "gateways.discord_client.__main__:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
+[tool.setuptools]
+packages = ["gateways.discord_client", "gateways", "shared", "languages"]
+package-dir = {gateways = "../gateways", shared = "../shared", languages = "../languages"}

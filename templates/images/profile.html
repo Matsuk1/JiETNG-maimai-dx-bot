@@ -19,6 +19,9 @@
       ">
     {% endif %}
   {% endfor %}
+  {% if not assets.get('icon_url') %}
+    <div style="position:absolute;left:26px;top:24px;width:170px;height:170px;background:#ebe7dc;display:grid;place-items:center;font-size:70px;color:#20201e">{{ (user.name or '')[:1] }}</div>
+  {% endif %}
   <div style="
     position: absolute;
     left: 359px;

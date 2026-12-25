@@ -15,7 +15,7 @@
       document.getElementById('editUserModal').classList.remove('show');
     }
 
-    function saveUserData(event) {
+    async function saveUserData(event) {
       event.preventDefault();
 
       const userId = document.getElementById('edit-user-id').value;
@@ -25,7 +25,7 @@
       try {
         const userData = JSON.parse(userDataStr);
         if (!userData || typeof userData !== 'object' || Array.isArray(userData)) {
-          throw new Error('User data must be a JSON object');
+          throw new Error('请输入 JSON 对象');
         }
         const changedFields = Object.fromEntries(
           Object.entries(userData).filter(([key, value]) =>
@@ -38,13 +38,13 @@
           return;
         }
 
-        if (!confirm('Save changes for user ' + userId + '?')) {
+        if (!await confirmAction("保存账号更改？",Object.keys(changedFields).join("、"),"保存",false)) {
           return;
         }
 
         fetch('/admin/edit_user', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: {'Content-Type': 'application/json','X-CSRFToken':window.JIETNG_ADMIN_CONFIG.csrfToken},
           body: JSON.stringify({
             user_id: userId,
             user_data: changedFields
@@ -53,17 +53,17 @@
         .then(res => res.json())
         .then(data => {
           if (data.success) {
-            alert('✅ User data saved successfully!');
+            showToast('已保存账号更改');
             closeEditModal();
-            location.reload();
+            loadUsers();
           } else {
-            alert('❌ Error: ' + (data.message || 'Unknown error'));
+            showToast('✗ ' + (data.message || '未知错误'));
           }
         })
         .catch(err => {
-          alert('❌ Network error: ' + err);
+          showToast('✗ 网络错误 ' + err);
         });
       } catch (e) {
-        alert('❌ Invalid JSON format!\n\n' + e.message);
+        showToast('❌ JSON 格式错误\n\n' + e.message);
       }
     }

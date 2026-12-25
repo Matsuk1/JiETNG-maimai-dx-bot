@@ -183,22 +183,22 @@ def test_media_cache_evicts_only_when_adding_another_image(monkeypatch):
 def test_admin_user_page_streams_matches_and_respects_offset(monkeypatch):
     cursor = Mock()
     cursor.fetchone.side_effect = [
-        ("A", '{"nickname":"Alice"}'),
-        ("B", '{}'),
-        ("C", '{"nickname":"AL"}'),
+        ("A", '{"nickname":"Alice"}', 'uuid', None),
+        ("B", '{}', 'uuid', None),
+        ("C", '{"nickname":"AL"}', 'uuid', None),
         None,
     ]
     db = Mock(return_value=nullcontext((None, cursor)))
     monkeypatch.setattr(user_db, "database_cursor", db)
     rows, total = user_db.load_user_page(offset=1, limit=1, query="al", fallback_nickname=lambda _: "Alan")
     db.assert_called_once_with(stream=True)
-    assert total == 3 and rows == [("B", "Alan", {})]
+    assert total == 3 and rows == [("B", "Alan", {}, "uuid", None)]
     cursor.fetchall.assert_not_called()
 
 
 def test_admin_user_page_fetches_only_requested_rows(monkeypatch):
     cursor = Mock()
-    cursor.fetchone.side_effect = [(100,), ("A", '{"nickname":"Alice"}'), None]
+    cursor.fetchone.side_effect = [(100,), ("A", '{"nickname":"Alice"}', 'uuid', None), None]
     db = Mock(return_value=nullcontext((None, cursor)))
     monkeypatch.setattr(user_db, "database_cursor", db)
     rows, total = user_db.load_user_page(offset=50, limit=1, query="", fallback_nickname=Mock())
@@ -209,6 +209,8 @@ def test_admin_user_page_fetches_only_requested_rows(monkeypatch):
 def test_background_upload_checks_size_and_pixels_before_saving(tmp_path, monkeypatch):
     app = Flask(__name__)
     app.register_blueprint(backgrounds.background_api)
+    monkeypatch.setattr("modules.accounts.account_id_for", lambda uid: "ac91a8bc-44b8-440e-9e79-68580363ef95")
+
     monkeypatch.setattr(backgrounds, "BG_DIR", str(tmp_path))
     monkeypatch.setattr(backgrounds, "get_user_id_from_settings_token", lambda _: "test")
     monkeypatch.setattr(backgrounds, "user_exists", lambda _: True)
@@ -294,13 +296,12 @@ def test_unknown_regions_share_japanese_catalog(monkeypatch, tmp_path):
 
 
 def test_line_image_download_stops_at_limit(monkeypatch):
-    from modules import line_client
+    from modules.clients.line import profile as line_client
 
     response = Mock()
     response.iter_content.return_value = iter([b"x" * 65536] * 321)
     get = Mock(return_value=nullcontext(response))
-    monkeypatch.setattr(line_client.requests, "get", get)
-    monkeypatch.setattr(line_client, "LINE_CHANNEL_ACCESS_TOKEN", "fixture")
+    monkeypatch.setattr(line_client, "request_delivery", get)
     with pytest.raises(InvalidScoreImageError, match="20 MiB"):
         line_client.download_line_message_content("123")
     assert get.call_args.kwargs["stream"] is True

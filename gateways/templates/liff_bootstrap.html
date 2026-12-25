@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="referrer" content="same-origin">
+  <title>JiETNG</title>
+  <link rel="icon" type="image/png" href="/static/pics/logo.png">
+  <link rel="stylesheet" href="/static/ui-system.css?v=20261105-2">
+  <style>html:lang(zh-Hans) body { font-family: "PingFang SC", sans-serif; }</style>
+  <link rel="stylesheet" href="/static/user-portal.css?v=20261224-3">
+</head>
+<body class="user-portal portal-loading-page">
+  <main class="liff-loading portal-loading-card" aria-live="polite">
+    <div class="ui-brand" aria-label="JiETNG">
+      <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
+    </div>
+    <div id="liff-progress" class="launch-progress" role="status">
+      <span class="launch-track" aria-hidden="true"></span>
+      <p>Opening JiETNG…</p>
+    </div>
+    <div id="liff-error">
+      <p id="liff-error-message"></p><button type="button" id="liff-retry"></button>
+    </div>
+  </main>
+  <script>
+    const language = navigator.language.toLowerCase();
+    const locale = language.startsWith('zh') ? (/hant|tw|hk|mo/.test(language) ? 'zh-Hant' : 'zh-Hans') : language.split('-')[0];
+    const copy = {
+      'zh-Hans': ['正在打开 JiETNG…', '无法打开 LINE 页面，请重试。'],
+      'zh-Hant': ['正在開啟 JiETNG…', '無法開啟 LINE 頁面，請重試。'],
+      ja: ['JiETNG を開いています…', 'LINE ページを開けません。もう一度お試しください。'],
+      ko: ['JiETNG를 여는 중…', 'LINE 페이지를 열 수 없습니다. 다시 시도해 주세요.'],
+      en: ['Opening JiETNG…', 'Unable to open LINE. Please try again.'],
+    };
+    const [loading, failure] = copy[locale] || copy.en;
+    document.documentElement.lang = copy[locale] ? locale : 'en';
+    document.querySelector('#liff-progress p').textContent = loading;
+
+    const retry = document.querySelector('#liff-retry');
+    retry.textContent = ({'zh-Hans':'重试','zh-Hant':'重試',ja:'再試行',ko:'다시 시도',en:'Retry'})[locale] || 'Retry';
+    retry.onclick = () => location.reload();
+
+    function loadSdk() {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => reject(new Error('SDK timeout')), 12000);
+        script.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+        script.onload = () => { clearTimeout(timeout); resolve(); };
+        script.onerror = () => { clearTimeout(timeout); reject(new Error('SDK unavailable')); };
+        document.head.append(script);
+      });
+    }
+
+    function paramsFromLiffState() {
+      const state = new URLSearchParams(window.location.search).get('liff.state');
+      if (!state) return new URLSearchParams();
+      try {
+        return new URL(state, window.location.origin).searchParams;
+      } catch (_) {
+        return new URLSearchParams();
+      }
+    }
+
+    function showError() {
+      document.getElementById('liff-progress').style.display = 'none';
+      document.getElementById('liff-error').style.display = 'block';
+      document.getElementById('liff-error-message').textContent = failure;
+    }
+
+    function reportClientError(stage, error) {
+      const code = String(error && error.code || stage || 'UNKNOWN');
+      fetch('/linebot/liff/client-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage, code }),
+        keepalive: true,
+      }).catch(() => {});
+      return code;
+    }
+
+    (async function initializeLiff() {
+      const stateParams = paramsFromLiffState();
+      const requested = () => new URLSearchParams(location.search).get('action') || stateParams.get('action');
+      let stage = 'LIFF_INIT';
+      let action = requested();
+      const destination = () => ['bind','rebind'].includes(action) ? 'bind' : action === 'settings' ? 'settings' : '';
+      const landing = () => destination() ? '/player/' + destination() : '/';
+      const opensPlayer = () => action === 'login' || Boolean(destination());
+      try {
+        let browser;
+        stage = 'SDK_LOAD';
+        await loadSdk();
+        stage = 'LIFF_INIT';
+        await liff.init({
+          liffId: {{ liff_id | tojson }},
+          withLoginOnExternalBrowser: true,
+        });
+        stage = 'ACTION_PARAMS';
+        action = action || requested() || 'login';
+        if (opensPlayer()) {
+          browser = await (await fetch('/player/session?form=connect', {cache: 'no-store'})).json();
+        }
+        const idToken = liff.getIDToken();
+        if (!idToken || !['login', 'bind', 'rebind', 'settings', 'unbind'].includes(action)) {
+          const error = new Error('Missing LIFF identity or action');
+          error.code = !idToken ? 'NO_ID_TOKEN' : 'INVALID_ACTION';
+          throw error;
+        }
+
+        stage = 'SESSION_REQUEST';
+        const response = await fetch('/linebot/liff/session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ action: opensPlayer() ? 'login' : action, id_token: idToken }),
+        });
+        const result = await response.json();
+        if (opensPlayer() && response.ok && /^[A-Za-z0-9_-]{43}$/.test(result.code)) {
+          const path = '/account/line?lang=' + encodeURIComponent(result.language) + (destination() ? '&to=' + destination() : '');
+          if (!browser?.csrf) return location.replace('/login');
+          history.replaceState(null, '', '/linebot/liff?action=login');
+          const form = document.createElement('form');
+          form.method = 'post';
+          form.action = path;
+          for (const [name, value] of Object.entries({csrf_token: browser.csrf, code: result.code})) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.append(input);
+          }
+          document.body.append(form);
+          return form.submit();
+        }
+        if (!response.ok || !result.redirect) {
+          const error = new Error(result.error || 'LIFF session failed');
+          error.code = result.code || `SESSION_HTTP_${response.status}`;
+          throw error;
+        }
+        stage = 'REDIRECT';
+        window.location.replace(result.redirect);
+      } catch (error) {
+        reportClientError(stage, error);
+        if (opensPlayer()) return location.replace(destination() ? landing() : '/login');
+        showError();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<section id="operations-tab" class="tab-content">
+  <div class="segments"><button type="button" data-section="tasks" aria-pressed="true" onclick="openToolSection(this)">任务队列</button><button type="button" data-section="logs" aria-pressed="false" onclick="openToolSection(this)">运行日志</button><button type="button" data-section="events" aria-pressed="false" onclick="openToolSection(this)">通知</button><button type="button" data-section="ai" aria-pressed="false" onclick="openToolSection(this)">诊断助手</button></div>
+  <section data-view="tasks">
+    <div class="workbar"><h2>当前任务</h2><button class="quiet" onclick="loadTasks()" aria-label="刷新">{{icon("refresh")}}</button></div>
+    <div id="task-board" aria-live="polite"></div>
+  </section>
+  <section data-view="logs" hidden>
+    <div class="workbar">
+      <label class="find-field">{{icon("search")}}<input type="search" id="log-query" oninput="renderLogs()" placeholder="搜索日志" aria-label="搜索日志"></label>
+      <select id="log-module-summary" onchange="selectLogModule(this.value)" aria-label="日志模块"></select>
+      <button class="quiet" onclick="refreshLogs()" aria-label="刷新日志">{{icon("refresh")}}</button>
+    </div>
+    <pre id="log-viewer" class="log-viewer">{{ logs }}</pre>
+  </section>
+  <section data-view="events" hidden>
+    <div class="workbar"><h2>通知记录</h2>
+      <button class="quiet" onclick="refreshNotifications()" aria-label="刷新通知">{{icon("refresh")}}</button>
+      <button class="act danger" onclick="clearNotifications()">清空通知</button>
+    </div>
+    <div id="notifications-list"></div>
+  </section>
+  <section class="ai-monitor-section" data-view="ai" hidden>
+    <div class="workbar"><h2>诊断助手</h2><span id="ai-monitor-status">就绪</span></div>
+    <div class="ai-monitor-suggestions">
+      <button class="act" onclick="useAIMonitorPrompt('检查最近日志中的错误并给出处理建议')">排查错误</button>
+      <button class="act" onclick="useAIMonitorPrompt('检查队列积压情况')">检查队列</button>
+      <button class="act" onclick="useAIMonitorPrompt('概括服务状态与风险')">服务概况</button>
+    </div>
+    <div class="ai-monitor-messages" id="ai-monitor-messages" aria-live="polite">
+          <div class="ai-monitor-empty" id="ai-monitor-empty">输入问题，检查当前服务状态。</div>
+        </div>
+        <div
+          class="ai-monitor-resize-handle"
+          id="ai-monitor-resize-handle"
+          role="separator"
+          aria-label="Resize AI diagnostics"
+          aria-orientation="horizontal"
+          tabindex="0"
+        ></div>
+        <form class="ai-monitor-form" id="ai-monitor-form" onsubmit="askAIMonitor(event)">
+          <div class="ai-monitor-composer">
+            <div class="ai-monitor-attachments" id="ai-monitor-attachments" hidden></div>
+            <textarea
+              class="form-input ai-monitor-input"
+              id="ai-monitor-input"
+              maxlength="2000"
+              placeholder="描述问题，或输入想检查的内容…"
+              onkeydown="handleAIMonitorKeydown(event)"
+            ></textarea>
+            <div class="ai-monitor-composer-footer">
+              <div class="ai-monitor-composer-tools">
+                <label
+                  class="ai-monitor-attach"
+                  id="ai-monitor-attach"
+                  aria-label="Add image"
+                  title="Add image"
+                >
+                <svg aria-hidden="true"><use href="#icon-plus"></use></svg>
+                  <input
+                    class="ai-monitor-file-input"
+                    id="ai-monitor-images"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onchange="selectAIMonitorImages(event)"
+                  >
+                </label>
+              </div>
+              <button class="btn btn-primary btn-icon ai-monitor-send" id="ai-monitor-send" type="submit" aria-label="Send diagnosis" title="Send diagnosis"><svg aria-hidden="true"><use href="#icon-send"></use></svg></button>
+            </div>
+          </div>
+        </form>
+  </section>
+</section>

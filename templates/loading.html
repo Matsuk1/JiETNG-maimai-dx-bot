@@ -8,44 +8,22 @@
   <link rel="icon" type="image/png" href="/static/pics/logo.png">
   {% include 'common_styles.html' %}
 
-  <style media="not all">
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    }
-
-    .spinner {
-      width: 56px;
-      height: 56px;
-      border: 4px solid var(--border-color);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/user-portal.css?v=20261105-3">
+  <link rel="stylesheet" href="/static/user-portal.css?v=20261224-3">
 </head>
 <body class="user-portal portal-loading-page">
   <main class="portal-loading-card" aria-live="polite" aria-busy="true">
     <div class="ui-brand" aria-label="JiETNG">
       <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-      <span class="ui-brand-copy"><span class="ui-brand-name">JiETNG</span><span class="ui-brand-context">Account</span></span>
     </div>
-    <div class="spinner"></div>
+    <div class="launch-progress" role="status">
+      <span class="launch-track" aria-hidden="true"></span>
+      <p>{{ i18n_select(loading_text, language=language, default_language=default_language) }}</p>
+    </div>
   </main>
 
   {% if redirect_url %}
   <script>
-    setTimeout(function() {
-      window.location.href = "{{ redirect_url }}";
-    }, 3000);
+    location.replace({{ redirect_url | tojson }});
   </script>
   {% endif %}
 </body>

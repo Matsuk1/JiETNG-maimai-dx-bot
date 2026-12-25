@@ -266,7 +266,7 @@ async def login_to_maimai(sega_id: str, password: str, ver="jp", aime=0):
 
             # 检查重定向 URL
             if not redirect_url:
-                logger.error(f"[Maimai] ✗ Login failed: no redirect URL, server=INTL, sega_id={sega_id}")
+                logger.error("[Maimai] ✗ Login failed: no redirect URL, server=INTL")
                 return None
 
             # 跟随重定向

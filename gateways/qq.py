@@ -1,0 +1,353 @@
+"""QQ official Bot API v2. One Gunicorn worker owns the token and dispatch lanes."""
+
+import logging
+import os
+import re
+import threading
+import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote, urlsplit
+
+import requests
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from flask import abort, jsonify, request
+
+from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT
+
+log = logging.getLogger(__name__)
+API = "https://api.sgroup.qq.com/v2/"
+TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
+EVENTS = ("C2C_MESSAGE_CREATE", "GROUP_AT_MESSAGE_CREATE")
+_token_lock = threading.Lock()
+_token = ""
+_expires = 0
+_lock = threading.Lock()
+_seen = OrderedDict()
+_slots = threading.BoundedSemaphore(128)
+_lanes = [ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"qq-{i}") for i in range(8)]
+
+
+def key():
+    secret = os.getenv("QQ_SECRET", "").encode()
+    if not secret:
+        abort(503)
+    return Ed25519PrivateKey.from_private_bytes((secret * 32)[:32])
+
+
+def token(rejected=None):
+    global _token, _expires
+    with _token_lock:
+        now = time.monotonic()
+        if _token and _token != rejected and now < _expires:
+            return _token
+        r = requests.post(
+            TOKEN_URL,
+            json={"appId": os.environ["QQ_APP_ID"], "clientSecret": os.environ["QQ_SECRET"]},
+            timeout=(3, 10),
+            allow_redirects=False,
+        )
+        r.raise_for_status()
+        data = r.json()
+        ttl = int(data.get("expires_in", 0))
+        if not data.get("access_token") or ttl <= 0:
+            raise ValueError("QQ token unavailable")
+        _expires = now + ttl - min(60, ttl // 5)
+        _token = data["access_token"]
+        return _token
+
+
+def post(path, **payload):
+    access = token()
+    for attempt in range(2):
+        r = requests.post(
+            API + path,
+            headers={"Authorization": "QQBot " + access, "X-Union-Appid": os.environ["QQ_APP_ID"]},
+            json=payload,
+            timeout=(3, 12),
+            allow_redirects=False,
+        )
+        if r.status_code == 401 and not attempt:
+            access = token(access)
+            continue
+        r.raise_for_status()
+        if not 200 <= r.status_code < 300:
+            raise ValueError("Unexpected QQ response")
+        result = r.json()
+        if not isinstance(result, dict):
+            raise ValueError("Unexpected QQ response")
+        if result.get("code", 0) not in (0, "0"):
+            raise Rejected("QQ operation rejected")
+        return result
+
+
+class Rejected(ValueError):
+    """The remote explicitly rejected a message. Do not retry ambiguous timeouts."""
+
+
+def _try_rich_message(target, **payload):
+    """Fall back only on a definite refusal. A timeout can mean delivery succeeded."""
+    try:
+        post(target + "/messages", **payload)
+        return True
+    except requests.HTTPError as exc:
+        if exc.response is None or exc.response.status_code not in (400, 403, 422):
+            raise
+    except Rejected:
+        pass
+    log.info("QQ message type %s rejected, using plain reply", payload["msg_type"])
+    return False
+
+
+def send(target, message_id, reply):
+    """Use passive replies only. The upload must not generate a second push."""
+    text = reply["text"]
+    sequence = 1
+    for url in reply["images"][:4]:
+        try:
+            upload = post(target + "/files", file_type=1, url=url, srv_send_msg=False)
+            media = upload["file_info"]
+            if not media:
+                raise ValueError("No file handle")
+        except (requests.RequestException, ValueError, KeyError):
+            log.warning("QQ image upload unavailable")
+            continue  # The plain representation already contains a fallback URL.
+        if not _try_rich_message(
+            target,
+            msg_type=7,
+            content=" ",
+            media={"file_info": media},
+            msg_id=message_id,
+            msg_seq=sequence,
+        ):
+            continue
+        sequence += 1
+        text = text.replace(url, "")
+    text = text.strip()
+    if reply.get("buttons") and sequence <= 5 and len(text) <= 1500:
+        heading = reply.get("heading") or text or "JiETNG"
+        heading = re.sub(r"([\\\x60*_\[\]()<>#~|])", r"\\\1", heading)
+        keyboard = {"content": {"rows": [{"buttons": row} for row in reply["buttons"]]}}
+        if _try_rich_message(
+            target,
+            msg_type=2,
+            msg_id=message_id,
+            msg_seq=sequence,
+            markdown={"content": heading},
+            keyboard=keyboard,
+        ):
+            return
+    for start in range(0, min((6 - sequence) * 1500, len(text)), 1500):
+        post(
+            target + "/messages",
+            content=text[start : start + 1500],
+            msg_type=0,
+            msg_id=message_id,
+            msg_seq=sequence,
+        )
+        sequence += 1
+
+
+IMAGE_HOSTS = {
+    "multimedia.nt.qq.com.cn",
+    "multimedia.nt.qq.com",
+    "gchat.qpic.cn",
+    "c2cpicdw.qpic.cn",
+    "gchat.qpic.com",
+    "qpic.cn",
+}
+IMAGE_LIMIT = SCREENSHOT_LIMIT
+_recent_images = OrderedDict()
+_IMAGE_COMMAND = re.compile(SCREENSHOT_COMMAND, re.I)
+
+
+def download_image(url):
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or parsed.netloc.lower() not in IMAGE_HOSTS:
+        raise ValueError("Unsupported QQ attachment")
+    with requests.get(url, stream=True, timeout=(3, 8), allow_redirects=False) as response:
+        mime = response.headers.get("Content-Type", "").partition(";")[0].lower()
+        if (
+            response.status_code != 200
+            or mime not in {"image/png", "image/jpeg", "image/webp", "application/octet-stream"}
+            or int(response.headers.get("Content-Length", 0)) > IMAGE_LIMIT
+        ):
+            raise ValueError("Unsupported QQ image")
+        data = bytearray()
+        deadline = time.monotonic() + 12
+        for chunk in response.iter_content(65536):
+            if len(data) + len(chunk) > IMAGE_LIMIT or time.monotonic() > deadline:
+                raise ValueError("QQ image too large")
+            data.extend(chunk)
+        if not data:
+            raise ValueError("Empty QQ image")
+        return bytes(data)
+
+
+def normalize_screenshot(command):
+    return re.sub(r"^(ai-rec|rec)\s+-flex$", r"\1 -details", command, flags=re.I)
+
+
+def attachment(d, identity, mid, command):
+    """Store only short-lived references supplied by signed events, scoped to sender and chat."""
+    command = normalize_screenshot(command)
+    files = d.get("attachments")
+    ref = d.get("message_reference")
+    quoted = ref.get("message_id") if isinstance(ref, dict) else None
+    with _lock:
+        now = time.monotonic()
+        while _recent_images and next(iter(_recent_images.values()))[0] <= now:
+            _recent_images.popitem(last=False)
+        for item in files if isinstance(files, list) else ():
+            if not isinstance(item, dict) or not str(item.get("content_type")).startswith("image/"):
+                continue
+            url = item.get("url")
+            if not isinstance(url, str) or not 1 <= len(url) <= 8192:
+                continue
+            if url.startswith("//"):
+                url = "https:" + url
+            key = (*identity, mid)
+            _recent_images[key] = (now + 180, url)
+            _recent_images.move_to_end(key)
+            if len(_recent_images) > 128:
+                _recent_images.popitem(last=False)
+            return url if not command or _IMAGE_COMMAND.fullmatch(command) else None
+        if isinstance(quoted, str) and _IMAGE_COMMAND.fullmatch(command):
+            return _recent_images.get((*identity, quoted), (0, None))[1]
+    return None
+
+
+def process(call, event, private):
+    subject, chat, mid, text, display, *metadata = event
+    extras = dict(metadata[0]) if metadata else {}
+    target = ("users/" if private else "groups/") + quote(chat, safe="")
+    try:
+        url = extras.pop("attachment", None)
+        if url:
+            try:
+                extras["image"] = download_image(url)
+            except (ValueError, requests.RequestException):
+                send(target, mid, {"text": "无法读取图片，请重新发送 PNG 或 JPG 截图。", "images": []})
+                return
+        try:
+            reply = call(
+                "qq", subject, text, private, None if private else chat, display, message_id=mid, **extras
+            )
+        except requests.HTTPError as exc:
+            if not url or exc.response is None or exc.response.status_code not in (400, 413, 415):
+                raise
+            reply = {"text": "请发送不超过 8 MB 的有效成绩截图。", "images": []}
+        send(target, mid, reply)
+    except Exception as exc:
+        # Exception strings can include request URLs, openids and login links.
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        log.warning("QQ delivery failed: %s status=%s", type(exc).__name__, status)
+    finally:
+        _slots.release()
+
+
+def enqueue(call, event, private):
+    _, chat, mid, *_ = event
+    ident = (private, chat, mid)
+    with _lock:
+        now = time.monotonic()
+        while _seen and next(iter(_seen.values())) <= now:
+            _seen.popitem(last=False)
+        if ident in _seen:
+            return True
+        if len(_seen) >= 10000 or not _slots.acquire(blocking=False):
+            return False
+        try:
+            _lanes[hash(chat) % len(_lanes)].submit(process, call, event, private)
+        except RuntimeError:
+            _slots.release()
+            return False
+        _seen[ident] = now + 600
+        return True
+
+
+def webhook(call):
+    app_id = os.getenv("QQ_APP_ID")
+    if not app_id or len(os.getenv("CHANNEL_KEY", "")) < 32:
+        abort(503)
+    if request.headers.get("X-Bot-Appid", app_id) != app_id:
+        abort(401)
+    raw = request.get_data()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400)
+    signing_key = key()
+    d = data.get("d")
+    if data.get("op") == 13:
+        if not isinstance(d, dict):
+            abort(400)
+        challenge = d.get("plain_token")
+        stamp = str(d.get("event_ts", ""))
+        if (
+            not re.fullmatch(r"[0-9]{1,16}", stamp)
+            or not isinstance(challenge, str)
+            or not re.fullmatch(r"[a-zA-Z0-9_+=/-]{1,256}", challenge)
+        ):
+            abort(400)
+        sig = signing_key.sign((stamp + challenge).encode())
+        return jsonify(plain_token=challenge, signature=sig.hex())
+
+    stamp = request.headers.get("X-Signature-Timestamp", "")
+    try:
+        if not re.fullmatch(r"[0-9]{1,12}", stamp) or abs(time.time() - int(stamp)) > 300:
+            abort(401)
+        signing_key.public_key().verify(
+            bytes.fromhex(request.headers.get("X-Signature-Ed25519", "")), stamp.encode() + raw
+        )
+    except (InvalidSignature, ValueError):
+        abort(401)
+    if data.get("op") == 0 and data.get("t") in EVENTS:
+        if not isinstance(d, dict) or not isinstance(d.get("author"), dict):
+            abort(400)
+        private = data["t"] == "C2C_MESSAGE_CREATE"
+        author = d["author"]
+        subject = author.get("user_openid" if private else "member_openid")
+        chat = subject if private else d.get("group_openid")
+        mid = d.get("id")
+        for value in (subject, chat, mid):
+            if not isinstance(value, str) or not 1 <= len(value) <= 191 or not value.isprintable():
+                abort(400)
+        if not re.fullmatch(r"[\w-]+", chat) or not re.fullmatch(r"[\w-]+", subject):
+            abort(400)
+        content = d.get("content", "")
+        if not isinstance(content, str):
+            abort(400)
+        if not private:
+            content = re.sub(r"^\s*<@!?[\w-]+>\s*", "", content)
+        text = content.strip()
+        display = dict(
+            sender=author.get("username"),
+            avatar=author.get("avatar"),
+            title=d.get("group_name"),
+            picture=d.get("group_avatar"),
+        )
+        extras = {}
+        image = attachment(d, (private, chat, subject), mid, text.lstrip("/").strip())
+        if image:
+            extras["attachment"] = image
+            text = text or "rec"
+        mentions = d.get("mentions")
+        if not private and not image and isinstance(mentions, list):
+            targets = {
+                m["member_openid"]
+                for m in mentions
+                if isinstance(m, dict)
+                and not m.get("bot")
+                and isinstance(m.get("member_openid"), str)
+                and re.fullmatch(r"[\w-]{1,191}", m["member_openid"])
+            }
+            if len(targets) == 1:
+                extra = targets.pop()
+                if re.search(r"<@!?" + re.escape(extra) + ">", text):
+                    extras["target"] = extra
+                    text = re.sub(r"<@!?" + re.escape(extra) + ">", "", text).strip()
+        event = (subject, chat, mid, text, display)
+        if 0 < len(text) <= 5000 and not enqueue(call, (*event, extras) if extras else event, private):
+            abort(503)
+    return jsonify(op=12, d=0)

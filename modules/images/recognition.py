@@ -14,9 +14,9 @@ from modules.images.composition import compose_generated_images
 from modules.images.records import cover_html, difficulty_color
 from modules.images.skins import skinnable
 from modules.record_manager import get_single_ra
-from modules.score_rules import DIFFICULTY_LABELS, JUDGEMENT_ROWS
-from modules.score_rules import combo_status as canonical_combo
-from modules.score_rules import score_rank as canonical_rank
+from shared.score_rules import DIFFICULTY_LABELS, JUDGEMENT_ROWS
+from shared.score_rules import combo_status as canonical_combo
+from shared.score_rules import score_rank as canonical_rank
 
 
 def _score_rank_name(achievement):
@@ -32,7 +32,7 @@ def _score_combo_name(achievement, judgement):
 
 
 def _score_recognition_payload(result):
-    """Normalize the internal OCR result used by LINE/FlexMsg rendering."""
+    """Normalize the internal OCR result for the result image."""
     result = result or {}
     parsed = result.get("parsed") or {}
     validation = result.get("validation") or {}

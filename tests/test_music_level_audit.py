@@ -4,10 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 from lxml import etree
 
-from modules.catalog.audit import audit_music_levels
 from modules.maimai import catalog as maimai
-
-SELECT = '<select name="level"><option value="17">13</option><option value="18">13+</option></select>'
 
 
 def block(title, difficulty='master', kind='dx', level='13'):
@@ -19,165 +16,18 @@ def block(title, difficulty='master', kind='dx', level='13'):
     )
 
 
-def test_parser_preserves_order_unplayed_and_difficulty():
-    dom = etree.HTML(SELECT + block('B', 'remaster') + block('A', kind='standard'))
-    assert maimai.parse_music_level_options(dom) == {'13': '17', '13+': '18'}
-    rows = maimai.parse_music_level_records(dom, '13')
-    assert [(r['title'], r['type'], r['difficulty']) for r in rows] == [
-        ('B', 'dx', 'remaster'),
-        ('A', 'std', 'master'),
-    ]
-
-
-@pytest.mark.parametrize(
-    'html', ['<input name="segaId">', SELECT, SELECT + '<div class="music_name_block">A</div>']
-)
-def test_invalid_or_empty_pages_fail(html):
-    with pytest.raises(RuntimeError):
-        maimai.parse_music_level_records(etree.HTML(html), '13')
-
-
-def test_fetch_uses_discovered_values_and_rejects_partial_results(monkeypatch):
-    class Session:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            self.closed = True
-
-    session = Session()
-    monkeypatch.setattr(maimai, '_create_session', lambda *a, **kw: session)
-    fetch = AsyncMock(side_effect=[etree.HTML(SELECT), etree.HTML(SELECT + block('A')), None])
-    monkeypatch.setattr(maimai, 'fetch_dom', fetch)
-    with pytest.raises(RuntimeError):
-        asyncio.run(maimai.get_music_level_lists({'test': 'cookie'}))
-    assert session.closed
-    assert fetch.call_args_list[1].args[1].endswith('/search/?level=17')
-    assert fetch.call_args_list[2].args[1].endswith('/search/?level=18')
-
-
-def audit(values, *, order='ascending'):
-    songs = [
-        {
-            'title': title,
-            'type': 'dx',
-            'sheets': [{'difficulty': 'master', 'level': '13', 'internalLevelValue': value}],
-        }
-        for title, value in values
-    ]
-    rows = [{'title': title, 'type': 'dx', 'difficulty': 'master'} for title, _ in values]
-    return audit_music_levels([{'level': '13', 'charts': rows}], {'songs': songs}, order=order)
-
-
-def test_equal_values_and_both_directions():
-    assert not audit([('A', 13), ('B', 13), ('C', 13.5)])['issues']
-    assert not audit([('A', 13.5), ('B', 13)], order='descending')['issues']
-    report = audit([('A', 13.5), ('B', 13.1)])
-    assert report['issues'][0]['kind'] == 'order_conflict'
-    assert report['issues'][0]['before']['title'] == 'A'
-
-
-def test_only_order_conflicts_are_reported():
-    report = audit([('A', 13.7), ('B', None), ('C', 13.1)])
-    assert {i['kind'] for i in report['issues']} == {'order_conflict'}
-
-
-def test_match_chart_identity_upstream_schema_version_and_ambiguity():
-    sheet = {
-        'type': 'std',
-        'difficulty': 'expert',
-        'level': '13+',
-        'internalLevelValue': 13.5,
-        'multiverInternalLevelValue': {'current': 13.6},
-    }
-    songs = [{'title': 'Ａ', 'sheets': [sheet]}]
-    groups = [
-        {
-            'level': '13+',
-            'charts': [
-                {'title': 'A', 'type': 'std', 'difficulty': 'expert'},
-                {'title': 'A', 'type': 'dx', 'difficulty': 'expert'},
-            ],
-        }
-    ]
-    report = audit_music_levels(groups, {'songs': songs}, version='current')
-    assert not report['issues']
-    assert report['levels'][0]['charts'][0]['internalLevelValue'] == 13.6
-    report = audit_music_levels(groups, {'songs': songs * 2})
-    assert not report['issues']
-
-
-def test_real_page_fixture():
-    from pathlib import Path
-
-    dom = etree.HTML((Path(__file__).parent / 'fixtures/music_level_13.html').read_text())
-    options = maimai.parse_music_level_options(dom)
-    assert len(options) == 23
-    assert options['13'] == '19' and options['13+'] == '20'
-    rows = maimai.parse_music_level_records(dom, '13')
-    assert [r['title'] for r in rows] == ['Overdose', 'Colorful Starting Line', '勝手に生きましょ']
-
-
-def test_blank_song_and_distinct_same_name_charts_are_preserved():
-    rows = maimai.parse_music_level_records(etree.HTML(SELECT + block('\u3000') + block('Link') * 2), '13')
-    assert rows[0]['title'] == '\u3000'
-    assert len(rows) == 3
-    data = {
-        'songs': [
-            {
-                'title': 'Link',
-                'type': 'dx',
-                'sheets': [{'difficulty': 'master', 'level': '13', 'internalLevelValue': 13}],
-            }
-        ]
-    }
-    report = audit_music_levels([{'level': '13', 'charts': rows}], data)
-    assert not report['issues']
-
-
-def test_low_levels_have_no_plus_bucket():
-    data = {
-        'songs': [
-            {
-                'title': 'A',
-                'type': 'dx',
-                'sheets': [{'difficulty': 'basic', 'level': '6', 'internalLevelValue': 6.9}],
-            }
-        ]
-    }
-    report = audit_music_levels(
-        [{'level': '6', 'charts': [{'title': 'A', 'type': 'dx', 'difficulty': 'basic'}]}], data
-    )
-    assert not report['issues']
-
-
-@pytest.mark.parametrize('region,host', [('jp', 'maimaidx.jp'), ('intl', 'maimaidx-eng.com')])
-def test_fetch_uses_regional_host(monkeypatch, region, host):
-    class Session:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            pass
-
-    monkeypatch.setattr(maimai, '_create_session', lambda *a, **kw: Session())
-    fetch = AsyncMock(side_effect=[etree.HTML(SELECT), etree.HTML(SELECT + block('A'))])
-    monkeypatch.setattr(maimai, 'fetch_dom', fetch)
-    result = asyncio.run(maimai.get_music_level_lists({}, ['13'], ver=region))
-    assert result[0]['url'].startswith(f'https://{host}/')
-    assert all(call.args[2] == region for call in fetch.call_args_list)
-
-
 @pytest.fixture
 def audit_files(monkeypatch, tmp_path):
     import json
 
     from modules.catalog import checks as manager
 
+    monkeypatch.delenv("JIETNG_NOTESHUB_DATA", raising=False)
     config = manager.config
     for key, filename in [
         ('DXDATA_FILE', 'dxdata.json'),
         ('OVERRIDE_FILE', 'override.csv'),
+        ('AUTO_OVERRIDE_FILE', 'auto_override.csv'),
         ('JP_OVERRIDE_FILE', 'jp_override.csv'),
         ('INTL_OVERRIDE_FILE', 'intl_override.csv'),
     ]:
@@ -208,87 +58,23 @@ def audit_files(monkeypatch, tmp_path):
     config._dxdata_cache.clear()
     groups = [
         {
-            'level': '13',
+            'version': 'GreeN',
             'charts': [{'title': name, 'type': 'dx', 'difficulty': 'master'} for name in ('A', 'B')],
         }
     ]
     report = {
         'status': 'complete',
         'analysis_version': manager._AUDIT_ANALYSIS_VERSION,
-        'revision': 'revision',
         'fingerprint': manager._audit_fingerprint(),
         'regions': {},
     }
     for region in ('jp', 'intl'):
-        result = manager._recheck_music_levels(region, groups)
-        result.update(status='complete', fetched_at='original')
+        result = manager._recheck_versions(region, groups)
+        result.update(status='complete', fetched_at=manager._audit_now())
         report['regions'][region] = result
     manager._persist_audit(report)
     yield manager, tmp_path
     config._dxdata_cache.clear()
-
-
-def test_intl_save_isolated_and_rechecks(audit_files):
-    import csv
-
-    manager, path = audit_files
-    manual_before = [(path / f).read_bytes() for f in ('override.csv',)]
-    report = manager.save_music_level_correction(
-        'revision', 'intl', 0, 'A', 'master', 'internalLevelValue', 13
-    )
-    assert [(path / f).read_bytes() for f in ('override.csv',)] == manual_before
-    with (path / 'intl_override.csv').open() as stream:
-        rows = list(csv.reader(stream))
-    assert rows == [['A', 'dx', 'sheets', '0', 'internalLevelValue', '13.0']]
-    assert manager.config.read_dxdata('intl')[0][0]['sheets'][0]['internalLevelValue'] == 13.0
-    assert manager.config.read_dxdata('jp')[0][0]['sheets'][0]['internalLevelValue'] == 13.5
-    assert report['regions']['intl']['summary']['order_conflicts'] == 0
-    assert report['regions']['jp']['summary']['order_conflicts'] == 1
-    assert 'levels' not in report['regions']['intl']
-    assert manager._load_audit_report()['regions']['intl']['levels']
-    with pytest.raises(ValueError, match='Report changed'):
-        manager.save_music_level_correction('revision', 'intl', 0, 'A', 'master', 'internalLevelValue', 13)
-
-
-def test_jp_save_uses_independent_generated_override(audit_files):
-    manager, path = audit_files
-    manual_before = [(path / f).read_bytes() for f in ('override.csv',)]
-    report = manager.save_music_level_correction('revision', 'jp', 0, 'A', 'master', 'internalLevelValue', 13)
-    assert [(path / f).read_bytes() for f in ('override.csv',)] == manual_before
-    assert (path / 'jp_override.csv').exists()
-    assert not (path / 'intl_override.csv').exists()
-    assert report['regions']['intl']['summary']['order_conflicts'] == 1
-    assert report['regions']['jp']['summary']['order_conflicts'] == 0
-
-
-@pytest.mark.parametrize(
-    'field,value',
-    [
-        ('internalLevelValue', 'nan'),
-        ('internalLevelValue', 13.25),
-        ('internalLevelValue', True),
-        ('level', '99'),
-        ('title', 'bad'),
-    ],
-)
-def test_invalid_corrections_never_write(audit_files, field, value):
-    manager, path = audit_files
-    before = (path / 'override.csv').read_bytes()
-    with pytest.raises(ValueError):
-        manager.save_music_level_correction('revision', 'intl', 0, 'A', 'master', field, value)
-    assert (path / 'override.csv').read_bytes() == before
-    assert not (path / 'intl_override.csv').exists()
-
-
-def test_stale_data_and_unrelated_chart_rejected(audit_files):
-    manager, path = audit_files
-    with pytest.raises(ValueError, match='Select'):
-        manager.save_music_level_correction('revision', 'intl', 0, 'C', 'master', 'internalLevelValue', '13')
-    with (path / 'dxdata.json').open('a') as stream:
-        stream.write(' ')
-    assert manager.get_music_level_report()['stale']
-    with pytest.raises(ValueError, match='changed'):
-        manager.save_music_level_correction('revision', 'intl', 0, 'A', 'master', 'internalLevelValue', '13')
 
 
 def test_region_failure_keeps_success_and_never_persists_credentials(audit_files, monkeypatch):
@@ -296,66 +82,34 @@ def test_region_failure_keeps_success_and_never_persists_credentials(audit_files
 
     manager, path = audit_files
     monkeypatch.setattr(manager, 'login_to_maimai', AsyncMock(return_value={'cookie': 'secret-cookie'}))
-    groups = manager._load_audit_report()['regions']['jp']['levels']
     monkeypatch.setattr(
         manager,
-        'get_music_level_lists',
-        AsyncMock(side_effect=[groups, RuntimeError('Official site rate limit')]),
+        'get_music_version_lists',
+        AsyncMock(side_effect=RuntimeError('private-error')),
     )
-    monkeypatch.setattr(manager, 'get_music_version_lists', AsyncMock(return_value=[]))
-    guard = manager._audit_lock()
-    guard.__enter__()
-    report = {'status': 'running', 'regions': {}}
-    manager._run_check(report, 'private-user', 'private-password', 0, guard)
+    from modules import dxdata_manager
+
+    group = manager._load_audit_report()["regions"]["jp"]["version_lists"]
+    monkeypatch.setattr(manager.noteshub, "jp_version_lists", lambda: group)
+    monkeypatch.delenv("JIETNG_CATALOG_QUEUE", raising=False)
+    monkeypatch.setattr(manager, "_credentials", lambda: ("private-user", "private-password"))
+    monkeypatch.setattr(manager.threading.Thread, "start", lambda self: self.run())
+    monkeypatch.setattr(dxdata_manager, "update_dxdata_with_comparison", lambda *_: {"success": True})
+    manager.start_catalog_update([], manager.config.DXDATA_FILE, release_only=False)
     saved = manager._load_audit_report()
-    assert saved['regions']['jp']['status'] == 'complete'
-    assert saved['regions']['intl']['status'] == 'failed'
-    assert saved['status'] == 'complete'
+    assert saved["regions"]["jp"]["status"] == "complete"
+    assert saved["regions"]["intl"]["status"] == "failed"
+    assert saved["status"] == "partial"
     text = json.dumps(saved)
     assert 'private-' not in text and 'secret-cookie' not in text
 
 
-def test_generated_file_replaced_not_imported_or_appended(audit_files):
-    import csv
-
-    manager, path = audit_files
-    target = path / 'intl_override.csv'
-    target.write_text('old-song,dx,sheets,3,internalLevelValue,14.0\n')
-    report = manager._load_audit_report()
-    report['fingerprint'] = manager._audit_fingerprint()
-    manager._persist_audit(report)
-    # Leave conflict unresolved so the same field can be edited again.
-    saved = manager.save_music_level_correction(
-        'revision', 'intl', 0, 'A', 'master', 'internalLevelValue', 13.4
-    )
-    manager.save_music_level_correction(saved['revision'], 'intl', 0, 'A', 'master', 'internalLevelValue', 13)
-    with target.open() as stream:
-        assert list(csv.reader(stream)) == [['A', 'dx', 'sheets', '0', 'internalLevelValue', '13.0']]
-
-
-def test_current_selection_set_survives_multiple_saves(audit_files):
-    import csv
-
-    manager, path = audit_files
-    saved = manager.save_music_level_correction(
-        'revision', 'intl', 0, 'A', 'master', 'internalLevelValue', 13.4
-    )
-    manager.save_music_level_correction(
-        saved['revision'], 'intl', 0, 'B', 'master', 'internalLevelValue', 13.5
-    )
-    with (path / 'intl_override.csv').open() as stream:
-        assert list(csv.reader(stream)) == [
-            ['A', 'dx', 'sheets', '0', 'internalLevelValue', '13.4'],
-            ['B', 'dx', 'sheets', '0', 'internalLevelValue', '13.5'],
-        ]
-
-
-def test_manual_overrides_win_and_baseline_excludes_generated(audit_files):
+def test_legacy_inferred_constants_are_ignored_with_manual_fallback(audit_files):
     manager, path = audit_files
     (path / 'jp_override.csv').write_text('A,dx,sheets,0,internalLevelValue,12.0\n')
     (path / 'intl_override.csv').write_text('A,dx,sheets,0,internalLevelValue,12.5\n')
-    assert manager.config.read_dxdata('jp')[0][0]['sheets'][0]['internalLevelValue'] == 12.0
-    assert manager.config.read_dxdata('intl')[0][0]['sheets'][0]['internalLevelValue'] == 12.5
+    assert manager.config.read_dxdata('jp')[0][0]['sheets'][0]['internalLevelValue'] == 13.5
+    assert manager.config.read_dxdata('intl')[0][0]['sheets'][0]['internalLevelValue'] == 13.5
     assert (
         manager.config.read_dxdata('jp', include_generated=False)[0][0]['sheets'][0]['internalLevelValue']
         == 13.5
@@ -394,7 +148,8 @@ def test_version_fetch_uses_master_and_regional_host(monkeypatch):
         groups[0]['url']
         == 'https://maimaidx-eng.com/maimai-mobile/record/musicVersion/search/?version=0&diff=3'
     )
-    assert fetch.await_count == 1
+    assert fetch.await_count == 2
+    assert fetch.await_args_list[0].args[1].endswith("/record/musicVersion/")
 
 
 def test_versions_are_compared_by_chart_type_and_link_is_skipped():
@@ -441,38 +196,6 @@ def test_versions_are_compared_by_chart_type_and_link_is_skipped():
     assert issues[0]['official_version'] == 'GreeN'
 
 
-def test_version_save_uses_song_version_csv_path(audit_files):
-    import csv
-
-    manager, path = audit_files
-    report = manager._load_audit_report()
-    versions = [{'version': 'GreeN', 'charts': [{'title': 'A', 'type': 'dx', 'difficulty': 'master'}]}]
-    result = manager._recheck_music_levels(
-        'intl', report['regions']['intl']['levels'], version_lists=versions
-    )
-    result.update(status='complete', fetched_at='original')
-    report['regions']['intl'] = result
-    manager._persist_audit(report)
-    index = next(i for i, issue in enumerate(result['issues']) if issue['kind'] == 'version_mismatch')
-    saved = manager.save_music_level_correction('revision', 'intl', index, 'A', 'master', 'version', 'GreeN')
-    with (path / 'intl_override.csv').open() as stream:
-        assert list(csv.reader(stream)) == [['A', 'dx', 'version', 'GreeN']]
-    assert saved['regions']['intl']['summary']['version_mismatches'] == 0
-
-
-def test_audit_ignores_all_previous_overrides(audit_files):
-    manager, path = audit_files
-    (path / 'override.csv').write_text('A,dx,sheets,0,internalLevelValue,1.0\n')
-    (path / 'intl_override.csv').write_text('A,dx,sheets,0,internalLevelValue,2.0\n')
-    (path / 'jp_override.csv').write_text('A,dx,sheets,0,internalLevelValue,3.0\n')
-    (path / 'intl_override.csv').write_text('A,dx,sheets,0,internalLevelValue,4.0\n')
-    groups = manager._load_audit_report()['regions']['jp']['levels']
-    for region in ('jp', 'intl'):
-        result = manager._recheck_music_levels(region, groups)
-        assert result['issues'][0]['before']['internalLevelValue'] == 13.5
-        assert result['summary']['order_conflicts'] == 1
-
-
 def test_updating_data_does_not_bake_in_handwritten_overrides(audit_files, monkeypatch):
     import json
 
@@ -501,158 +224,6 @@ def test_intl_official_splash_labels_match_dxdata():
         assert not audit_music_versions(groups, data)
 
 
-def inference_for(report, title):
-    for issue in report['issues']:
-        for key in ('before', 'after'):
-            if issue[key]['title'] == title:
-                return issue[key]['inference']
-    raise AssertionError('Expected conflicting chart')
-
-
-def test_order_inference_excludes_target_and_provides_neighbor_evidence():
-    result = inference_for(audit([('A', 13.2), ('Target', 13.5), ('B', 13.3), ('C', 13.4)]), 'Target')
-    assert (result['min'], result['max'], result['status']) == (13.2, 13.3, 'range')
-    assert result['before']['title'] == 'A' and result['after']['title'] == 'B'
-    assert result['after']['position'] == 3
-
-
-def test_equal_neighbors_give_a_single_inferred_value():
-    result = inference_for(audit([('A', 13.3), ('Target', 13.5), ('B', 13.3)]), 'Target')
-    assert (result['min'], result['max'], result['status']) == (13.3, 13.3, 'exact')
-
-
-def test_inference_supports_descending_order_and_missing_constants():
-    result = inference_for(
-        audit([('A', 13.4), ('Target', 13.1), ('Unknown', None), ('B', 13.3)], order='descending'), 'Target'
-    )
-    assert (result['min'], result['max']) == (13.3, 13.4)
-    assert result['after']['title'] == 'B'
-
-
-def test_conflicting_anchors_are_not_used_to_prove_each_other():
-    result = inference_for(
-        audit([('A', 13.4), ('B', 13.2), ('Target', 13.5), ('C', 13.3), ('D', 13.1)]), 'Target'
-    )
-    assert result['status'] == 'level_only'
-    assert result['before'] is None and result['after'] is None
-    assert result['excluded_anchors'] == 4
-    assert (result['min'], result['max']) == (13.0, 13.5)
-
-
-def test_ambiguous_link_and_out_of_bucket_values_cannot_anchor_inference():
-    result = inference_for(
-        audit([('Outside', 14), ('A', 13.3), ('Link', 13.4), ('Link', 13.1), ('Target', 13.5), ('B', 13.3)]),
-        'Target',
-    )
-    assert (result['min'], result['max'], result['status']) == (13.3, 13.3, 'exact')
-    assert result['before']['title'] == 'A'
-
-
-def test_single_sided_inference_is_bounded_by_official_level():
-    result = inference_for(audit([('Target', 13.5), ('After', 13.2)]), 'Target')
-    assert (result['min'], result['max'], result['status']) == (13.0, 13.2, 'range')
-    assert result['before'] is None
-
-
-def test_level_fetch_skips_below_twelve(monkeypatch):
-    class Session:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            pass
-
-    selector = '<select name="level"><option value="16">11+</option><option value="17">12</option><option value="18">12+</option></select>'
-    monkeypatch.setattr(maimai, '_create_session', lambda *a, **kw: Session())
-    monkeypatch.setattr(maimai.asyncio, 'sleep', AsyncMock())
-    fetch = AsyncMock(
-        side_effect=[
-            etree.HTML(selector),
-            etree.HTML(selector + block('A', level='12')),
-            etree.HTML(selector + block('B', level='12+')),
-        ]
-    )
-    monkeypatch.setattr(maimai, 'fetch_dom', fetch)
-    groups = asyncio.run(maimai.get_music_level_lists({}))
-    assert [g['level'] for g in groups] == ['12', '12+']
-    assert all('level=16' not in call.args[1] for call in fetch.call_args_list)
-
-
-def test_version_fetch_filters_using_official_level(monkeypatch):
-    class Session:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            pass
-
-    selector = '<select name="version"><option value="0" selected>maimai</option></select>'
-    monkeypatch.setattr(maimai, '_create_session', lambda *a, **kw: Session())
-    monkeypatch.setattr(
-        maimai,
-        'fetch_dom',
-        AsyncMock(return_value=etree.HTML(selector + block('Low', level='11+') + block('Keep', level='12'))),
-    )
-    groups = asyncio.run(maimai.get_music_version_lists({}))
-    assert [r['title'] for r in groups[0]['charts']] == ['Keep']
-
-
-def test_old_low_level_snapshots_do_not_produce_issues():
-    from modules.catalog.audit import audit_music_versions
-
-    data = {
-        'songs': [
-            {
-                'title': name,
-                'type': 'dx',
-                'version': 'wrong',
-                'sheets': [{'difficulty': 'master', 'internalLevelValue': value}],
-            }
-            for name, value in [('A', 11.9), ('B', 11.6)]
-        ]
-    }
-    rows = [{'title': name, 'type': 'dx', 'difficulty': 'master', 'level': '11+'} for name in ('A', 'B')]
-    assert not audit_music_levels([{'level': '11+', 'charts': rows}], data)['issues']
-    assert not audit_music_versions([{'version': 'maimai', 'charts': rows}], data)
-
-
-def test_screenshot_link_remaster_is_ignored_even_when_uniquely_matched():
-    names = [
-        'Now or Never',
-        'アージェントシンメトリー',
-        '雨露霜雪',
-        'The Cursed Doll',
-        'ぽわわん劇場',
-        'チューリングの跡',
-        'Link',
-        'D✪N’T ST✪P R✪CKIN’',
-    ]
-    rows = []
-    songs = []
-    for name in names:
-        difficulty = (
-            'remaster'
-            if name in ('Link', 'D✪N’T ST✪P R✪CKIN’')
-            else 'expert'
-            if name in ('雨露霜雪', 'チューリングの跡')
-            else 'master'
-        )
-        kind = 'std' if difficulty == 'remaster' else 'dx'
-        rows.append({'title': name, 'type': kind, 'difficulty': difficulty})
-        songs.append(
-            {
-                'title': name,
-                'type': kind,
-                'version': 'wrong',
-                'sheets': [{'difficulty': difficulty, 'internalLevelValue': 13 if name == 'Link' else 13.5}],
-            }
-        )
-    result = audit_music_levels([{'level': '13', 'charts': rows}], {'songs': songs})
-    assert result['issues'] == []
-    # The uniquely matched Link must never become an anchor either.
-    assert 'internalLevelValue' not in next(r for r in result['levels'][0]['charts'] if r['title'] == 'Link')
-
-
 @pytest.mark.parametrize('kind', ['std', 'dx'])
 def test_unique_link_master_is_ignored_for_version_checks(kind):
     from modules.catalog.audit import audit_music_versions
@@ -669,83 +240,6 @@ def test_unique_link_master_is_ignored_for_version_checks(kind):
     assert audit_music_versions(groups, data) == []
 
 
-def test_old_report_is_reanalyzed_without_another_login(audit_files, monkeypatch):
-    manager, path = audit_files
-    report = manager._load_audit_report()
-    report.pop('analysis_version')
-    manager._persist_audit(report)
-    login = AsyncMock()
-    monkeypatch.setattr(manager, 'login_to_maimai', login)
-    first = manager.get_music_level_report()
-    assert first['analysis_version'] == manager._AUDIT_ANALYSIS_VERSION
-    assert first['revision'] != 'revision'
-    assert manager.get_music_level_report()['revision'] == first['revision']
-    login.assert_not_called()
-
-
-def test_oath_act_screenshot_only_proposes_the_inconsistent_chart():
-    values = [
-        ('Re:Unknown X', 12.5),
-        ('Oath Act', 12.6),
-        ('紅に染まる恋の花', 12.5),
-        ('泡沫、哀のまほろば', 12.5),
-    ]
-    songs = [
-        {'title': name, 'type': 'dx', 'sheets': [{'difficulty': 'master', 'internalLevelValue': value}]}
-        for name, value in values
-    ]
-    rows = [{'title': name, 'type': 'dx', 'difficulty': 'master'} for name, _ in values]
-    result = audit_music_levels([{'level': '12', 'charts': rows}], {'songs': songs})
-    issue = result['issues'][0]
-    assert [row['title'] for row in issue['correction_candidates']] == ['Oath Act']
-    assert issue['correction_candidates'][0]['inference']['min'] == 12.5
-    assert issue['correction_candidates'][0]['inference']['max'] == 12.5
-    assert issue['after']['title'] == '紅に染まる恋の花'
-    assert issue['after']['inference']['min'] == issue['after']['internalLevelValue']
-
-
-def test_no_save_proposal_when_only_level_bounds_remain():
-    report = audit([('A', 13.4), ('B', 13.2), ('Target', 13.5), ('C', 13.3), ('D', 13.1)])
-    for issue in report['issues']:
-        assert all(row['inference']['status'] != 'level_only' for row in issue['correction_candidates'])
-
-
-@pytest.mark.parametrize('region', ['jp', 'intl'])
-def test_bulk_versions_preserves_constants_and_other_files(audit_files, region):
-    import csv
-
-    manager, path = audit_files
-    report = manager.save_music_level_correction(
-        'revision', region, 0, 'A', 'master', 'internalLevelValue', 13
-    )
-    report = manager._load_audit_report()
-    versions = [
-        {
-            'version': 'GreeN',
-            'charts': [{'title': name, 'type': 'dx', 'difficulty': 'master'} for name in ('A', 'B')],
-        }
-    ]
-    result = manager._recheck_music_levels(
-        region, report['regions'][region]['levels'], report['corrections'][region], versions
-    )
-    result.update(status='complete', fetched_at='original')
-    report['regions'][region] = result
-    manager._persist_audit(report)
-    saved = manager.save_music_version_corrections(report['revision'], region)
-    with (path / f'{region}_override.csv').open() as stream:
-        assert list(csv.reader(stream)) == [
-            ['A', 'dx', 'sheets', '0', 'internalLevelValue', '13.0'],
-            ['A', 'dx', 'version', 'GreeN'],
-            ['B', 'dx', 'version', 'GreeN'],
-        ]
-    assert saved['regions'][region]['summary']['version_mismatches'] == 0
-    other = 'jp' if region == 'intl' else 'intl'
-    assert not (path / f'{other}_override.csv').exists()
-    assert (path / 'override.csv').read_text() == 'unrelated,dx,version,old\n'
-    with pytest.raises(ValueError, match='Report changed'):
-        manager.save_music_version_corrections(report['revision'], region)
-
-
 def test_bulk_versions_validates_all_before_writing(audit_files):
     manager, path = audit_files
     report = manager._load_audit_report()
@@ -757,7 +251,241 @@ def test_bulk_versions_validates_all_before_writing(audit_files):
         }
         for song_id in ('A', 'missing')
     ]
-    manager._persist_audit(report)
+    report["status"] = "running"
     with pytest.raises(ValueError, match='ambiguous'):
-        manager.save_music_version_corrections('revision', 'intl')
+        manager._approve_versions(report, "intl")
     assert not (path / 'intl_override.csv').exists()
+
+
+@pytest.mark.parametrize("region", ["jp", "intl"])
+def test_checked_versions_only(audit_files, region):
+    manager, path = audit_files
+    saved = manager._load_audit_report()
+    with pytest.raises(ValueError, match="not running"):
+        manager._approve_versions(saved, region)
+    assert not (path / f"{region}_override.csv").exists()
+    saved["status"] = "running"
+    with manager._audit_lock():
+        manager._approve_versions(saved, region)
+    assert saved["regions"][region]["summary"]["version_mismatches"] == 0
+    assert (path / f"{region}_override.csv").read_text().splitlines() == [
+        "A,dx,version,GreeN",
+        "B,dx,version,GreeN",
+    ]
+    other = "intl" if region == "jp" else "jp"
+    assert not (path / f"{other}_override.csv").exists()
+    assert manager._approved_versions(region) == [
+        ["A", "dx", "version", "GreeN"],
+        ["B", "dx", "version", "GreeN"],
+    ]
+
+
+def test_rejects_previous_partial_and_stale_checks(audit_files):
+    manager, path = audit_files
+    report = manager._load_audit_report()
+    report["status"] = "running"
+    report["analysis_version"] -= 1
+    with pytest.raises(ValueError):
+        manager._approve_versions(report, "jp")
+    report["analysis_version"] += 1
+    (path / "dxdata.json").write_text("{}")
+    with pytest.raises(ValueError):
+        manager._approve_versions(report, "jp")
+
+
+def test_all_master_levels_are_checked(audit_files):
+    manager, _ = audit_files
+    selector = '<select name="version"><option value="0" selected>maimai</option></select>'
+    charts = maimai.parse_music_version_records(etree.HTML(selector + block("A", level="9")), "0")
+    result = manager._recheck_versions("jp", [dict(version="maimai", charts=charts)])
+    assert result["issues"][0]["kind"] == "version_mismatch"
+    assert "get_music_level_lists" not in vars(maimai)
+
+
+def test_noteshub_constants_and_region_versions(audit_files, monkeypatch):
+    import json
+
+    from modules.catalog import noteshub
+
+    manager, path = audit_files
+    monkeypatch.setenv("JIETNG_NOTESHUB_DATA", str(path))
+    (path / "jp_override.csv").write_text("A,dx,sheets,0,internalLevelValue,12.0\nA,dx,version,GreeN\n")
+    (path / "index.json").write_text(
+        json.dumps(
+            dict(
+                songs=[
+                    dict(
+                        id="000001",
+                        type="dx",
+                        title="A",
+                        artist="art",
+                        version="unverified",
+                        levels=[dict(level="13+", difficulty="MASTER", chartType="DX", constant=13.9)],
+                    )
+                ]
+            )
+        )
+    )
+    (path / "intl-overrides.json").write_text(
+        json.dumps(dict(overrides=[dict(songId="000001", difficulty="MASTER", constant=13.7)]))
+    )
+    for region, expected in [("jp", 13.9), ("intl", 13.7)]:
+        rows = manager.config.read_dxdata(region)[0]
+        assert rows[0]["sheets"][0]["internalLevelValue"] == expected
+        assert [s["id"] for s in rows] == ["000001"]
+        assert rows.historical[1]["sheets"][0]["internalLevelValue"] == 13.1
+    assert noteshub.browse("jp", sid="nh-000001")[1][0]["version"] == "GreeN"
+    assert (
+        manager.config.read_dxdata("jp", include_generated=False, include_manual=False)[0][0]["sheets"][0][
+            "internalLevelValue"
+        ]
+        == 13.5
+    )
+
+
+def test_download_preserves_existing_song_versions(audit_files, monkeypatch):
+    import json
+
+    from modules import dxdata_manager as manager
+
+    _, path = audit_files
+    target = path / "dxdata.json"
+    source = json.loads(target.read_text())
+    source["songs"][0]["version"] = "Splash"
+    target.write_text(json.dumps(source))
+    source["songs"][0]["version"] = "unverified"
+    monkeypatch.setattr(manager, "load_dxdata", lambda url: source)
+    monkeypatch.setattr(manager, "load_dxdata_version_history", lambda: None)
+    monkeypatch.setattr(manager, "save_dxdata_version_history", lambda stats: None)
+    assert manager.update_dxdata_with_comparison(["source"], str(target))["success"]
+    assert json.loads(target.read_text())["songs"][0]["version"] == "Splash"
+
+
+def test_noteshub_version_labels_and_conflicts():
+    from modules.catalog.audit import _canonical_music_version, _version_index
+
+    for label, expected in [
+        ("maimaDXPLUS", "maimaiでらっくす PLUS"),
+        ("maimai PLUS", "maimai PLUS"),
+        ("maimai でらっくす PRiSMPLUS", "PRiSM PLUS"),
+        ("DELUXE Splash", "Splash"),
+        ("ORANGEPLUS", "ORANGE PLUS"),
+    ]:
+        assert _canonical_music_version(label) == expected
+    options = etree.HTML(
+        '<select name="version"><option value="99">全て</option><option value="98">All versions</option><option value="0">maimai</option></select>'
+    )
+    assert maimai.parse_music_version_options(options) == {"0": "maimai"}
+    chart = dict(title="A", type="dx", difficulty="master")
+    with pytest.raises(ValueError, match="Conflicting"):
+        _version_index([dict(version=label, charts=[chart]) for label in ("maimai", "PRiSM")])
+    data = {'songs': [dict(title="A", type="dx", sheets=[dict(difficulty="master", regions={"jp": False})])]}
+    from modules.catalog.audit import audit_music_versions
+
+    assert audit_music_versions([dict(version="CiRCLE", charts=[chart])], data) == []
+
+
+def test_check_from_local_and_cached_data(audit_files, monkeypatch):
+    import json
+    from datetime import datetime, timedelta, timezone
+
+    manager, path = audit_files
+    monkeypatch.setenv("JIETNG_NOTESHUB_DATA", str(path))
+    (path / "index.json").write_text(
+        json.dumps(
+            dict(
+                songs=[
+                    dict(
+                        id="000123",
+                        title="A",
+                        version="maimaDXPLUS",
+                        levels=[dict(chartType="DX", difficulty="MASTER")],
+                    )
+                ]
+            )
+        )
+    )
+    login = AsyncMock(return_value={"session": "private"})
+    monkeypatch.setattr(manager, "login_to_maimai", login)
+    groups = manager._load_audit_report()["regions"]["intl"]["version_lists"]
+    monkeypatch.setattr(manager, "get_music_version_lists", AsyncMock(return_value=groups))
+    report = manager._load_audit_report()
+    report.update(status="running", fingerprint=manager._audit_fingerprint(), corrections={"jp": [], "intl": []})
+    manager._check_region(report, "jp")
+    assert report["regions"]["jp"]["issues"][0]["official_version"] == "maimaiでらっくす PLUS"
+    assert not (path / "jp_override.csv").exists()
+    login.assert_not_called()
+    manager._check_region(report, "intl", "test", "test")
+    manager._check_region(report, "intl")
+    login.assert_awaited_once_with("test", "test", ver="intl")
+    assert manager._cached_intl(report)
+    for hours in (1, -49):
+        at = (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat()
+        report["intl_cache"]["at"] = at
+        report["regions"]["intl"]["fetched_at"] = at
+        with pytest.raises(ValueError, match="unavailable"):
+            manager._check_region(report, "intl")
+        with pytest.raises(ValueError, match="过期"):
+            manager._approve_versions(report, "intl")
+
+
+def song():
+    return {
+        'id': 'a',
+        'title': 'Song',
+        'type': 'std',
+        'sheets': [
+            {
+                'difficulty': 'master',
+                'internalLevelValue': 12.0,
+                'noteCounts': {'tap': 1, 'hold': 0, 'slide': 0, 'touch': None, 'break': 0, 'total': 1},
+            }
+        ],
+    }
+
+
+def test_auto_override_cache_invalidation_and_manual_priority(audit_files):
+    import json
+
+    m, path = audit_files
+    (path / "dxdata.json").write_text(json.dumps({"songs":[song()], "versions":[]}))
+    m.config._dxdata_cache.clear()
+    assert m.config.read_dxdata()[0][0]['sheets'][0]['noteCounts']['tap'] == 1
+    (path / 'auto_override.csv').write_text('Song,std,sheets,0,noteCounts,tap,22\n')
+    assert m.config.read_dxdata()[0][0]['sheets'][0]['noteCounts']['tap'] == 22
+    (path / 'override.csv').write_text('Song,std,sheets,0,noteCounts,tap,33\n')
+    assert m.config.read_dxdata()[0][0]['sheets'][0]['noteCounts']['tap'] == 33
+    assert m.config.read_dxdata(include_manual=False)[0][0]['sheets'][0]['noteCounts']['tap'] == 22
+
+
+def test_background_check_uses_private_credentials_and_preserves_unverified_region(audit_files,monkeypatch):
+    import json
+
+    from modules import dxdata_manager
+
+    checks, root = audit_files
+    group = checks._load_audit_report()["regions"]["jp"]["version_lists"]
+    secret = root / "credentials.json"
+    secret.write_text(json.dumps({"id":"private-account","password":"private-secret"}))
+    monkeypatch.setenv("JIETNG_CATALOG_CREDENTIALS", str(secret))
+    monkeypatch.delenv("JIETNG_CATALOG_QUEUE", raising=False)
+    monkeypatch.setattr(checks.threading.Thread, "start", lambda self:self.run())
+    monkeypatch.setattr(dxdata_manager,"update_dxdata_with_comparison",lambda *_:{"success":True})
+    monkeypatch.setattr(checks.noteshub,"jp_version_lists",lambda:group)
+    login=AsyncMock(return_value={"key":"private-cookie"})
+    monkeypatch.setattr(checks,"login_to_maimai",login)
+    monkeypatch.setattr(checks,"get_music_version_lists",AsyncMock(return_value=group))
+    with checks._audit_lock(), pytest.raises(ValueError):
+        checks.start_catalog_update([],checks.config.DXDATA_FILE)
+    checks.start_catalog_update([],checks.config.DXDATA_FILE)
+    login.assert_awaited_once_with("private-account","private-secret",ver="intl")
+    assert checks.catalog_status()["status"]=="complete"
+    for region in ("jp","intl"):
+        assert len(checks._approved_versions(region)) == 2
+    previous = (root/"intl_override.csv").read_bytes()
+    login.return_value=None
+    checks.start_catalog_update([],checks.config.DXDATA_FILE)
+    assert checks.catalog_status()["status"]=="partial"
+    assert previous==(root/"intl_override.csv").read_bytes()
+    assert "private-" not in (root/"audit.json").read_text()
+    assert "notes" not in checks._load_audit_report()

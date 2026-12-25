@@ -92,7 +92,7 @@ class CommandContext:
     text: str
     user_id: str
     source_type: str
-    reply_token: str
+    reply_token: Any
     mentioned_user_id: str | None
     has_other_mention: bool
     id_use: str

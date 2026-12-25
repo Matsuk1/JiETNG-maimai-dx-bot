@@ -1,0 +1,15 @@
+# Optional online catalog overlay for compose.platform.yaml
+services:
+  core:
+    environment:
+      JIETNG_CATALOG_QUEUE: /run/jietng-catalog
+    volumes:
+      - type: bind
+        source: /etc/jietng/catalog/account.json
+        target: /run/secrets/catalog.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /var/lib/jietng-catalog-refresh
+        target: /run/jietng-catalog
+        bind: {create_host_path: false}

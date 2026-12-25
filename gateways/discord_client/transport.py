@@ -1,0 +1,76 @@
+"""Asynchronous loopback transport for Core channel events."""
+
+import asyncio
+import json
+import re
+
+import aiohttp
+
+from gateways.commands import parse_action
+from gateways.plain import view
+
+
+class Channel:
+    def __init__(self, origin, key):
+        if not re.fullmatch(r"http://(?:127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}", origin) or len(key) < 32:
+            raise ValueError("Expected loopback CORE_URL and a dedicated CHANNEL_KEY")
+        self.url = origin + "/internal/v3/channels/discord"
+        self.http = aiohttp.ClientSession(
+            headers={"Authorization": f"Bearer {key}"}, timeout=aiohttp.ClientTimeout(total=120, connect=4)
+        )
+
+    async def post(self, path, payload, image=None):
+        options = {"json": payload}
+        if image:
+            form = aiohttp.FormData()
+            form.add_field("request", json.dumps(payload))
+            form.add_field("image", image, filename="score", content_type="application/octet-stream")
+            options = {"data": form}
+        async with self.http.post(self.url + path, **options, allow_redirects=False) as response:
+            if response.status == 204:
+                return {}
+            if response.status not in (200, 202):
+                raise RuntimeError(f"Channel HTTP {response.status}")
+            return await response.json()
+
+    async def run(self, event, text, image=None):
+        query = text.strip().removeprefix("/").strip()
+        head = query.partition(" ")[0].lower()
+        if not image and (
+            head
+            in {
+                "account",
+                "login",
+                "link",
+                "settings",
+                "bind",
+                "language",
+                "lang",
+                "song",
+                "scores",
+                "recent",
+            }
+            or query == "help"
+        ):
+            if head in {"login", "link", "account"}:
+                query = "login"
+            result = await self.post("", dict(event, text=query, private=event["scope"] == "user"))
+            if result.get("suppressed"):
+                return "", None
+            if result.get("url"):
+                return result["note"], result["url"]
+            return result.get("text", ""), None
+
+        operation = parse_action(query) if not image else None
+        request = dict(event, text=query)
+        if operation:
+            request = dict(event, operation="action", action=operation)
+        elif query.lower() == "sync":
+            request.update(text="update", trigger=query)
+        result = await self.post("/commands", request, image)
+        while result.get("job"):
+            await asyncio.sleep(0.1)
+            result = await self.post("/result", dict(subject=event["subject"], job=result["job"]))
+        if result.get("suppressed") or not result.get("messages"):
+            return "", None
+        return view(result)["text"].replace("login · link · lang", "account · lang"), None

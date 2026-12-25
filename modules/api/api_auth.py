@@ -1,4 +1,4 @@
-"""Authentication and user-permission decorators for the developer API."""
+"""Upload-only import authentication and request error handling."""
 
 import logging
 from functools import wraps
@@ -6,9 +6,7 @@ from functools import wraps
 from flask import jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from modules.devtoken_manager import load_dev_tokens, verify_dev_token
 from modules.import_token_manager import verify_import_token
-from modules.user_db import get_user, get_user_field
 
 MAIMAI_SESSION_CORS_ORIGINS = {
     "https://maimaidx.jp",
@@ -74,23 +72,6 @@ def _bearer_token(*, cors=False):
     return parts[1], None
 
 
-def require_dev_token(view):
-    @wraps(view)
-    def decorated(*args, **kwargs):
-        token, error = _bearer_token()
-        if error:
-            return error
-
-        token_info = verify_dev_token(token)
-        if not token_info:
-            return _error("Invalid token", "Token is invalid or has been revoked", 401)
-
-        request.token_info = token_info
-        return view(*args, **kwargs)
-
-    return decorated
-
-
 def require_import_token(view):
     @wraps(view)
     def decorated(*args, **kwargs):
@@ -111,63 +92,6 @@ def require_import_token(view):
             )
 
         request.import_token_info = token_info
-        return view(*args, **kwargs)
-
-    return decorated
-
-
-def check_user_permission(user_id, token_id):
-    user_data = get_user(user_id)
-    if not user_data:
-        return False, _error(
-            "User not found",
-            f"User {user_id} does not exist",
-            404,
-        )
-
-    if user_data.get("registered_via_token") == token_id:
-        return True, user_data
-
-    allowed_users = load_dev_tokens().get(token_id, {}).get("allowed_users", [])
-    if user_id in allowed_users:
-        return True, user_data
-
-    return False, _error(
-        "Permission denied",
-        f"Token does not have permission to access user {user_id}",
-        403,
-    )
-
-
-def require_user_permission(view):
-    @wraps(view)
-    def decorated(*args, **kwargs):
-        user_id = kwargs.get("user_id")
-        if not user_id:
-            return _error("Missing parameter", "user_id is required", 400)
-
-        allowed, result = check_user_permission(user_id, request.token_info["token_id"])
-        return view(*args, **kwargs) if allowed else result
-
-    return decorated
-
-
-def require_owner_permission(view):
-    @wraps(view)
-    def decorated(*args, **kwargs):
-        user_id = kwargs.get("user_id")
-        if not user_id:
-            return _error("Missing parameter", "user_id is required", 400)
-
-        owner_token = get_user_field(user_id, "registered_via_token")
-        if owner_token is None:
-            return _error("User not found", f"User {user_id} does not exist", 404)
-        if owner_token != request.token_info["token_id"]:
-            return _error(
-                "Forbidden",
-                "Only the owner token (creator) can perform this operation",
-                403,
-            )
         return view(*args, **kwargs)
 
     return decorated

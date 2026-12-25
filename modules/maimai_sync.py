@@ -1,22 +1,20 @@
-"""SEGA credential verification, shared score sync and LINE update results."""
+"""SEGA credential verification, shared score sync and admin updates."""
 
 import asyncio
 import logging
 import time
 from datetime import datetime
+from uuid import uuid4
 
 import aiohttp
 
+from modules.dbpool_manager import database_cursor
 from modules.i18n import DEFAULT_WEB_LANGUAGE
-from modules.image_orchestrator import generate_records, login_rate_limit_message
 from modules.maimai.records import get_maimai_info, get_maimai_records, get_recent_records
 from modules.maimai.transport import fetch_dom
 from modules.maimai_manager import get_aime_candidates, limit_maimai_operation_duration, login_to_maimai
-from modules.messages.profiles import generate_update_result_flex
-from modules.messages.text import maintenance_error, segaid_error
 from modules.record_manager import write_record
-from modules.user_db import get_user
-from modules.user_manager import edit_user_value
+from modules.user_db import get_user, lock_user, save_user, update_user_fields
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +35,15 @@ async def fetch_all_aime_candidates(user_id, segaid, password):
     for (version, label), result in zip(regions, results, strict=True):
         if isinstance(result, Exception):
             logger.warning(
-                "[Auth] Failed to fetch Aime candidates for %s: user_id=%s, error=%s",
+                "[Auth] Failed to fetch Aime candidates for %s: %s",
                 version,
-                user_id,
-                result,
+                type(result).__name__,
             )
         elif result and result != "MAINTENANCE":
             for candidate in result:
                 merged.append(dict(candidate, ver=version, version_label=label))
+    if not merged and any(isinstance(result, Exception) for result in results):
+        raise RuntimeError("Aime service unavailable")
     return merged or None
 
 
@@ -56,7 +55,8 @@ async def process_sega_credentials(
     language=DEFAULT_WEB_LANGUAGE,
     timezone=9,
     aime=0,
-    rebind=False,
+    *,
+    revision="legacy",
 ):
     base = "https://maimaidx-eng.com/maimai-mobile" if ver == "intl" else "https://maimaidx.jp/maimai-mobile"
 
@@ -78,18 +78,24 @@ async def process_sega_credentials(
         if dom is None:
             return False
 
-    edit_user_value(user_id, 'sega_id', segaid)
-    edit_user_value(user_id, 'sega_pwd', password)
-    edit_user_value(user_id, 'version', ver)
-    edit_user_value(user_id, 'aime', aime)
-    edit_user_value(user_id, 'language', language)
-    edit_user_value(user_id, 'timezone', timezone)
+    binding = dict(
+        sega_id=segaid, sega_pwd=password, version=ver, aime=aime,
+        language=language, timezone=timezone, game_revision=str(uuid4()),
+    )
+    if not update_user_fields(user_id, binding, revision=revision):
+        return "SAVE_FAILED"
 
-    return True
+    # Both first bind and rebind already have a verified session for this card.
+    try:
+        result = await sync_maimai_user_data(user_id, ver, verified_session=(binding, cookies))
+        return True if result["success"] else "SYNC_INCOMPLETE"
+    except Exception as exc:
+        logger.warning("[Sync] Post-bind sync failed (%s)", type(exc).__name__)
+        return "SYNC_INCOMPLETE"
 
 
 @limit_maimai_operation_duration("login and score fetch operation")
-async def sync_maimai_user_data(user_id, ver="jp"):
+async def sync_maimai_user_data(user_id, ver="jp", *, verified_session=None):
     start_time = time.time()
     func_status = {
         "User Info": True,
@@ -109,15 +115,15 @@ async def sync_maimai_user_data(user_id, ver="jp"):
             "elapsed_time": time.time() - start_time,
         }
 
-    _udata = get_user(user_id)
-    if not _udata or 'sega_id' not in _udata or 'sega_pwd' not in _udata:
-        return failure("Account not bound", f"User {user_id} has not bound a SEGA account", 400)
-
-    sega_id = _udata.get('sega_id')
-    sega_pwd = _udata.get('sega_pwd')
-    aime = _udata.get('aime', 0)
-
-    cookies = await login_to_maimai(sega_id, sega_pwd, ver=ver, aime=aime)
+    if verified_session is not None:
+        binding, cookies = verified_session
+    else:
+        binding = get_user(user_id)
+        if not binding or 'sega_id' not in binding or 'sega_pwd' not in binding:
+            return failure("Account not bound", f"User {user_id} has not bound a SEGA account", 400)
+        cookies = await login_to_maimai(
+            binding['sega_id'], binding['sega_pwd'], ver=ver, aime=binding.get('aime', 0)
+        )
     if cookies is None:
         logger.warning(f"[User] ⚠ Login failed: user_id={user_id}")
         return failure("Authentication failed", "Invalid SEGA ID or password.", 401)
@@ -139,39 +145,40 @@ async def sync_maimai_user_data(user_id, ver="jp"):
             "Maintenance", "The official website is under maintenance. Please try again later.", 503
         )
 
-    if not user_info or not maimai_records or not recent_records:
-        logger.warning(
-            f"[User] ⚠ Data fetch incomplete: user_id={user_id}, user_info={bool(user_info)}, records={bool(maimai_records)}, recent={bool(recent_records)}"
-        )
+    func_status = {
+        "User Info": bool(user_info and user_info.get("rating") not in (None, "ERROR")),
+        "Best Records": bool(maimai_records),
+        "Recent Records": bool(recent_records),
+    }
+    error = not all(func_status.values())
+    if error:
+        logger.warning("[Sync] Incomplete game data: %s", func_status)
+        if verified_session is not None:
+            return failure("Data fetch incomplete", "Incomplete data after binding.", 502)
 
-    error = False
-
-    if user_info and user_info['rating'] != "ERROR":
-        edit_user_value(user_id, "personal_info", user_info)
-    else:
-        func_status["User Info"] = False
-        error = True
-
-    if maimai_records:
-        write_record(user_id, maimai_records)
-    else:
-        func_status["Best Records"] = False
-        error = True
-
-    if recent_records:
-        write_record(user_id, recent_records, recent=True)
-    else:
-        func_status["Recent Records"] = False
-        error = True
-
-    # 计算耗时
-    elapsed_time = time.time() - start_time
+    # Network requests run outside the transaction. Lock only during the final
+    # binding check and writes so an in-flight sync cannot undo a disconnect.
+    from modules.platform.store import remember_rating
 
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    if not error:
-        edit_user_value(user_id, "last_update", current_time)
+    with database_cursor(write=True) as (_, cursor):
+        user_data = lock_user(cursor, user_id)
+        if not user_data or any(
+            user_data.get(key) != binding.get(key) for key in ("game_revision", "sega_id", "version", "aime")
+        ):
+            return failure("Account changed", "Game account changed during sync.", 409)
+        if maimai_records:
+            write_record(user_id, maimai_records, cursor=cursor)
+        if recent_records:
+            write_record(user_id, recent_records, recent=True, cursor=cursor)
+        if func_status["User Info"]:
+            user_data["personal_info"] = user_info
+            if not error:
+                user_data["last_update"] = current_time
+                remember_rating(user_id, user_info["rating"], cursor=cursor)
+            save_user(user_id, user_data, cursor=cursor, raise_on_error=True)
 
-    user_data = get_user(user_id) or {}
+    elapsed_time = time.time() - start_time
     username = user_data.get('personal_info', {}).get('name', 'N/A')
     rating = user_data.get('personal_info', {}).get('rating', 'N/A')
 
@@ -192,39 +199,16 @@ async def sync_maimai_user_data(user_id, ver="jp"):
     }
 
 
-async def maimai_update(user_id, ver="jp"):
-    previous_rating = ((get_user(user_id) or {}).get("personal_info") or {}).get("rating")
-    result = await sync_maimai_user_data(user_id, ver)
+def admin_update(user_id):
+    from modules.event_tracker import track_event
+    from modules.user_db import get_user_field
 
-    if result.get("error") == "Account not bound" or result.get("error") == "Authentication failed":
-        return segaid_error(user_id)
-    if result.get("error") == "Rate limited":
-        return login_rate_limit_message(user_id)
-    if result.get("error") == "Maintenance":
-        return maintenance_error(user_id)
-
-    extra_messages = []
-
-    if (
-        result.get("func_status", {}).get("Best Records")
-        and result.get("func_status", {}).get("User Info")
-        and result.get("rating") is not None
-        and str(result["rating"]) != str(previous_rating)
-    ):
-        b50_message = await generate_records(user_id, user_id, ver=ver)
-        if b50_message is not None:
-            extra_messages.append(b50_message)
-
-    messages = [
-        generate_update_result_flex(
+    result = {}
+    try:
+        result = asyncio.run(sync_maimai_user_data(user_id, get_user_field(user_id, "version") or "jp"))
+    finally:
+        track_event(
+            "sync_task",
             user_id=user_id,
-            update_time=result.get("last_update") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            elapsed_time=result.get("elapsed_time", 0),
-            func_status=result.get("func_status", {}),
-            success=bool(result.get("success")),
+            metadata={"success": bool(result.get("success")), "trigger": "admin"},
         )
-    ]
-
-    messages.extend(extra_messages)
-
-    return messages

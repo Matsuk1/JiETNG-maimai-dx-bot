@@ -133,6 +133,12 @@ def download_and_cache_icon(url, save_path):
 def get_cover_image(cover_url, cover_name=None):
     path = cover_cache_path(cover_name)
     try:
+        if cover_name and not cover_url:
+            from modules.catalog.noteshub import cover_path
+
+            if source := cover_path(cover_name):
+                with open_image(source) as image:
+                    return image.copy()
         image = _cached_or_downloaded_image(
             cover_url,
             path,

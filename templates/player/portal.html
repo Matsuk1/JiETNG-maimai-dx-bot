@@ -1,0 +1,36 @@
+{% extends 'player/base.html' %}
+{% macro fields(op,target='') %}{{csrf()}}<input type="hidden" name="profile_id" value="{{profile.id}}"><input type="hidden" name="page" value="{{page}}"><input type="hidden" name="op" value="{{op}}">{% if target %}<input type="hidden" name="target" value="{{target}}">{% endif %}{% endmacro %}
+{% macro act(op,text,target='',style='quiet',confirm='') %}<form action="/player/action" method="post" {% if confirm %}data-confirm="{{confirm}}"{% endif %}>{{fields(op,target)}}<button class="rec-button {{style}}">{{text}}</button></form>{% endmacro %}
+{% macro jacket(name) %}<div class="jacket"><img alt="" src="{{'/jackets/' ~ name if name and name!='UNKNOWN' else '/static/cover-fallback.svg'}}"></div>{% endmacro %}
+{% from 'player/cards.html' import scores with context %}
+{% block body %}
+{% set active='security' if page=='apps' else page %}
+{% set parent='/player/guide' if page=='bookmarklet' else '/' if page=='guide' else '/player/developer' if page=='api' and aid else '/player/security' if page=='apps' else '/player/friends?tab=game' if game_key else '/player/friends' if friend else '' %}
+{% if not fragment %}
+<div class="shell rec-layer{{' signed' if aid}}">
+{{frame(menu if aid else [],active,parent)}}
+{% endif %}
+<main class="rec-page page-{{page}}"
+      data-parent="{{parent}}" data-back="{{t('返回')}}" data-tabs="{{menu|map(attribute=1)|list|tojson|forceescape}}"
+      data-menu="{{t('菜单')}}" data-extra="{{{'developer':t(developer_title),'api':t('API 文档'),'guide':t('使用指南')}|tojson|forceescape}}"
+      data-title="{{t(title)}}" data-lang="{{html_lang}}" data-page="{{page}}"
+      data-failure="{{t('操作未完成')}}" data-syncing="{{t('同步中')}}">
+{% include 'player/panels.html' %}
+{% if notice %}<aside role="status">{{t(notice)}}</aside>{% endif %}
+{% for text in get_flashed_messages() %}<aside role="status">{{t(text)}}</aside>{% endfor %}
+{% if page in ('guide','bookmarklet') %}{% include 'player/guide.html' %}
+{% elif page=='overview' %}{% include 'player/profile.html' %}
+{% elif page=='songs' %}{% include 'player/catalog.html' %}
+{% elif page=='records' and section=='rating' %}{% include 'player/breakdown.html' %}
+{% elif page=='records' and section=='backup' %}{% include 'player/backup.html' %}
+{% elif page=='records' %}{% include 'player/records.html' %}
+{% elif page=='friends' %}{% include 'player/friends.html' %}
+{% elif page=='security' %}{% include 'player/security.html' %}
+{% elif page=='settings' %}{% include 'player/settings.html' %}
+{% elif page=='api' %}{% include 'player/api.html' %}
+{% elif page=='developer' %}{% include 'player/developer.html' %}
+{% elif page=='apps' %}{% include 'player/apps.html' %}
+{% endif %}
+</main>
+{% if not fragment %}</div>{% endif %}
+{% endblock %}

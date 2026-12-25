@@ -1,196 +1,28 @@
-<!DOCTYPE html>
-<html lang="{{ default_language }}">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"/>
-  <title>Admin Login | JiETNG</title>
-  <link rel="icon" type="image/png" href="/static/pics/logo.png">
-  {% include 'common_styles.html' %}
-
-  <style media="not all">
-    /* 页面特定样式 - Page-specific Styles */
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      padding-top: calc(24px + env(safe-area-inset-top));
-      min-height: 100vh;
-    }
-
-    .login-container {
-      width: 100%;
-      max-width: 440px;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-xl);
-      padding: 52px 42px 36px;
-      box-shadow: var(--shadow-lg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-    }
-
-    .login-header {
-      text-align: center;
-      margin-bottom: 32px;
-    }
-
-    .login-header h1 {
-      font-size: 28px;
-      font-weight: 750;
-      color: var(--text-color);
-      margin-bottom: 8px;
-      letter-spacing: 0;
-    }
-
-    .login-header p {
-      font-size: 14px;
-      color: var(--text-secondary);
-      font-weight: 400;
-    }
-
-    .submit-btn {
-      width: 100%;
-      min-height: 48px;
-      padding: 13px 18px;
-      background: var(--info-color);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition-base);
-      position: relative;
-    }
-
-    .submit-btn:hover {
-      background: var(--accent-hover);
-      box-shadow: var(--shadow-md);
-    }
-
-    .submit-btn:active {
-      transform: scale(0.98);
-    }
-
-    .error-message {
-      background: var(--error-light);
-      border: 1px solid rgba(255, 59, 48, 0.22);
-      color: var(--error-color);
-      padding: 12px 16px;
-      border-radius: var(--radius-md);
-      font-size: 14px;
-      margin-bottom: 20px;
-      text-align: center;
-      font-weight: 500;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      .error-message {
-        color: var(--text-color);
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理员登录 · JiETNG</title>
+<link rel="icon" href="/static/pics/logo.png">
+{% include 'player/desk_styles.html' %}
+<link rel="stylesheet" href="/static/dashboard.css?v=1">
+</head><body class="hub-login">
+<main class="hub">
+  <img width="48" height="48" alt="JiETNG" src="/static/pics/logo.png">
+  <h1>JiETNG 控制台</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="position:relative"><label>管理员密码<input id="admin-password" style="padding-right:60px" autocapitalize="none" spellcheck="false" type="password" name="password" required autocomplete="current-password" maxlength="256"></label>
+    <button type="button" id="reveal" aria-label="显示密码" aria-controls="admin-password" style="position:absolute;right:4px;bottom:1px;height:40px;width:50px;background:transparent;border:0;padding:0;color:inherit;font-size:13px">显示</button></div>
+    <script>
+      const reveal=document.getElementById("reveal"), field=document.getElementById("admin-password")
+      reveal.onclick=()=>{
+        field.type=field.type==="password"?"text":"password"
+        reveal.textContent=field.type==="password"?"显示":"隐藏"
+        reveal.setAttribute("aria-label",reveal.textContent+"密码")
       }
-    }
-
-    .footer-note {
-      text-align: center;
-      margin-top: 24px;
-      font-size: 13px;
-      color: var(--text-tertiary);
-    }
-
-    /* 全屏加载遮罩 */
-    #loading-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: var(--surface-bg);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      z-index: 9999;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #loading-overlay.active {
-      display: flex;
-    }
-
-    #loading-overlay .spinner {
-      width: 56px;
-      height: 56px;
-      border: 4px solid var(--border-color);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-  </style>
-  <link rel="stylesheet" href="/static/admin-login.css?v=20261105-2">
-</head>
-<body class="admin-login-page">
-  <script>
-    // iOS standalone PWA 安全区域修复
-    !function() {
-      if (!navigator.standalone) return;
-      var probe = document.createElement('div');
-      probe.style.cssText = 'position:fixed;top:0;left:0;width:0;padding-top:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden;';
-      document.body.appendChild(probe);
-      var sat = parseFloat(getComputedStyle(probe).paddingTop) || 0;
-      document.body.removeChild(probe);
-      if (!sat) sat = window.screen.height >= 852 ? 59 : 44;
-      document.body.style.paddingTop = (24 + sat) + 'px';
-    }();
-  </script>
-  <div id="loading-overlay"><div class="spinner"></div></div>
-  <div class="login-container">
-    <div class="admin-login-brand">
-      <img class="ui-brand-mark" src="/static/pics/logo.png" alt="">
-    </div>
-    <div class="login-header">
-      <h1>JiETNG Control Center</h1>
-      <p>Sign in to monitor and manage JiETNG.</p>
-    </div>
-
-    {% if error %}
-    <div class="error-message">
-      {{ error }}
-    </div>
-    {% endif %}
-
-    <form method="POST" action="/admin/panel" onsubmit="handleSubmit(event)">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-
-      <div class="list-panel" style="margin-bottom: 24px;">
-        <div class="list-item">
-          <label for="password">Password</label>
-          <input
-            type="password"
-            id="password"
-            name="password"
-            required
-            autofocus
-          />
-        </div>
-      </div>
-
-      <button type="submit" class="submit-btn" id="submit-btn">
-        <span>Open Control Center</span>
-      </button>
-    </form>
-
-    <div class="footer-note">
-      Protected administrative access
-    </div>
-  </div>
-
-  <script>
-    // 表单提交处理
-    function handleSubmit(event) {
-      document.getElementById('loading-overlay').classList.add('active');
-    }
-  </script>
-</body>
-</html>
+    </script>
+    {% if error %}<p role="alert">{{error}}</p>{% endif %}
+    <button class="primary">登录</button>
+  </form>
+</main>
+</body></html>

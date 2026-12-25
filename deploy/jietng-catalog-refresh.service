@@ -1,0 +1,15 @@
+[Unit]
+Description=Refresh the read-only NotesHub mount on demand
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/lib/jietng-catalog-refresh
+ExecStart=/bin/sh -c 'if systemctl start jietng-noteshub-sync.service; then mv -fT request synced; else mv -fT request failed; fi'
+TimeoutStartSec=21min
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/jietng-catalog-refresh
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

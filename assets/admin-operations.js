@@ -110,19 +110,31 @@ function selectLogModule(moduleName) {
 }
 
 function renderLogModuleSummary(activeModule) {
-  const summary = document.getElementById('log-module-summary');
-  if (!summary) return;
-  if (!_logModules.length) {
-    summary.innerHTML = '';
-    return;
-  }
-  summary.innerHTML = [
-    `<button class="log-module-chip ${activeModule === 'all' ? 'active' : ''}" onclick="selectLogModule('all')">All ${_logModules.reduce((total, item) => total + item.count, 0)}</button>`,
-    ..._logModules.map(item => `
-          <button class="log-module-chip ${activeModule === item.name ? 'active' : ''}" data-log-module="${escapeHtml(item.name)}" onclick="selectLogModule(this.dataset.logModule)" title="${escapeHtml(item.name)}">
-            ${escapeHtml(item.name)} ${item.count}
-          </button>`)
-  ].join('');
+  const select=document.getElementById("log-module-summary")
+  select.replaceChildren(new Option("全部模块","all"),..._logModules.map(m=>new Option(m.name+" · "+m.count,m.name)))
+  select.value=activeModule
+}
+
+async function loadTasks(){
+  const board=document.getElementById("task-board")
+  try{
+    const response=await fetch("/admin/api/tasks",{cache:"no-store"})
+    const data=await response.json()
+    if(!response.ok||!data.success)throw Error()
+    const rows=(tasks,status)=>tasks.map(t=>{
+      const failed=Boolean(t.error)||["failed","timeout","timed_out"].includes(t.status)
+      return `<div class="job">
+        <span class="tag ${failed?"bad":status==="排队中"?"":"live"}">${failed?"失败":status}</span>
+        <div><b>${escapeHtml(t.function||"后台任务")}</b><small>${escapeHtml(t.finished_at||t.started_at||t.queued_at||t.created_at||"")}</small></div>
+        <span>${t.duration==null?"":Number(t.duration).toFixed(2)+" s"}</span>
+        ${t.error?`<details><summary>错误详情</summary><pre>${escapeHtml(t.error)}</pre></details>`:""}
+      </div>`
+    }).join("")
+    board.innerHTML=`<div class="facts">${facts([["运行中",data.running.length],["排队中",data.queued.length],["最近失败",data.completed.filter(t=>t.error||(t.status&&t.status!=="completed")).length]])}</div>
+      <div class="row-list">${rows(data.running,"运行中")}${rows(data.queued,"排队中")||(!data.running.length?'<div class="empty-state">当前没有等待或运行中的任务</div>':"")}</div>
+      <h2>最近结束 <small>最多 20 条</small></h2>
+      <div class="row-list">${rows(data.completed,"已完成")||'<div class="empty-state">暂无记录</div>'}</div>`
+  }catch{board.textContent="无法读取任务，请刷新重试。"}
 }
 
 function renderLogs() {
@@ -134,7 +146,8 @@ function renderLogs() {
     ? (_rawLogs || '').split('\n')
     : (groups.get(activeModule) || []);
   renderLogModuleSummary(activeModule);
-  logViewer.innerHTML = ansiToHtml(lines.join('\n'));
+  const q=document.getElementById("log-query").value.toLowerCase().trim()
+  logViewer.innerHTML=ansiToHtml(lines.filter(line=>line.toLowerCase().includes(q)).join("\n"))||"暂无匹配日志";
   scrollLogsToBottom();
 }
 
@@ -175,7 +188,7 @@ function copyNotification(index) {
   const item = _notificationsData[index];
   if (!item) return;
   copyTextToClipboard(notificationCopyText(item))
-    .then(() => showToast('✓ Notification copied'))
+    .then(() => showToast('✓ 已复制通知'))
     .catch(err => showToast('✗ Copy failed: ' + err.message, 'error'));
 }
 
@@ -197,62 +210,24 @@ function refreshNotifications({force = false} = {}) {
         badge.style.display = 'none';
       }
 
-      if (_notificationsData.length === 0) {
-        list.innerHTML = '<div style="text-align:center; opacity:0.5; padding:20px;">No notifications</div>';
-        return;
-      }
-
-      list.className = 'notification-stack';
-      list.innerHTML = _notificationsData.map((n, i) => {
-        const context = n.context || {};
-        const timestamp = n.timestamp || n.time || '';
-        const details = n.details || n.body || '';
-        const userId = n.user_id || 'Unknown';
-        return `
-              <div class="notification-card">
-                <div class="notification-card-head" onclick="toggleNotification(${i})">
-                  <div>
-                    <div class="notification-title">${escapeHtml(n.title || 'Notification')}</div>
-                    <div class="notification-meta">
-                      ${timestamp ? escapeHtml(timestamp) : 'Just now'}
-                      ${userId !== 'Unknown' ? ` · User ${escapeHtml(userId)}` : ''}
-                    </div>
-                  </div>
-                  <div class="notification-head-actions">
-                    <button type="button" class="btn notification-copy-btn btn-icon" onclick="event.stopPropagation(); copyNotification(${i})" aria-label="Copy notification" title="Copy notification">${adminIcon('copy')}</button>
-                    <span id="notif-arrow-${i}" style="color:var(--text-tertiary);">+</span>
-                  </div>
-                </div>
-                <div id="notif-detail-${i}" class="notification-detail">
-                  ${Object.keys(context).length > 0 ? `
-                    <div style="margin-bottom:10px; color:var(--text-tertiary); font-size:12px;">
-                      ${Object.entries(context).map(([k,v]) => `<span style="margin-right:12px;"><b>${escapeHtml(k)}:</b> ${escapeHtml(String(v))}</span>`).join('')}
-                    </div>` : ''}
-                  <pre>${escapeHtml(details || 'No details')}</pre>
-                </div>
-              </div>
-            `;
-      }).join('');
+      list.className="row-list"
+      list.innerHTML=_notificationsData.map((n,i)=>`<div class="event-row">
+        <details><summary>${escapeHtml(n.title||"通知")}<small>${escapeHtml(n.timestamp||n.time||"")}</small></summary>
+        <pre>${escapeHtml(notificationCopyText(n))}</pre></details>
+        <button class="quiet" onclick="copyNotification(${i})" aria-label="Copy notification" title="复制通知">${adminIcon("copy")}</button>
+      </div>`).join("")||'<div class="empty-state">暂无通知</div>'
     })
     .catch(() => {
       document.getElementById('notifications-list').innerHTML =
-        '<div style="text-align:center; color:var(--danger-color); padding:20px;">Failed to load notifications</div>';
+        '<div style="text-align:center; color:var(--danger-color); padding:20px;">通知加载失败</div>';
     })
     .finally(() => {
       _notificationsLoading = false;
     });
 }
 
-function toggleNotification(i) {
-  const detail = document.getElementById(`notif-detail-${i}`);
-  const arrow = document.getElementById(`notif-arrow-${i}`);
-  const visible = detail.style.display !== 'none';
-  detail.style.display = visible ? 'none' : 'block';
-  arrow.textContent = visible ? '+' : '-';
-}
-
-function clearNotifications() {
-  if (!confirm('Clear all notifications?')) return;
+async function clearNotifications() {
+  if(!await confirmAction("清空所有通知？","此操作无法撤销。","清空"))return
   fetch('/admin/notifications', { method: 'DELETE', headers: {'X-CSRFToken': window.JIETNG_ADMIN_CONFIG.csrfToken} })
     .then(res => res.json())
     .then(() => refreshNotifications());
@@ -261,7 +236,7 @@ function clearNotifications() {
 // ===== Service Worker 注册（PWA 支持） =====
 let _swRegistration = null;
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js', { scope: '/admin/', updateViaCache: 'none' })
+  navigator.serviceWorker.register('/sw.js', { scope: location.pathname === '/' ? '/' : '/admin/', updateViaCache: 'none' })
     .then(reg => {
       _swRegistration = reg;
       reg.update().catch(() => {});
@@ -308,7 +283,7 @@ async function _applyNotifToggleUI() {
 
 async function toggleBrowserNotifications() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    alert('Push notifications are not supported in this browser.');
+    showToast('Push notifications are not supported in this browser.');
     return;
   }
 
@@ -331,18 +306,18 @@ async function toggleBrowserNotifications() {
 
     // 开启：请求权限 → 订阅 push
     if (Notification.permission === 'denied') {
-      alert('Browser notifications are blocked. Please allow them in your browser settings.');
+      showToast('Browser notifications are blocked. Please allow them in your browser settings.');
       return;
     }
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      alert('Notification permission was denied.');
+      showToast('Notification permission was denied.');
       return;
     }
 
     const vapidRes = await fetch('/admin/vapid-public-key');
     if (!vapidRes.ok) {
-      alert('Failed to fetch VAPID key: ' + vapidRes.status);
+      showToast('Failed to fetch VAPID key: ' + vapidRes.status);
       return;
     }
     const vapidKey = await vapidRes.text();
@@ -359,7 +334,7 @@ async function toggleBrowserNotifications() {
     _applyNotifToggleUI();
 
   } catch (e) {
-    alert('Notification error: ' + e.name + ': ' + e.message);
+    showToast('Notification error: ' + e.name + ': ' + e.message);
   }
 }
 
@@ -432,5 +407,5 @@ function refreshLogs() {
     .then(data => {
       setRawLogs(data.logs);
     })
-    .catch(err => alert('Error refreshing logs: ' + err));
+    .catch(err => showToast('Error refreshing logs: ' + err));
 }

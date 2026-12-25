@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import re
+from urllib.parse import urljoin
 
 import aiohttp
 
@@ -13,176 +15,98 @@ from modules.maimai_utils import get_rating_image_path
 logger = logging.getLogger(__name__)
 
 
-async def get_friends_list(cookies: dict, ver="jp"):
-    """异步版本的 get_friends_list
+def _by_class(node, name, tag="*"):
+    return node.xpath(f'.//{tag}[contains(concat(" ",normalize-space(@class)," "), " {name} ")]')
 
-    Args:
-        cookies: 登录后的 cookies 字典
-        ver: 版本 (jp/intl)
 
-    Returns:
-        list: 好友列表
-    """
+def _text(node, name):
+    matches = _by_class(node, name)
+    return "".join(matches[0].itertext()).strip() if matches else ""
+
+
+def _profile(node, ver):
+    """Read the same optional badge fields from list cards and profile pages."""
+    base = _mobile_base(ver) + "/"
+    images = node.xpath(".//img[@src]")
+
+    def image(fragment, *classes):
+        for img in images:
+            if fragment and fragment in img.get("src"):
+                return img.get("src")
+        for img in images:
+            attrs = img.get("class", "").split()
+            if all(c in attrs for c in classes) and "class_rank_" not in img.get("src"):
+                return img.get("src")
+        return ""
+
+    def asset(path):
+        url = urljoin(base, path) if path else ""
+        return url if url.startswith(("https://maimaidx.jp/", "https://maimaidx-eng.com/")) else ""
+
+    trophy = _text(node, "trophy_inner_block")
+    blocks = _by_class(node, "trophy_block")
+    classes = blocks[0].get("class", "").lower().split() if blocks else []
+    style = next((c for c in classes if re.fullmatch("trophy_(normal|bronze|silver|gold|rainbow)", c)), "trophy_normal")
+    rating = _text(node, "rating_block").replace(",", "")
+    return {
+        "name": _text(node, "name_block"),
+        "rating": int(rating) if re.fullmatch(r"[0-9]{1,5}", rating) else 0,
+        "icon_url": asset(image("/Icon/", "w_112", "f_l")),
+        "course_rank_url": asset(image("course_rank_", "h_35", "f_l")),
+        "class_rank_url": asset(image("class_rank_", "p_l_10", "h_35", "f_l")),
+        "nameplate_url": asset(image("", "w_396", "m_r_10")),
+        "trophy_content": trophy,
+        "trophy_url": asset(f"img/{style}.png") if trophy else "",
+    }
+
+
+async def get_friends_list(cookies: dict, ver="jp", *, strict=False):
     base = _mobile_base(ver)
+    friends = {}
     async with _create_session(cookies) as session:
-        tasks = []
-        url = f"{base}/friend/"
-        tasks.append(fetch_dom(session, url, ver))
-        url = f"{base}/friend/pages/?idx=2&type=0"
-        tasks.append(fetch_dom(session, url, ver))
-
-        doms = await asyncio.gather(*tasks)
-
-        friends = []
-        blocks = []
-        for dom in doms:
-            if dom is None:
-                return []
+        for path in ("friend/", "friend/pages/?idx=2&type=0"):
+            dom = await fetch_dom(session, f"{base}/{path}", ver)
             if dom == "MAINTENANCE":
-                return "MAINTENANCE"
-
-            blocks.extend(dom.xpath('//div[contains(@class, "see_through_block")]'))
-
-        if not blocks:
-            return []
-
-        for block in blocks:
-            try:
-                name = block.xpath('.//div[@class="name_block t_l f_l f_16 underline"]/text()')[0].strip()
-                rating = block.xpath('.//div[@class="rating_block"]/text()')[0].strip()
-                friend_id = block.xpath('.//form/input[@name="idx"]/@value')[0].strip()
-                is_favorite = bool(block.xpath(f'.//form[@action="{base}/friend/favoriteOff/"]'))
-
-                if is_favorite:
-                    friends.append(
-                        {
-                            "name": name,
-                            "rating": rating,
-                            "friend_id": friend_id,
-                        }
-                    )
-
-            except Exception as e:
-                logger.error(f"[Maimai] ✗ Failed to parse friend list block: error={e}")
+                return dom
+            if dom is None or (strict and not dom.xpath('//a[contains(@href,"friend")]')):
+                if strict:
+                    raise ValueError("Friend page unavailable")
                 return []
+            for block in _by_class(dom, "see_through_block", "div"):
+                if not any(urljoin(base + "/", path).split("?", 1)[0].rstrip("/").endswith("/friend/favoriteOff")
+                           for path in block.xpath(".//form/@action")):
+                    continue
+                idx = block.xpath('string(.//form//input[@name="idx"]/@value)').strip()
+                profile = _profile(block, ver)
+                if not re.fullmatch("[0-9]{1,30}", idx) or not profile["name"]:
+                    if strict:
+                        raise ValueError("Incomplete game friend")
+                    return []
+                friends[idx] = dict(profile, friend_id=idx)
+    return list(friends.values())
 
-        seen = set()
-        new_list = []
 
-        for friend in friends:
-            friend_id = friend["friend_id"]
-            if friend_id not in seen:
-                seen.add(friend_id)
-                new_list.append(friend)
-
-        friends = new_list
-
-        return friends
-
-
-async def get_friend_info(cookies: dict, friend_id: str, ver="jp"):
-    """异步版本的 get_friend_info，4个页面并发请求
-
-    Args:
-        cookies: 登录后的 cookies 字典
-        friend_id: 好友码
-        ver: 版本 (jp/intl)
-
-    Returns:
-        dict: 好友信息
-    """
-    base = _mobile_base(ver)
-    async with _create_session(
-        cookies,
-        timeout=aiohttp.ClientTimeout(total=15, connect=5),
-    ) as session:
-        # 并发请求所有页面
-        url = f"{base}/friend/search/searchUser/?friendCode={friend_id}"
-        dom = await fetch_dom(session, url, ver)
-
-        # 检查维护状态
+async def get_friend_info(cookies: dict, friend_id: str, ver="jp", *, strict=False):
+    async with _create_session(cookies, timeout=aiohttp.ClientTimeout(total=15, connect=5)) as session:
+        dom = await fetch_dom(session, f"{_mobile_base(ver)}/friend/search/searchUser/?friendCode={friend_id}", ver)
         if dom == "MAINTENANCE":
             return {"error": "MAINTENANCE"}
         if dom is None:
             return {}
-
-        # 解析主信息
-        user_name = dom.xpath('//div[contains(@class, "name_block")]/text()')
-        # rating_block_url = dom.xpath('//img[contains(@class, "h_30") and contains(@class, "f_r")]/@src')
-        rating = dom.xpath('//div[@class="rating_block"]/text()')
-        cource_rank_url = dom.xpath('//img[contains(@class, "h_35") and contains(@class, "f_l")]/@src')
-        class_rank_url = dom.xpath(
-            '//img[contains(@class, "p_l_10") and contains(@class, "h_35") and contains(@class, "f_l")]/@src'
-        )
-
-        # 头像
-        icon_url = dom.xpath('//img[contains(@class, "w_112") and contains(@class, "f_l")]/@src')
-
-        # 姓名框
-        # nameplate_list = [
-        #    "41ef54f2f141e1fd",
-        #    "f2b6b6808777400c",
-        #    "a42d03bf82bb3eea",
-        #    "85b6d4655374b56c",
-        #    "427ce8b2e50e01c9",
-        #    "331811d4769c6c1a",
-        #    "af79c8fed1d26394",
-        #    "809c981f807b3596"
-        # ]
-        # nameplate_name = random.choice(nameplate_list)
-        # nameplate_url = f"https://maimaidx.jp/maimai-mobile/img/NamePlate/{nameplate_name}.png"
-
-        nameplate_url = f"https://{DOMAIN}/linebot/img/keep_nameplate"
-
-        # 称号
-        trophy_classes_list = dom.xpath('//div[contains(@class, "trophy_block")]/@class')
-        if trophy_classes_list:
-            trophy_classes = trophy_classes_list[0]
-            trophy_type_list = [
-                c for c in trophy_classes.split() if c.startswith('trophy_') and c != 'trophy_block'
-            ]
-            trophy_type = trophy_type_list[0].replace('trophy_', '').lower() if trophy_type_list else 'normal'
-        else:
-            trophy_type = 'normal'  # default trophy type
-
-        trophy_blocks = dom.xpath(
-            '//div[contains(@class, "trophy_inner_block") and contains(@class, "f_13")]'
-        )
-        if trophy_blocks:
-            trophy_block = trophy_blocks[0]
-            trophy_texts = trophy_block.xpath('.//text()')
-            trophy_content = trophy_texts[1] if len(trophy_texts) > 1 else "ERROR"
-        else:
-            trophy_content = "ERROR"
-
-        rating_str = rating[0].strip() if rating else "17000"
-        try:
-            rating_int = int(rating_str)
-        except ValueError:
-            rating_int = 0
-
-        friend_info = {
-            "name": user_name[0].strip() if user_name else "NAME_ERROR",
-            "rating_block_path": get_rating_image_path(rating_int),
-            "rating": rating_str,
-            "cource_rank_url": cource_rank_url[0]
-            if cource_rank_url
-            else "https://maimaidx.jp/maimai-mobile/img/course/course_rank_13KOI1uBwE.png",
-            "class_rank_url": class_rank_url[0]
-            if class_rank_url
-            else "https://maimaidx.jp/maimai-mobile/img/class/class_rank_s_01VFe8gl5z.png",
-            "icon_url": icon_url[0]
-            if icon_url
-            else "https://maimaidx.jp/maimai-mobile/img/Icon/c22d52b387e3f829.png",
-            "nameplate_url": nameplate_url,
-            "trophy_url": f"https://maimaidx.jp/maimai-mobile/img/trophy_{trophy_type}.png",
-            "trophy_content": trophy_content.strip() if trophy_content else "TROPHY_ERROR",
-        }
-
-        return friend_info
+        info = _profile(dom, ver)
+        if not info["name"]:
+            return {}
+        if strict:
+            return info
+        # Keep the image renderer’s historical field names.
+        info["rating_block_path"] = get_rating_image_path(info["rating"])
+        info["rating"] = str(info["rating"])
+        info["cource_rank_url"] = info["course_rank_url"]
+        info["nameplate_url"] = info["nameplate_url"] or f"https://{DOMAIN}/linebot/img/keep_nameplate"
+        return info
 
 
-async def get_friend_records(cookies: dict, friend_id: str, ver="jp"):
+async def get_friend_records(cookies: dict, friend_id: str, ver="jp", *, strict=False):
     """异步版本的 get_friend_records，5个难度并发请求
 
     Args:
@@ -216,27 +140,32 @@ async def get_friend_records(cookies: dict, friend_id: str, ver="jp"):
         # 解析成绩
         friend_records = []
         for diff, dom in enumerate(doms):
-            blocks = dom.xpath(f'//div[contains(@class, "music_{DIFFICULTIES[diff]}_score_back")]')
+            if strict and not dom.xpath('//a[contains(@href,"friend")]'):
+                raise ValueError("Invalid game friend scores")
+            blocks = _by_class(dom, f"music_{DIFFICULTIES[diff]}_score_back", "div")
 
             for block in blocks:
                 try:
-                    name_node = block.xpath('.//div[contains(@class, "music_name_block")]/text()')
-                    if not name_node:
+                    title = _by_class(block, "music_name_block")
+                    if not title:
                         continue
-                    name = name_node[0]
-
-                    score_cells = block.xpath(
-                        f'.//td[contains(@class, "{DIFFICULTIES[diff]}_score_label")]/text()'
-                    )
+                    name = "".join(title[0].itertext())
+                    score_cells = _by_class(block, f"{DIFFICULTIES[diff]}_score_label", "td")
                     if len(score_cells) <= 1:
                         continue
-                    score = score_cells[1].strip()
+                    score = "".join(score_cells[1].itertext()).strip()
                     if score in ("― %", "- %"):
                         continue
 
-                    icons = block.xpath('.//td[@class="t_r f_0"]/img/@src')
-                    friend_records.append(score_record(block, DIFFICULTIES[diff], name, score, icons))
+                    icons = [url for td in _by_class(block, "t_r", "td") if "f_0" in td.get("class").split()
+                             for url in td.xpath(".//img/@src")]
+                    record = score_record(block, DIFFICULTIES[diff], name, score, icons)
+                    if strict and record["type"] not in ("dx", "std"):
+                        raise ValueError("Missing chart type")
+                    friend_records.append(record)
                 except Exception as e:
+                    if strict:
+                        raise
                     logger.error(f"[Maimai] ✗ Failed to parse friend record block: error={e}")
 
         return friend_records

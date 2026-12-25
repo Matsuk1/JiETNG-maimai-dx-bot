@@ -1,0 +1,50 @@
+{% from 'player/controls.html' import glyph %}
+{% macro route(n=1, song=None) -%}
+{{ url_for('player.portal', page='songs', q=q or None, kind=kind or None, level=level or None, n=n if n>1 else None, song=song) }}
+{%- endmacro %}
+{% macro cover(song) -%}
+<img class="cover-image" alt="" width="104" height="104" loading="lazy" src="{{url_for('player.cover', filename=song.cover_name) if song.cover_name else '/static/cover-fallback.svg'}}">
+{%- endmacro %}
+{% macro color(song,chart) -%}
+{{ 'utage' if song.type=='utage' else chart.difficulty|lower|replace(':','') }}
+{%- endmacro %}
+<div id="catalog">
+<form class="catalog-filter" method="get" action="/player/songs">
+  <label class="search-box">{{glyph('search')}}<input name="q"  type="search" maxlength="100" autocomplete="off" value="{{q}}" placeholder="{{t('曲名、曲师、别名或 ID')}}" aria-label="{{t('曲名、曲师、别名或 ID')}}"></label>
+  <select name="kind" aria-label="{{t('全部类型')}}"><option value="">{{t('全部类型')}}</option>
+  {% for k in ('dx','std','utage') %}<option data-font-common value="{{k}}" {% if k==kind %}selected{% endif %}>{{k|upper}}</option>{% endfor %}</select>
+  <select name="level" aria-label="{{t('全部等级')}}"><option value="">{{t('全部等级')}}</option>
+  {% for l in levels %}<option data-font-common {% if l==level %}selected{% endif %}>{{l}}</option>{% endfor %}</select>
+  <button>{{t('查询')}}</button>
+</form>
+<div id="catalog-results">
+{% if details %}
+{% include 'player/song_detail.html' %}
+{% endif %}
+<div class="row catalog-summary" aria-live="polite">
+  <span><b data-font-common>{{total}}</b> {{t('条结果')}}</span>
+  {% if q or kind or level %}<a href="/player/songs">{{t('清除筛选')}}</a>{% endif %}
+  {% if total>size %}<div class="row">
+    {% if num>1 %}<a href="{{route(num-1)}}">{{t('上一页')}}</a>{% endif %}
+    <span data-font-common>{{num}} / {{(total+size-1)//size}}</span>
+    {% if total>num*size %}<a href="{{route(num+1)}}">{{t('下一页')}}</a>{% endif %}
+  </div>{% endif %}
+</div>
+<div class="song-grid">
+{% for s in items %}
+<a class="song-card" data-font-common href="{{route(num,s.id)}}" style="--order:{{[loop.index0,8]|min}}" aria-haspopup="dialog">
+  {{cover(s)}}
+  <div class="song-card-body">
+    <div class="song-meta-row"><span class="chart-type-badge {{s.type}}">{{s.type|upper}}{{' · ' ~ s.key[-1] if s.key.endswith(('_L','_R'))}}</span><span>BPM {{s.bpm|int if s.bpm else '—'}}</span></div>
+    <h3>{{s.title}}</h3><p>{{s.artist}}</p>
+    <div class="level-row">{% for l in s.levels %}<span class="level-pill {{color(s,l)}}{{' matched' if level==l.level}}" title="{{l.difficulty}}">{{l.level}}</span>{% endfor %}</div>
+  </div>
+</a>
+{% else %}<p class="empty-state">{{t('未找到曲目')}}</p>{% endfor %}
+</div>
+{% if total>size %}<div class="row catalog-pager">
+{% if num>1 %}<a href="{{route(num-1)}}">← {{t('上一页')}}</a>{% endif %}
+{% if total>num*size %}<a href="{{route(num+1)}}">{{t('下一页')}} →</a>{% endif %}
+</div>{% endif %}
+</div>
+</div>
