@@ -438,3 +438,63 @@ def test_browser_liff_no_action_after_external_redirect(client, monkeypatch, lin
         assert exchange == [dict(action="login",id_token="verified-fixture"),
                             dict(csrf_token=["fixture"],code=["Z"*43])]
         browser.close()
+
+
+@pytest.mark.parametrize("case", ["renewed", "rejected", "in-client", "unavailable"])
+def test_liff_token_retry_is_bounded(client, monkeypatch, case):
+    import os
+    from urllib.parse import urlsplit
+
+    if os.getenv("JIETNG_RENDER_TESTS") != "1":
+        pytest.skip("requires local Chromium")
+    from playwright.sync_api import sync_playwright
+
+    monkeypatch.setenv("LIFF_ID", "offline")
+    template = client.get("/linebot/liff").text
+    origin = "https://example.org"
+    entry = origin + "/linebot/liff?action=settings"
+    attempts, logins = [], []
+
+    def intercept(route):
+        path = urlsplit(route.request.url).path
+        if path == "/linebot/liff":
+            logins.append(route.request.url)
+            return route.fulfill(content_type="text/html", body=template)
+        if path.endswith("/sdk.js"):
+            return route.fulfill(content_type="application/javascript", body="""
+                window.liff = {
+                    init: async()=>{}, getIDToken:()=> 'fixture', isLoggedIn:()=>true,
+                    isInClient:()=>IN_CLIENT, logout:()=>window.loggedOut=true,
+                    login:({redirectUri})=>{if (window.loggedOut) location.replace(redirectUri)}
+                }
+            """.replace("IN_CLIENT", json.dumps(case == "in-client")))
+        if path == "/player/session":
+            return route.fulfill(json=dict(signed_in=True, csrf="fixture"))
+        if path == "/linebot/liff/session":
+            attempts.append(route.request.post_data_json)
+            if case == "renewed" and len(attempts) == 2:
+                return route.fulfill(json=dict(language="zh", code="Z" * 43))
+            if case == "unavailable":
+                return route.fulfill(status=503, json=dict(code="VERIFY_UNAVAILABLE"))
+            return route.fulfill(status=401, json=dict(code="TOKEN_VERIFY"))
+        if path == "/account/line":
+            return route.fulfill(body="Success", content_type="text/html")
+        if path == "/linebot/liff/client-log":
+            return route.fulfill(status=204)
+        return route.abort()
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.route("**/*", intercept)
+        page.goto(entry + "&code=do-not-forward")
+        if case == "renewed":
+            page.wait_for_url(origin + "/account/line?lang=zh&to=settings")
+        else:
+            page.wait_for_selector("#liff-error-message:not(:empty)")
+        expected = [entry + "&code=do-not-forward"]
+        if case in ("renewed", "rejected"):
+            expected.append(entry + "&reauth=1")
+        assert logins == expected and len(attempts) == len(expected)
+        browser.close()

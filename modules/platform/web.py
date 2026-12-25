@@ -435,9 +435,7 @@ def action():
         store.limit("unlink:" + aid)
         if f.get("confirm") != "yes":
             raise Invalid("需要确认解除绑定")
-        channels.unlink(aid, target, f.get("current", ""))
-        session.clear()
-        return redirect("/login", 303)
+        session["player_epoch"] = channels.unlink(aid, target, f.get("current", ""), epoch=session["player_epoch"])
     elif op == "account-mail":
         review.send(aid, f.get("email","").strip())
     elif op == "confirm-mail":
@@ -474,7 +472,7 @@ def action():
     page = f.get("page", "overview")
     if page == "profiles":
         page = "security"
-    if op in ("account-mail", "confirm-mail", "password"):
+    if op in ("account-mail", "confirm-mail", "password", "unlink"):
         page = "settings"
     elif op in ("developer", "apply", "app", "delete"):
         page = "developer"
@@ -484,7 +482,7 @@ def action():
         page = "overview"
     message = {
         "account-mail": "验证码已发送", "confirm-mail": "邮箱已验证", "password": "密码已保存",
-        "sync": "已同步成绩", "disconnect": "已解除游戏绑定", "link": "已添加登录方式",
+        "sync": "已同步成绩", "disconnect": "已解除游戏绑定", "link": "已添加登录方式", "unlink": "已解除关联",
         "developer": "已提交审核", "apply": "已提交审核", "app": "应用已创建", "delete": "应用已删除", "revoke": "授权已撤销",
     }.get(op, "已保存")
     if partial():
@@ -749,8 +747,7 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             edit_mail=edit_mail,
             email=review.bound_email(aid), verification=review.pending(aid), mail_enabled=review.enabled(),
             provider_names=channels.IDENTITY_NAMES,
-            identities=[key for key in linked if key != "qq"],
-            qq_linked="qq" in linked, qq_bot=channels.configured("qq"),
+            identities=linked, qq_bot=channels.configured("qq"),
             available_logins=[
                 label for provider, label in channels.PROVIDERS.items()
                 if provider not in linked and channels.configured(provider) and provider not in ("discord", "qq")

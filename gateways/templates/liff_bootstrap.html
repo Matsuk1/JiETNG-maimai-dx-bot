@@ -39,7 +39,6 @@
 
     const retry = document.querySelector('#liff-retry');
     retry.textContent = ({'zh-Hans':'重试','zh-Hant':'重試',ja:'再試行',ko:'다시 시도',en:'Retry'})[locale] || 'Retry';
-    retry.onclick = () => location.reload();
 
     function loadSdk() {
       return new Promise((resolve, reject) => {
@@ -85,7 +84,10 @@
       let stage = 'LIFF_INIT';
       let action = requested();
       const destination = () => ['bind','rebind'].includes(action) ? 'bind' : action === 'settings' ? 'settings' : '';
-      const landing = () => destination() ? '/player/' + destination() : '/';
+      // Keep the retry marker across the SDK redirect, without forwarding OAuth parameters.
+      const retried = new URLSearchParams(location.search).get('reauth') === '1' || stateParams.get('reauth') === '1';
+      const entry = () => '/linebot/liff?action=' + encodeURIComponent(action || 'login');
+      retry.onclick = () => location.replace(entry());
       const opensPlayer = () => action === 'login' || Boolean(destination());
       try {
         let browser;
@@ -119,7 +121,7 @@
         const result = await response.json();
         if (opensPlayer() && response.ok && /^[A-Za-z0-9_-]{43}$/.test(result.code)) {
           const path = '/account/line?lang=' + encodeURIComponent(result.language) + (destination() ? '&to=' + destination() : '');
-          if (!browser?.csrf) return location.replace('/login');
+          if (!browser?.csrf) throw new Error('Browser session unavailable');
           history.replaceState(null, '', '/linebot/liff?action=login');
           const form = document.createElement('form');
           form.method = 'post';
@@ -142,8 +144,16 @@
         stage = 'REDIRECT';
         window.location.replace(result.redirect);
       } catch (error) {
-        reportClientError(stage, error);
-        if (opensPlayer()) return location.replace(destination() ? landing() : '/login');
+        const code = reportClientError(stage, error);
+        if (!retried && (code === 'TOKEN_VERIFY' || code === 'NO_ID_TOKEN') &&
+            !liff.isInClient() && ['login', 'bind', 'rebind', 'settings', 'unbind'].includes(action)) {
+          try {
+            if (liff.isLoggedIn()) liff.logout();
+            return liff.login({redirectUri: location.origin + entry() + '&reauth=1'});
+          } catch (loginError) {
+            reportClientError('REAUTH', loginError);
+          }
+        }
         showError();
       }
     })();

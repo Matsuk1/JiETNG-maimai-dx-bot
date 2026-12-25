@@ -52,8 +52,11 @@ def save_plays(cursor, uid, recent):
 
 
 def calendar(profile_id, today: date):
-    # Sunday-start columns, including this week's partial column.
-    start = today - timedelta(days=25 * 7 + today.isoweekday() % 7)
+    # Include today, excluding the anniversary in the previous year.
+    try:
+        start = today.replace(year=today.year - 1) + timedelta(days=1)
+    except ValueError:  # February 29 has no anniversary in the preceding year.
+        start = date(today.year - 1, 3, 1)
     counts = dict(store.rows(
         """SELECT day, COUNT(*) FROM player_attendance
            WHERE profile_id=%s AND day BETWEEN %s AND %s GROUP BY day""",
@@ -65,4 +68,5 @@ def calendar(profile_id, today: date):
         day = start + timedelta(days=i)
         count = counts.get(day, 0)
         days.append((day.isoformat(), count, (4 * count + peak - 1) // peak))
-    return dict(days=days, play_count=sum(counts.values()), active_days=len(counts))
+    return dict(days=days, first_weekday=start.isoweekday() % 7,
+                play_count=sum(counts.values()), active_days=len(counts))

@@ -13,7 +13,7 @@
 ## 关联 JiETNG 账号
 
 - 私聊发送 `link`，点击「关联 QQ 机器人」。机器人只使用已验签私聊事件中的 `author.user_openid`。专属链接的片段中只有一次性凭证，15 分钟内有效，请勿转发。网站不接受手填的 QQ 号或 OpenID。
-- 已登录时直接确认当前账号。未登录时先用邮箱、LINE 或 Discord 登录，也可以注册 JiETNG 账号，再确认关联。确认后 QQ 机器人使用该账号的 UUID，已有绑定不会被覆盖。可在「账号设置 → 聊天客户端」管理关联。
+- 已登录时直接确认当前账号。未登录时先用邮箱、LINE 或 Discord 登录，也可以注册 JiETNG 账号，再确认关联。确认后 QQ 机器人使用该账号的 UUID，已有绑定不会被覆盖。可在「账号设置 → 客户端」管理关联。
 - QQ 机器人只用作聊天客户端。私聊及群聊的 `login` 只打开 `https://jietng.org/login`，不能凭 QQ 身份登录网页。群内不签发个人链接。无需 QQ 互联网站应用。
 - [自定义消息按钮](https://github.com/tencent-connect/bot-docs/blob/main/docs/develop/api-v2/server-inter/message/trans/msg-btn.md) 需要腾讯开通权限。权限被明确拒绝时，网关降级为普通文本和 URL。请在开放平台检查域名白名单与链接跳转权限。请求超时不会重复发消息。
 

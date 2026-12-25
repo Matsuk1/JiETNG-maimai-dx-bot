@@ -30,6 +30,8 @@ html { scroll-padding-top:calc(var(--bar) + 18px) }
   width:min(800px,100% - 2*var(--gutter)); margin:0 auto; padding:22px 0;
   min-width:0;
 }
+.shell:has(> .page-overview) > .topbar { border-bottom:0 }
+.shell:has(> .page-overview) > .topbar h1 { display:none }
 .desk-head {
   position:fixed; inset:0 0 auto; z-index:7; display:flex; align-items:center; gap:11px;
   height:var(--bar); padding:env(safe-area-inset-top,0px) 18px 0; background:var(--panel);
@@ -162,9 +164,11 @@ html { scroll-padding-top:calc(var(--bar) + 18px) }
 .facts { display:grid; grid-template-columns:32% minmax(0,1fr); gap:12px; margin:0; padding:18px; border-top:1px solid var(--line); font-size:14px }
 .facts dt,.activity output,.breakdown small,.backup-actions small { color:var(--muted); font-weight:500 }
 .facts dd { margin:0; overflow-wrap:anywhere }
-.play-calendar { width:min(100%,335px); min-width:0; margin:auto; display:grid; gap:10px }
+.play-calendar { width:min(100%,348px); min-width:0; margin:auto; display:grid; gap:10px }
 .play-calendar h2 { margin:0 }
 .play-calendar .rec-attendance-stats { justify-content:space-between; gap:12px }
+.play-calendar .months { display:grid; gap:10px }
+.months .rec-attendance-grid { grid-template-columns:repeat(27,minmax(0,1fr)) }
 .months span.is-selected { outline:2px solid var(--orange-dark); outline-offset:1px }
 .activity output { font-size:12px; min-height:1.5em }
 @media(max-width:385px) {
@@ -359,4 +363,5 @@ html:has(.page-friends .panel-intro) { scrollbar-gutter:stable }
 .unlink-dialog::backdrop { background:rgb(22 22 21 / .38) }
 .unlink-dialog .row { justify-content:flex-end; gap:10px }
 .sign-in-methods .unlink-dialog form { padding:0 }
+.email-panel > .stack { padding:6px 0 20px; grid-template-columns:minmax(0,1fr) }
 .endpoint-param small { overflow-wrap:anywhere }

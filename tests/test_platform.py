@@ -291,7 +291,8 @@ def test_channels_recovery_friends(app, monkeypatch):
         channels.enter(ticket)
     with pytest.raises(store.Invalid):
         store.credentials(handle, "replacement-456", recovery=recovery)
-    channels.unlink(aid, "line", "replacement-123")
+    from modules.platform.web import epoch_for
+    channels.unlink(aid, "line", "replacement-123", epoch=epoch_for(aid))
     accounts.migrate_accounts()
     assert not accounts.by_identity("line", sub)
 
@@ -625,6 +626,8 @@ def test_player_navigation_and_motion(app, monkeypatch):
             page.goto(login)
             page.wait_for_url(origin + "/")
             page.wait_for_selector(".page-overview")
+            assert page.locator(".topbar h1").is_hidden()
+            assert page.locator(".topbar").evaluate("e => e.offsetHeight") == 0
             assert "#" not in page.url and page.locator("#enter,[role=alert]").count() == 0
             page.evaluate("""() => {
               window.pageAnimations=[]
@@ -635,6 +638,7 @@ def test_player_navigation_and_motion(app, monkeypatch):
             }""")
             page.wait_for_url(origin + "/player/songs")
             page.wait_for_selector(".song-card")
+            assert page.locator(".topbar h1").is_visible()
             page.evaluate("""async () => {
                 const page = document.querySelector("main.rec-page")
                 await Promise.allSettled(page.getAnimations().map(a => a.finished))
@@ -684,13 +688,17 @@ def test_player_navigation_and_motion(app, monkeypatch):
             page.click('.links a[href="/player/security"]')
             page.wait_for_selector(".activity")
             page.set_viewport_size({"width": 1280, "height": 900})
-            assert page.locator(".months").evaluate("""grid => {
-                const card = grid.closest(".activity").getBoundingClientRect()
-                const first = grid.firstElementChild.getBoundingClientRect()
-                const last = grid.lastElementChild.getBoundingClientRect()
-                return first.width === 10 && first.height === 10 && grid.scrollWidth === grid.clientWidth &&
-                    Math.abs((first.left - card.left) - (card.right - last.right)) < 1
-            }""")
+            assert page.locator(".months [data-day]").count() in (365, 366)
+            for width in (360, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.locator(".months").evaluate("""grid => {
+                    const card = grid.closest(".activity").getBoundingClientRect()
+                    const box = grid.getBoundingClientRect()
+                    const cell = grid.querySelector("[data-day]").getBoundingClientRect()
+                    return cell.width >= 7 && Math.abs(cell.width - cell.height) < 1 &&
+                        grid.scrollWidth === grid.clientWidth && grid.children.length === 2 &&
+                        Math.abs((box.left - card.left) - (card.right - box.right)) < 1
+                }""")
             output = page.locator(".activity output")
             initial = output.inner_text()
             cell = page.locator("[data-day]").last
@@ -807,6 +815,7 @@ def test_player_navigation_and_motion(app, monkeypatch):
             page.click('.desk-toggle')
             page.click('.links a[href="/player/overview"]')
             page.wait_for_selector(".profile-action")
+            assert page.locator(".topbar h1").is_hidden()
             page.evaluate("window.originalHeader = document.querySelector('.topbar')")
             try:
                 page.click(".profile-action")
@@ -1074,6 +1083,28 @@ def test_record_sheet_paired_charts_open_distinct_sides():
         "https://notes.shimoku.org/song/123456_L?diff=0",
         "https://notes.shimoku.org/song/123456_R?diff=0",
     ]
+
+
+@pytest.mark.parametrize("end,start,length", [
+    ("2026-12-25", "2025-12-26", 365),
+    ("2024-02-29", "2023-03-01", 366),
+    ("2024-12-29", "2023-12-30", 366),  # Saturday through Sunday spans 54 columns.
+])
+def test_attendance_rolling_year(monkeypatch, end, start, length):
+    from datetime import date
+    from modules.platform import attendance
+
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+
+    def rows(query, params):
+        assert params == ("profile", first, last)
+        return [(first, 2), (last, 5)]
+
+    monkeypatch.setattr(store, "rows", rows)
+    calendar = attendance.calendar("profile", last)
+    assert len(calendar["days"]) == length and calendar["first_weekday"] == first.isoweekday() % 7
+    assert calendar["days"][0] == (start, 2, 2) and calendar["days"][-1] == (end, 5, 4)
+    assert calendar["play_count"] == 7 and calendar["active_days"] == 2
 
 
 def test_recent_attendance_uses_play_day_and_deduplicates_rotating_slots(app):
@@ -1367,6 +1398,19 @@ def test_account_login_methods(app, monkeypatch):
     assert store.one("SELECT recovery FROM player_logins WHERE account_id=%s", (aid,)) == old_key
     assert store.login(handle+"@example.org", change["password"])[0] == aid
     assert c.get(path).status_code == 200
+    other = app.test_client()
+    with c.session_transaction() as current, other.session_transaction() as previous:
+        previous.update(current)
+        epoch = current["player_epoch"]
+    with pytest.raises(store.Invalid):
+        channels.unlink(aid, "line", change["password"], epoch=epoch - 1)
+    result = c.post("/player/action", data=dict(data, op="unlink", target="line", current=change["password"],
+                                              confirm="yes"), headers=fragment)
+    assert result.status_code == 200 and 'value="unlink"' not in result.text
+    assert c.get(path).status_code == 200
+    assert not other.get("/player/session").json["signed_in"]
+    with c.session_transaction() as current:
+        assert current["player"] == aid and current["player_epoch"] == epoch + 1
 
 
 def test_rating_targets_use_each_pool_cutoff_and_exclude_capped_scores():
@@ -2228,7 +2272,8 @@ def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
     assert "url" not in channels.execute("qq", sub, "link")
     settings = c.get("/player/settings").text
     assert "解除 QQ 机器人关联" in settings and 'href="/account/qq"' not in settings
-    assert "QQ Bot" not in settings.split(">登录方式</h2>")[-1]
+    assert "QQ Bot" in settings.split(">客户端</h2>")[1]
+    assert "聊天客户端" not in settings and ">登录方式</h2>" not in settings
     for cmd in ("rebind", "update", "export json"):
         decision = control.match({}, dict(scope="group", text=cmd), "zh", provider="qq")
         assert "私聊" in decision.reply
@@ -2320,6 +2365,7 @@ def test_qq_private_link_in_mobile_browser(app, monkeypatch):
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
 
+    monkeypatch.setattr("modules.platform.review.enabled", lambda: True)
     aid, handle, _ = register(app.test_client())
     subject = secrets.token_hex(16)
     server = make_server("127.0.0.1", 0, app, threaded=True)
@@ -2346,6 +2392,23 @@ def test_qq_private_link_in_mobile_browser(app, monkeypatch):
             page.wait_for_url(origin + "/player/settings")
             assert accounts.by_identity("qq", subject).account_id == aid
             assert page.locator("#unlink-qq").count() == 1
+            page.locator('[data-open-unlink]').click()
+            page.fill('.unlink-dialog[open] input[name=current]', 'long-enough-123')
+            page.click('.unlink-dialog[open] button[value="yes"]')
+            page.wait_for_selector('#unlink-qq', state="detached")
+            assert page.url == origin + "/player/settings" and not accounts.by_identity("qq", subject)
+            assert "私聊机器人发送 link" not in page.locator(".sign-in-methods").inner_text()
+            assert page.locator(".sign-in-methods").count() == 1
+            for opening in (True, False):
+                page.click('#login-email summary')
+                assert page.locator('#login-email input[name=email]').evaluate("""el => {
+                    const panel = el.closest('details').querySelector('summary + *')
+                    const motion = panel.getAnimations()[0]
+                    if (!motion || !panel.contains(el) || !panel.contains(el.form.querySelector("button"))) return false
+                    motion.finish()
+                    return true
+                }""")
+                page.wait_for_selector("#login-email[open]" if opening else "#login-email:not([open])")
             assert not errors
             browser.close()
     finally:

@@ -10,15 +10,21 @@
   <div class="play-calendar">
     <h2>{{t('出勤记录')}}</h2>
     <div class="rec-attendance-stats">
-      <div><strong data-font-common>{{play_count}}</strong><span>{{t('首 · 近半年')}}</span></div>
+      <div><strong data-font-common>{{play_count}}</strong><span>{{t('首 · 近一年')}}</span></div>
       <div><strong data-font-common>{{active_days}}</strong><span>{{t('天出勤')}}</span></div>
     </div>
     <output>{{days[0][0]|replace('-','/')}} – {{days[-1][0]|replace('-','/')}}</output>
-    <div class="months rec-attendance-grid" aria-label="{{t('出勤记录')}}">
-      {% for day,count,level in days %}
+    <div class="months" aria-label="{{t('出勤记录')}}">
+      {% set split = 27 * 7 - first_weekday %}
+      {% for half in (days[:split], days[split:]) %}
+      <div class="rec-attendance-grid">
+        {% if loop.first %}{% for i in range(first_weekday) %}<span aria-hidden="true"></span>{% endfor %}{% endif %}
+        {% for day,count,level in half %}
         {% set plays=t('已记录 {n} 首').format(n=count) if count else t('无已保存记录') %}
         <span class="rec-attendance-day rec-attendance-level-{{level}}" {% if count %}tabindex="0"{% endif %}
               aria-label="{{day}} · {{plays}}{% if day in ratings %} · Rating {{ratings[day]}}{% endif %}" data-day="{{day}}"></span>
+        {% endfor %}
+      </div>
       {% endfor %}
     </div>
   </div>

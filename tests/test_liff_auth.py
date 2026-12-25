@@ -35,3 +35,13 @@ def test_verify_liff_id_token_rejects_invalid_responses(status, payload):
 
     with patch("gateways.liff_auth.requests.post", return_value=response), pytest.raises(ValueError):
         verify_liff_id_token("token", "2009007637")
+
+
+def test_liff_outage_does_not_trigger_reauthentication():
+    import requests
+
+    from gateways.liff_auth import VerificationUnavailable
+
+    for result in (Mock(status_code=503), Mock(status_code=429), requests.Timeout()):
+        with patch("gateways.liff_auth.requests.post", side_effect=[result]), pytest.raises(VerificationUnavailable):
+            verify_liff_id_token("token", "test")

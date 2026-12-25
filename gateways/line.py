@@ -17,7 +17,7 @@ from flask import Blueprint, Response, abort, jsonify, redirect, render_template
 from . import commands, line_ui
 from .cards.render import messages
 from .commands import core
-from .liff_auth import verify_liff_id_token
+from .liff_auth import VerificationUnavailable, verify_liff_id_token
 from .liff_urls import account_url
 from .menus import menu_id
 
@@ -479,6 +479,8 @@ def session():
         return jsonify(error="Invalid action", code="INVALID_ACTION"), 400
     try:
         subject = verify_liff_id_token(str(data.get("id_token", "")), os.environ["LIFF_CHANNEL_ID"])
+    except VerificationUnavailable:
+        return jsonify(error="LINE verification unavailable", code="VERIFY_UNAVAILABLE"), 503
     except ValueError:
         return jsonify(error="LIFF authentication failed", code="TOKEN_VERIFY"), 401
     response = core("channels/line/access", subject=subject, action=data["action"])

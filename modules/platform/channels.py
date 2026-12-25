@@ -68,24 +68,27 @@ def link(aid, code, *, purpose="link"):
     refresh_menu(store.profile(aid).uid, data["provider"])
 
 
-def unlink(aid, provider, password):
+def unlink(aid, provider, password, *, epoch):
     if provider not in IDENTITY_NAMES:
         raise Invalid("操作无效")
     with database_cursor(write=True) as (_, cur):
-        cur.execute("SELECT password_hash FROM player_logins WHERE account_id=%s FOR UPDATE", (aid,))
+        cur.execute("SELECT password_hash,epoch FROM player_logins WHERE account_id=%s FOR UPDATE", (aid,))
         row = cur.fetchone()
-        if row and row[0] and not check_password_hash(row[0], password):
+        if not row or row[1] != epoch:
+            raise Invalid("账号已改变，请刷新页面后重试")
+        if row[0] and not check_password_hash(row[0], password):
             raise Invalid("原密码不正确")
         cur.execute("SELECT 1 FROM account_emails WHERE account_id=%s", (aid,))
         if not cur.fetchone():
             raise Invalid("请先绑定邮箱")
-        if not row or not row[0]:
+        if not row[0]:
             raise Invalid("请先设置登录密码")
         cur.execute("DELETE FROM account_identities WHERE account_id=%s AND provider=%s", (aid, provider))
         if not cur.rowcount:
             raise Invalid("该平台没有关联账号")
         cur.execute("UPDATE player_logins SET epoch=epoch+1 WHERE account_id=%s", (aid,))
-        store.revoke_access(cur, aid)
+        # Invalidate old browser sessions and login tickets, keeping this verified session.
+        return epoch + 1
 
 
 def preferred(provider, subject, account):
@@ -277,7 +280,7 @@ def execute(provider, subject, text, private=True, *, rules=None):
             if provider in ("line", "discord"):
                 return execute(provider, subject, "login")
             if provider == "qq":
-                return output(t("请私聊机器人发送 link，在官网确认关联。"))
+                return output(t("关联 QQ 机器人") + " · /link")
             return output(t("已有 JiETNG 账号请发送 link，首次使用请发送 login"))
         aid = account.account_id
         p = store.profile(aid)

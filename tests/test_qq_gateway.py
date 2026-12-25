@@ -96,7 +96,7 @@ def test_media_passive_reply_and_fallback(bot, monkeypatch):
     upload, image, text = post.call_args_list
     assert upload.args == ("users/u/files",)
     assert upload.kwargs == dict(file_type=1, srv_send_msg=False, url=url)
-    assert image.kwargs == dict(msg_id="a", msg_type=7, content=" ", media={"file_info": "media"}, msg_seq=1)
+    assert image.kwargs == dict(msg_id="a", msg_type=7, media={"file_info": "media"}, msg_seq=1)
     assert text.kwargs == dict(msg_id="a", msg_type=0, content="info", msg_seq=2)
     post.side_effect = [{}, {}]
     qq.send("groups/g", "b", {"text": url, "images": [url]})
@@ -385,9 +385,26 @@ def test_qq_score_aliases_do_not_fall_back_to_summary(bot, monkeypatch):
                 assert decision.name == group
 
 
+@pytest.mark.parametrize("target", ["users/u", "groups/g"])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_qq_standalone_image(bot, monkeypatch, target, legacy):
+    from gateways import qq_ui
+
+    url = "https://example.org/score.png"
+    reply = qq_ui.results(dict(language="zh", messages=[dict(type="image", url=url)]), target.startswith("users"))
+    post = Mock(side_effect=[{"file_info": "media"}, *([qq.Rejected()] if legacy else []), {}])
+    monkeypatch.setattr(qq, "post", post)
+    qq.send(target, "m", reply)
+    assert post.call_count == 2 + legacy
+    image = dict(msg_id="m", msg_type=7, media={"file_info": "media"}, msg_seq=1)
+    assert post.call_args_list[1].kwargs == image
+    if legacy:
+        assert post.call_args.kwargs == dict(image, content=" ")
+
+
 def test_qq_media_refusal_falls_back_without_retrying_uncertain_delivery(bot, monkeypatch):
     url = "https://example.org/image.png"
-    post = Mock(side_effect=[{"file_info": "media"}, qq.Rejected(), {}])
+    post = Mock(side_effect=[{"file_info": "media"}, qq.Rejected(), qq.Rejected(), {}])
     monkeypatch.setattr(qq, "post", post)
     reply = {"text": url, "images": [url]}
     qq.send("users/a", "m", reply)

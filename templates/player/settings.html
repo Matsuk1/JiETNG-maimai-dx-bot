@@ -34,7 +34,7 @@
       <form class="stack" action="/player/action" method="post">
         {{fields('unlink',provider)}}
         <h2 id="unlink-{{provider}}">{{unlink_title}}</h2>
-        <p>{{t('解除关联后会退出所有登录并撤销 OAuth 授权。')}}</p>
+        <p>{{t('解除关联后，当前浏览器将保持登录，其他设备需要重新登录。')}}</p>
         {{field('current','验证密码','password',autocomplete='current-password')}}
         <p role="alert" hidden></p>
         <div class="row"><button class="danger" name="confirm" value="yes">{{t('确认解除')}}</button>
@@ -44,49 +44,48 @@
     {% endif %}
   </div>
 {% endmacro %}
-{% if qq_linked or qq_bot %}
-<h2 class="group-title">{{t('聊天客户端')}}</h2>
-<section class="paper settings sign-in-methods">
-  {% if qq_linked %}{{linked_provider('qq')}}
-  {% else %}<div class="setting">{{glyph('link')}}<span>QQ Bot</span></div>
-  <p>{{t('请私聊机器人发送 link，在官网确认关联。')}}</p>{% endif %}
-</section>
-{% endif %}
-<h2 class="group-title">{{t('登录方式')}}</h2>
+<h2 class="group-title">{{t('客户端')}}</h2>
 <section class="paper settings sign-in-methods">
   {% for provider in identities %}
     {{linked_provider(provider)}}
   {% endfor %}
+  {% if qq_bot and 'qq' not in identities %}
+  <div class="setting">{{glyph('link')}}<span>QQ Bot</span><small>{{t('未绑定')}}</small></div>
+  {% endif %}
   <details id="login-email" name="login-method" class="{{'login-provider' if email else ''}}"{% if mail_error or edit_mail or (verification and not password_error) %} open{% endif %}>
     <summary class="setting">
       {{glyph('check' if email else 'plus')}}<span>{{t('邮箱') if email else t('绑定邮箱')}}</span>
       {% if email %}<small>{{t('已绑定')}}</small>{% endif %}{{glyph('arrow')}}
     </summary>
-    {% if mail_error %}<p role="alert">{{t(mail_error)}}</p>{% endif %}
-    {% if email %}<p class="email-address" dir="auto">{{email[0]}}</p>{% endif %}
-    {% if verification %}
-    <div class="stack verification-step" data-remaining="{{verification[1]}}">
-      <p class="email-address" data-code-status data-expired="{{t('验证码已过期')}}">{{t('验证码已发送')}} · {{verification[0]}}</p>
-      <form class="stack verify-code" action="/player/action" method="post">
-        {{fields('confirm-mail')}}<input type="hidden" name="email" value="{{verification[0]}}">
-        <label>{{t('邮箱验证码')}}<input required name="otp" pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
-        {% if email and has_password %}{{field('current','验证密码','password',autocomplete='current-password')}}{% endif %}
-        <p role="alert" hidden></p>
-        <button>{{t('更换邮箱' if email else '绑定邮箱')}}</button>
-      </form>
-      <div class="row">
-        <form action="/player/action" method="post">{{fields('edit-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet">{{t('重新填写')}}</button></form>
-        <form action="/player/action" method="post">{{fields('account-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet" data-resend>{{t('重新发送')}}<span></span></button></form>
+    <div class="email-panel">
+      <div class="stack">
+        {% if mail_error %}<p role="alert">{{t(mail_error)}}</p>{% endif %}
+        {% if email %}<p class="email-address" dir="auto">{{email[0]}}</p>{% endif %}
+        {% if verification %}
+        <div class="stack verification-step" data-remaining="{{verification[1]}}">
+          <p class="email-address" data-code-status data-expired="{{t('验证码已过期')}}">{{t('验证码已发送')}} · {{verification[0]}}</p>
+          <form class="stack verify-code" action="/player/action" method="post">
+            {{fields('confirm-mail')}}<input type="hidden" name="email" value="{{verification[0]}}">
+            <label>{{t('邮箱验证码')}}<input required name="otp" pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+            {% if email and has_password %}{{field('current','验证密码','password',autocomplete='current-password')}}{% endif %}
+            <p role="alert" hidden></p>
+            <button>{{t('更换邮箱' if email else '绑定邮箱')}}</button>
+          </form>
+          <div class="row">
+            <form action="/player/action" method="post">{{fields('edit-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet">{{t('重新填写')}}</button></form>
+            <form action="/player/action" method="post">{{fields('account-mail')}}<input type="hidden" name="email" value="{{verification[0]}}"><button class="quiet" data-resend>{{t('重新发送')}}<span></span></button></form>
+          </div>
+        </div>
+        {% elif mail_enabled %}
+        <form class="stack" action="/player/action" method="post">
+          {{fields('account-mail')}}
+          {{field('email','更换邮箱' if email else '邮箱','email',autocomplete='email',maxlength=254,value=request.form.get('email','')[:254] if mail_error else '')}}
+          <p role="alert" hidden></p>
+          <button>{{t('发送验证邮件')}}</button>
+        </form>
+        {% else %}<p>{{t('邮件服务尚未启用')}}</p>{% endif %}
       </div>
     </div>
-    {% elif mail_enabled %}
-    <form class="stack" action="/player/action" method="post">
-      {{fields('account-mail')}}
-      {{field('email','更换邮箱' if email else '邮箱','email',autocomplete='email',maxlength=254,value=request.form.get('email','')[:254] if mail_error else '')}}
-      <p role="alert" hidden></p>
-      <button>{{t('发送验证邮件')}}</button>
-    </form>
-    {% else %}<p>{{t('邮件服务尚未启用')}}</p>{% endif %}
   </details>
   {% if line_login and 'line' not in identities %}
   <a class="setting" href="/linebot/liff?action=login">{{glyph('plus')}}<span>{{t('关联')}} LINE</span>{{glyph('arrow')}}</a>

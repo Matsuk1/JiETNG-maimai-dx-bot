@@ -96,7 +96,7 @@ def _try_rich_message(target, **payload):
             raise
     except Rejected:
         pass
-    log.info("QQ message type %s rejected, using plain reply", payload["msg_type"])
+    log.info("QQ message type %s rejected", payload["msg_type"])
     return False
 
 
@@ -113,14 +113,9 @@ def send(target, message_id, reply):
         except (requests.RequestException, ValueError, KeyError):
             log.warning("QQ image upload unavailable")
             continue  # The plain representation already contains a fallback URL.
-        if not _try_rich_message(
-            target,
-            msg_type=7,
-            content=" ",
-            media={"file_info": media},
-            msg_id=message_id,
-            msg_seq=sequence,
-        ):
+        image = dict(msg_type=7, media={"file_info": media}, msg_id=message_id, msg_seq=sequence)
+        # Some QQ endpoints still require a nonempty content field on media replies.
+        if not _try_rich_message(target, **image) and not _try_rich_message(target, content=" ", **image):
             continue
         sequence += 1
         text = text.replace(url, "")
