@@ -3,12 +3,18 @@
 {% if mode=='secret' %}
 <p>{{t('只显示这一次。忘记密码时需要用它找回账号，原来的恢复密钥已失效。')}}</p>
 {{copy_id(secret,t('恢复密钥'))}}<a class="btn" href="{{target}}">{{t('已保存，继续')}}</a>
+{% elif mode=='qq-link' %}
+<form method="post" action="/account/qq/link?lang={{lang}}" data-qq-link>
+  {{csrf()}}<input name="code" id="entry" type="hidden">
+  <button disabled id="enter">{{t('关联 QQ 机器人')}}</button>
+</form>
 {% elif mode=='enter' %}
 <p>{{t('仅在本人发起登录时继续。')}}</p>
 <form action="/enter?lang={{lang}}{{'&to=' ~ request.args.get('to') if request.args.get('to') in ('settings','bind')}}" method="post">{{csrf()}}<input name="code" id="entry" type="hidden"><button disabled id="enter">{{t('用此平台身份登录')}}</button></form>
 {% elif mode=='connect' %}
 <p>{{t('将 {platform} 关联到以下 JiETNG 账号').format(platform=pending.name ~ ' ···' ~ pending.suffix)}}</p>
 <strong>{{handle}}</strong>
+{% if pending.provider=='qq' %}<p>{{t('只确认自己在 QQ 私聊中申请的链接。关联后，该 QQ 账号可以通过机器人查看和同步你的成绩。')}}</p>{% endif %}
 <form method="post" class="stack">{{csrf()}}
 <input type="hidden" name="revision" value="{{revision}}">
 <button name="op" value="confirm">{{t('确认关联')}}</button>
@@ -16,7 +22,8 @@
 {% else %}
 {% if error %}<p role="alert">{{t(error)}}</p>{% endif %}
 {% if pending %}
-<p>{{t('已验证 {platform}，登录已有账号或注册后即可关联。').format(platform=pending.name ~ ' ···' ~ pending.suffix)}}</p>
+{% if pending.provider=='qq' %}<p>{{t('请登录或注册 JiETNG 账号，然后确认关联 QQ 机器人。')}}</p>
+{% else %}<p>{{t('已验证 {platform}，登录已有账号或注册后即可关联。').format(platform=pending.name ~ ' ···' ~ pending.suffix)}}</p>{% endif %}
 {% endif %}
 <form method="post" class="stack">
 {{csrf()}}
@@ -41,7 +48,6 @@
 <button class="line-login" name="op" value="send">{{t('重新发送')}}</button></form>{% endif %}
 {% if mode=='login' %}
 {% if line_login and (not pending or pending.provider!='line') %}<a class="btn line-login" href="/linebot/liff?action=login">{{t('用 LINE 登录')}}</a>{% endif %}
-{% if qq_login and (not pending or pending.provider!='qq_connect') %}<a class="btn line-login" href="/account/qq">{{t('用 QQ 登录')}}</a>{% endif %}
 {% if discord_login and (not pending or pending.provider!='discord') %}<a class="btn line-login" href="/account/discord">{{t('用 Discord 登录')}}</a>{% endif %}
 <div class="row"><a href="/register">{{t('创建账号')}}</a><a href="/recover">{{t('找回账号')}}</a></div>
 <a href="/register?legacy=1">{{t('旧账号绑定邮箱')}}</a>

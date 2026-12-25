@@ -138,14 +138,15 @@ def test_private_commands_do_not_leak(bot, monkeypatch):
 @pytest.mark.parametrize("private", [True, False])
 def test_login_keyboard_and_permission_fallback(bot, monkeypatch, private):
     base = "https://jietng.org"
-    url = base + ("/enter?lang=zh#private-ticket" if private else "/account/qq")
+    url = base + ("/account/qq/link?lang=zh#private-ticket" if private else "/login")
+    command = "link" if private else "login"
     core = Mock()
     core.return_value.json.return_value = dict(
-        text="登录\n" + url, command="login", url=url, origin=base, language="zh"
+        text=command + "\n" + url, command=command, url=url, origin=base, language="zh"
     )
     monkeypatch.setattr(app, "core", core)
-    reply = app.call("qq", "u", "/登录", private, None if private else "g")
-    assert core.call_args.kwargs["text"] == "login"
+    reply = app.call("qq", "u", "/link" if private else "/登录", private, None if private else "g")
+    assert core.call_args.kwargs["text"] == command
     post = Mock(side_effect=[qq.Rejected(), {}])
     monkeypatch.setattr(qq, "post", post)
     qq.send("users/u" if private else "groups/g", "mid", reply)
@@ -400,7 +401,7 @@ def test_qq_media_refusal_falls_back_without_retrying_uncertain_delivery(bot, mo
 
 
 @pytest.mark.parametrize("private", [True, False])
-def test_qq_signed_login_round_trip_through_core(bot, monkeypatch, private):
+def test_qq_signed_link_and_public_login_through_core(bot, monkeypatch, private):
     """Run both Flask apps in memory. No QQ, web login or external HTTP session."""
     from modules.application import create_app
     from modules.platform import channels, control
@@ -409,15 +410,15 @@ def test_qq_signed_login_round_trip_through_core(bot, monkeypatch, private):
     monkeypatch.setenv("JIETNG_QQ_KEY", "A" * 42)
     monkeypatch.setenv("JIETNG_DASHBOARD", "1")
     monkeypatch.setattr("modules.application.load_session_key", lambda: "local-test")
+    client = create_app().test_client()
     monkeypatch.setattr(channels.accounts, "by_identity", Mock(return_value=None))
     monkeypatch.setattr(channels, "preferred", Mock(return_value="ja"))
     monkeypatch.setattr(control, "config", Mock(return_value=("", {})))
     monkeypatch.setattr(control, "record", Mock())
     monkeypatch.setattr(channels.store, "limit", Mock())
     issue = Mock(return_value="private-ticket")
-    monkeypatch.setattr(channels, "login_ticket", issue)
+    monkeypatch.setattr(channels.store, "ticket", issue)
     monkeypatch.setattr("modules.event_tracker.track_event", Mock())
-    client = create_app().test_client()
 
     def local_core(route, **payload):
         response = client.post(
@@ -430,7 +431,7 @@ def test_qq_signed_login_round_trip_through_core(bot, monkeypatch, private):
     post = Mock()
     monkeypatch.setattr(qq, "post", post)
     kind = "C2C_MESSAGE_CREATE" if private else "GROUP_AT_MESSAGE_CREATE"
-    content = "/ログイン" if private else "<@!123> /登录"
+    content = "/link" if private else "<@!123> /登录"
     assert event(bot, kind=kind, content=content).status_code == 200
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)
@@ -440,8 +441,8 @@ def test_qq_signed_login_round_trip_through_core(bot, monkeypatch, private):
     assert action["type"] == 0
     assert "private-ticket" not in message["markdown"]["content"]
     if private:
-        issue.assert_called_once_with("qq", "ignored", None)
-        assert action["data"] == "https://jietng.org/enter?lang=ja#private-ticket"
+        issue.assert_called_once_with("qq-link", {"subject": "ignored"}, 900)
+        assert action["data"] == "https://jietng.org/account/qq/link?lang=ja#private-ticket"
     else:
         issue.assert_not_called()
-        assert action["data"] == "https://jietng.org/account/qq"
+        assert action["data"] == "https://jietng.org/login"

@@ -12,7 +12,7 @@ from modules.user_manager import can_open_settings, has_full_account
 
 
 def issue_action(provider, subject, action):
-    if action == "login":
+    if action == "login" and provider != "qq":
         from modules.platform import channels, store
 
         account = accounts.by_identity(provider, subject)

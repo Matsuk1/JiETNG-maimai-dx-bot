@@ -8,6 +8,7 @@ if (entry) {
   history.replaceState(null, "", location.pathname)
   document.getElementById("enter").disabled = !entry.value
   if (!entry.value) location.replace("/login")
+  else if (entry.form.hasAttribute("data-qq-link")) entry.form.requestSubmit()
 }
 document.addEventListener("click", ev => {
   const open = ev.target.closest("[data-open-unlink]")

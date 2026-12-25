@@ -36,7 +36,7 @@ def link(reply, url, label, private):
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
         return
-    if not private and (parts.path != "/account/qq" or parts.query or parts.fragment):
+    if not private and (parts.path != "/login" or parts.query or parts.fragment):
         return
     reply.update(buttons=[[button(label, url, url=True)]], heading="JiETNG · " + label)
 
@@ -52,11 +52,11 @@ def player(data, private):
     command = data.get("command")
     if data.get("url"):
         url = data["url"]
-        if not private and url != data.get("origin", "") + "/account/qq":
+        if not private and url != data.get("origin", "") + "/login":
             return {"text": "", "images": []}
-        label = labels[{"login": 0, "settings": 1, "bind": 2}.get(command, 0)]
+        label = data.get("label") or labels[{"login": 0, "settings": 1, "bind": 2}.get(command, 0)]
         link(reply, url, label, private)
-        if command == "login" and private:
+        if command in ("login", "link") and private:
             reply["heading"] = data.get("note") or label
     elif command == "help":
         rows = []
@@ -64,7 +64,7 @@ def player(data, private):
             if not rows or len(rows[-1]) == 3:
                 rows.append([])
             public = item.get("login") and not private
-            target = data["origin"] + "/account/qq" if public else item["name"]
+            target = data["origin"] + "/login" if public else item["name"]
             rows[-1].append(button(item["label"], target, url=public))
         if rows:
             reply["buttons"] = rows

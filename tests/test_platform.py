@@ -2199,15 +2199,36 @@ def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
     sub = secrets.token_hex(16)
     monkeypatch.setenv("JIETNG_QQ_KEY", secrets.token_urlsafe(32))
     assert channels.execute("qq", sub, "link", False)["restricted"]
-    public = channels.execute("qq", sub, "login", False)
-    assert public["url"].endswith("/account/qq") and sub not in public["text"] and "#" not in public["text"]
-    code = channels.execute("qq", sub, "link", True)["text"].splitlines()[-1]
-    channels.link(aid, code)
-    assert accounts.by_identity("qq", sub).user_id == aid
-    token = channels.execute("qq", sub, "login", True)["text"].split("#")[-1]
-    assert channels.enter(token)[0] == aid
+    for private in (True, False):
+        public = channels.execute("qq", sub, "login", private)
+        assert public["url"].endswith("/login") and sub not in public["text"] and "#" not in public["text"]
+    link = channels.execute("qq", sub, "link")
+    assert "code" not in link and sub not in link["text"]
+    url = urlsplit(link["url"])
+    assert url.path == "/account/qq/link" and len(url.fragment) == 43
+    assert url.fragment not in control.redact(link["text"])
     with pytest.raises(store.Invalid):
-        channels.enter(token)
+        channels.enter(url.fragment)
+    with pytest.raises(store.Invalid):
+        channels.link(aid, url.fragment)
+    page = c.get(url.path)
+    assert "data-qq-link" in page.text and url.fragment not in page.text
+    params = dict(csrf_token=csrf(page), code=url.fragment, subject="ignored", provider="line")
+    assert c.post(url.path, data=dict(params, code=sub)).status_code == 400
+    assert c.post(url.path, data=params).location == "/account/connect"
+    assert c.post(url.path, data=params).status_code == 400
+    assert accounts.by_identity("qq", sub) is None
+    confirm = c.get("/account/connect")
+    assert sub[-4:] in confirm.text and sub not in confirm.text
+    revision = re.search('name="revision" value="([^"]+)"', confirm.text)[1]
+    data = dict(csrf_token=csrf(confirm), op="confirm", revision=revision)
+    assert c.post("/account/connect", data=dict(data, revision="old")).status_code == 400
+    assert c.post("/account/connect", data=data).location == "/player/settings"
+    assert accounts.by_identity("qq", sub).account_id == aid
+    assert "url" not in channels.execute("qq", sub, "link")
+    settings = c.get("/player/settings").text
+    assert "解除 QQ 机器人关联" in settings and 'href="/account/qq"' not in settings
+    assert "QQ Bot" not in settings.split(">登录方式</h2>")[-1]
     for cmd in ("rebind", "update", "export json"):
         decision = control.match({}, dict(scope="group", text=cmd), "zh", provider="qq")
         assert "私聊" in decision.reply
@@ -2245,64 +2266,91 @@ def test_api_score_parameters_in_all_locales(app):
         assert response.text.count('<code>best50</code>') == 3
 
 
-def test_qq_connect_identity_is_distinct_from_bot(app, monkeypatch):
-    from unittest.mock import Mock
-
-    from modules.platform import qq_login
-
-    origin = "http://127.0.0.1:5276"
+def test_qq_link_requires_web_auth_and_confirmation(app, monkeypatch):
+    monkeypatch.setenv("JIETNG_QQ_KEY", secrets.token_urlsafe(32))
     c = app.test_client()
-    monkeypatch.delenv("JIETNG_QQ_CONNECT_APP_KEY", raising=False)
-    assert c.get("/account/qq", base_url=origin).location == "/login"
-    assert 'href="/account/qq"' not in c.get("/login", base_url=origin).text
-    monkeypatch.setenv("JIETNG_QQ_CONNECT_APP_ID", "123456")
-    monkeypatch.setenv("JIETNG_QQ_CONNECT_APP_KEY", "mock-key")
-    assert 'href="/account/qq"' in c.get("/login", base_url=origin).text
-    openid = secrets.token_hex(16).upper()
-    subject = "123456:" + openid
+    aid, handle, _ = register(c)
+    sub = secrets.token_hex(16)
+    c = app.test_client()
+    assert 'href="/account/qq"' not in c.get("/login").text
+    assert c.get("/account/qq/callback?code=ignored").status_code == 404
+
+    def open_link(client, subject):
+        url = urlsplit(channels.execute("qq", subject, "link")["url"])
+        page = client.get(url.path)
+        assert client.post(url.path, data={"code":url.fragment}).status_code == 400
+        return client.post(url.path, data=dict(csrf_token=csrf(page), code=url.fragment))
+
+    assert open_link(c, sub).location == "/login"
+    with c.session_transaction() as session:
+        assert "player" not in session and session["connect"]["provider"] == "qq"
+    login = c.get("/login")
+    assert "QQ 机器人" in login.text
+    assert c.post("/login", data=dict(csrf_token=csrf(login), email=handle+"@example.org",
+                                      password="long-enough-123")).location == "/account/connect"
+    assert not accounts.by_identity("qq", sub)
+    confirm = c.get("/account/connect")
+    assert c.post("/account/connect", data=dict(csrf_token=csrf(confirm), op="cancel")).status_code == 303
+    assert not accounts.by_identity("qq", sub)
+    assert open_link(c, sub).location == "/account/connect"
+    other = app.test_client()
+    other_aid, _, _ = register(other)
+    assert open_link(other, sub).location == "/account/connect"
+
+    def accept(client):
+        page = client.get("/account/connect")
+        rev = re.search('name="revision" value="([^"]+)"', page.text)[1]
+        return client.post("/account/connect", data=dict(csrf_token=csrf(page), revision=rev, op="confirm"))
+
+    assert accept(c).status_code == 303
+    assert accept(other).status_code == 400
+    assert accounts.by_identity("qq", sub).account_id == aid != other_aid
+    second = secrets.token_hex(16)
+    assert open_link(c, second).location == "/account/connect"
+    assert accept(c).status_code == 400
+    assert not accounts.by_identity("qq", second)
+    with pytest.raises(store.Invalid):
+        channels.enter(channels.login_ticket("qq", sub, accounts.by_identity("qq", sub)))
+
+
+@pytest.mark.skipif(os.getenv("JIETNG_RENDER_TESTS") != "1", reason="requires local Chromium")
+def test_qq_private_link_in_mobile_browser(app, monkeypatch):
+    import threading
+
+    from playwright.sync_api import sync_playwright
+    from werkzeug.serving import make_server
+
     aid, handle, _ = register(app.test_client())
-    accounts.link_verified_identity(aid, "qq", openid)
-    exchange = Mock()
-    monkeypatch.setattr(qq_login.requests, "get", exchange)
-
-    def start():
-        location = c.get("/account/qq", base_url=origin).location
-        assert location.startswith(qq_login.GRAPH + "authorize?")
-        params = parse_qs(urlsplit(location).query)
-        assert params["redirect_uri"] == [origin + "/account/qq/callback"]
-        assert "mock-key" not in location
-        return params["state"][0]
-
-    def complete(state, **args):
-        return c.get("/account/qq/callback", base_url=origin, query_string=dict(state=state, code="fake", **args))
-
-    state = start()
-    assert complete("fake").status_code == 400
-    assert complete(state, error="access_denied").location == "/login"
-    assert complete(state).status_code == 400
-    exchange.assert_not_called()
-    token = Mock(status_code=200, json=lambda: {"access_token": "mock-token"})
-    identity = Mock(status_code=200, json=lambda: dict(client_id="123456", openid=openid))
-    exchange.side_effect = [token, Mock(status_code=200, json=lambda: dict(client_id="123457", openid=openid)),
-                            token, identity, token, identity]
-    assert complete(start()).status_code == 400
-    assert complete(start()).location == "/login"
-    assert not accounts.by_identity("qq_connect", subject)
-    with c.session_transaction(base_url=origin) as s:
-        assert "player" not in s and "mock-token" not in str(s)
-        s["player"] = aid
-        s["player_epoch"] = store.one("SELECT epoch FROM player_logins WHERE account_id=%s", (aid,))[0]
-    page = c.get("/account/connect", base_url=origin)
-    assert handle in page.text
-    form = dict(csrf_token=csrf(page), op="confirm",
-                revision=re.search('name="revision" value="([^"]+)"', page.text)[1])
-    assert c.post("/account/connect", base_url=origin, data=form).status_code == 303
-    assert accounts.by_identity("qq_connect", subject).account_id == aid
-    c = app.test_client()
-    assert complete(start()).status_code == 303
-    with c.session_transaction(base_url=origin) as s:
-        assert s["player"] == aid and "mock-token" not in str(s)
-    assert all(call.kwargs["allow_redirects"] is False for call in exchange.call_args_list)
+    subject = secrets.token_hex(16)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    origin = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setenv("JIETNG_PUBLIC_URL", origin)
+    monkeypatch.setenv("JIETNG_QQ_KEY", secrets.token_urlsafe(32))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 390, "height": 812}, is_mobile=True)
+            page.set_default_timeout(6500)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(channels.execute("qq", subject, "link")["url"])
+            page.wait_for_url(origin + "/login")
+            assert not page.locator('a[href="/account/qq"]').count()
+            page.fill('input[name="email"]', handle + "@example.org")
+            page.fill('input[name="password"]', "long-enough-123")
+            page.click("form.stack button")
+            page.wait_for_url(origin + "/account/connect")
+            assert not accounts.by_identity("qq", subject)
+            page.click('button[value="confirm"]')
+            page.wait_for_url(origin + "/player/settings")
+            assert accounts.by_identity("qq", subject).account_id == aid
+            assert page.locator("#unlink-qq").count() == 1
+            assert not errors
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_qq_help_respects_command_settings(app):

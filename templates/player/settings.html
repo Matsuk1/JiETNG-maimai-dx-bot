@@ -21,19 +21,19 @@
   {% endif %}
   {% endif %}
 </section>
-<h2 class="group-title">{{t('登录方式')}}</h2>
-<section class="paper settings sign-in-methods">
-  {% for provider in identities %}
+{% macro linked_provider(provider) %}
   {% set label = provider_names.get(provider, provider|upper) %}
-  {% set linked %}{{glyph('check')}}<span>{{label}}</span><small>{{t('已绑定')}}</small>{% endset %}
-  {% if has_password and email %}
-  <details class="login-provider" name="login-method">
-    <summary class="setting">{{linked}}{{glyph('arrow')}}</summary>
-    <button type="button" class="danger" data-open-unlink>{{t('解除 {provider} 登录').format(provider=label)}}</button>
+  <div class="setting login-provider">
+    {{glyph('check')}}<span>{{label}}</span><small>{{t('已绑定')}}</small>
+    {% if has_password and email %}
+    {% set unlink_title = t('解除 QQ 机器人关联') if provider=='qq' else t('解除 {provider} 登录').format(provider=label) %}
+    <button type="button" class="unlink-action" data-open-unlink aria-haspopup="dialog" aria-label="{{unlink_title}}">
+      {{glyph('unlink')}}{{t('解除')}}
+    </button>
     <dialog class="unlink-dialog" aria-labelledby="unlink-{{provider}}">
       <form class="stack" action="/player/action" method="post">
         {{fields('unlink',provider)}}
-        <h2 id="unlink-{{provider}}">{{t('解除 {provider} 登录').format(provider=label)}}</h2>
+        <h2 id="unlink-{{provider}}">{{unlink_title}}</h2>
         <p>{{t('解除关联后会退出所有登录并撤销 OAuth 授权。')}}</p>
         {{field('current','验证密码','password',autocomplete='current-password')}}
         <p role="alert" hidden></p>
@@ -41,10 +41,21 @@
         <button class="quiet" type="button" data-close-unlink>{{t('取消')}}</button></div>
       </form>
     </dialog>
-  </details>
-  {% else %}
-  <div class="setting login-provider">{{linked}}</div>
-  {% endif %}
+    {% endif %}
+  </div>
+{% endmacro %}
+{% if qq_linked or qq_bot %}
+<h2 class="group-title">{{t('聊天客户端')}}</h2>
+<section class="paper settings sign-in-methods">
+  {% if qq_linked %}{{linked_provider('qq')}}
+  {% else %}<div class="setting">{{glyph('link')}}<span>QQ Bot</span></div>
+  <p>{{t('请私聊机器人发送 link，在官网确认关联。')}}</p>{% endif %}
+</section>
+{% endif %}
+<h2 class="group-title">{{t('登录方式')}}</h2>
+<section class="paper settings sign-in-methods">
+  {% for provider in identities %}
+    {{linked_provider(provider)}}
   {% endfor %}
   <details id="login-email" name="login-method" class="{{'login-provider' if email else ''}}"{% if mail_error or edit_mail or (verification and not password_error) %} open{% endif %}>
     <summary class="setting">
@@ -79,9 +90,6 @@
   </details>
   {% if line_login and 'line' not in identities %}
   <a class="setting" href="/linebot/liff?action=login">{{glyph('plus')}}<span>{{t('关联')}} LINE</span>{{glyph('arrow')}}</a>
-  {% endif %}
-  {% if qq_login and 'qq_connect' not in identities %}
-  <a class="setting" href="/account/qq">{{glyph('plus')}}<span>{{t('关联')}} QQ</span>{{glyph('arrow')}}</a>
   {% endif %}
   {% if discord_login and 'discord' not in identities %}
   <a class="setting" href="/account/discord">{{glyph('plus')}}<span>{{t('关联')}} Discord</span>{{glyph('arrow')}}</a>

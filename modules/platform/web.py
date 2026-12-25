@@ -25,7 +25,6 @@ from modules.platform import (
     dashboard,
     discord_login,
     oauth,
-    qq_login,
     record_views,
     review,
     score_sheet,
@@ -58,7 +57,6 @@ AUTH = {"login": "登录", "register": "创建账号", "recover": "找回账号"
 def login_options():
     return {
         "discord_login": discord_login.enabled(),
-        "qq_login": qq_login.enabled(),
         "line_login": os.getenv("JIETNG_WEB_LINE_LOGIN") == "1",
         "site_enabled": os.getenv("JIETNG_SITE_ENABLED") == "1",
     }
@@ -184,6 +182,10 @@ def provider_login(provider, subject):
         if aid and account.account_id != aid:
             raise Invalid("该平台已关联账号，不会覆盖已有绑定")
         return authenticate(*channels.enter(channels.login_ticket(provider, subject, account)))
+    return begin_connect(provider, subject, aid)
+
+
+def begin_connect(provider, subject, aid):
     previous = session.get("connect")
     if previous and previous["provider"] != provider:
         raise Invalid("该登录方式尚未关联账号")
@@ -195,22 +197,26 @@ def provider_login(provider, subject):
     return redirect("/account/connect" if aid else "/login", 303)
 
 
-@web.get("/account/qq")
-def qq_start():
-    if not qq_login.enabled():
-        return redirect("/" if service.require_session() else "/login", 303)
-    return redirect(qq_login.authorize(), 303)
+@web.route("/account/qq/link", methods=["GET", "POST"])
+def qq_link():
+    """Exchange a private bot invitation for a pending link, never a login."""
+    from modules.dbpool_manager import database_cursor
+    from modules.platform.locale import OPTIONS
 
-
-@web.get("/account/qq/callback")
-def qq_callback():
-    try:
-        subject = qq_login.callback()
-        if not subject:
-            return redirect("/" if service.require_session() else "/login", 303)
-        return provider_login("qq_connect", subject)
-    except Invalid as exc:
-        return auth_page("login", str(exc)), 400
+    if request.args.get("lang") in OPTIONS:
+        g.player_locale = request.args["lang"]
+    if request.method == "GET":
+        return render_template("player/auth.html", mode="qq-link", title="关联 QQ 机器人")
+    store.limit("qq-link:" + str(request.remote_addr), 30, 120)
+    with database_cursor(write=True) as (_, cur):
+        subject = store.consume(cur, "qq-link", request.form.get("code", ""))["subject"]
+    if accounts.by_identity("qq", subject):
+        raise Invalid("该平台已关联账号，不会覆盖已有绑定")
+    aid = service.require_session()
+    if not aid:
+        session["ui_lang"] = g.get("player_locale", "zh")
+        session["player_next"] = "/player/settings"
+    return begin_connect("qq", subject, aid)
 
 
 @web.get("/account/discord")
@@ -743,10 +749,11 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             edit_mail=edit_mail,
             email=review.bound_email(aid), verification=review.pending(aid), mail_enabled=review.enabled(),
             provider_names=channels.IDENTITY_NAMES,
-            identities=linked,
+            identities=[key for key in linked if key != "qq"],
+            qq_linked="qq" in linked, qq_bot=channels.configured("qq"),
             available_logins=[
                 label for provider, label in channels.PROVIDERS.items()
-                if provider not in linked and channels.configured(provider) and provider != "discord"
+                if provider not in linked and channels.configured(provider) and provider not in ("discord", "qq")
                 and not (provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1")
             ],
         )

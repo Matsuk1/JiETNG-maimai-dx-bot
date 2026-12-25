@@ -350,8 +350,20 @@ main.rec-page[tabindex="-1"]:focus { outline: none; }
 .interactive .record-search button { display: none; }
 .account-settings > form + form { border-top: 1px solid var(--line); }
 .disconnect-game summary.setting, .disconnect-game summary.setting svg:first-child { color: #a53526; }
-.login-provider svg:first-child, .login-provider small { color: #277859; }
+.login-provider > svg:first-child, .login-provider > summary > svg:first-child, .login-provider small { color: #277859; }
 div.login-provider:hover { color: var(--ink); }
+.login-provider button.unlink-action {
+  position: relative; flex: none; gap: 5px; min-height: 32px; padding: 5px 10px;
+  font-size: 13px; font-weight: 500; line-height: 1.3;
+  color: #a33e32; background: transparent; border: 1px solid var(--line);
+  transition: background-color .15s, border-color .15s;
+}
+.login-provider .unlink-action > svg { width: 15px; height: 15px; color: currentColor; }
+.unlink-action::after { content: ""; position: absolute; inset: -7px 0; }
+@media (hover:hover) {
+  .login-provider button.unlink-action:hover { background: #fff6f3; border-color: #e6bfb8; }
+}
+.login-provider button.unlink-action:active { background: #fbe9e5; }
 #login-password, #login-email { scroll-margin-top: 16px; }
 .rec-layer .sign-in-methods input:focus { outline:none; box-shadow:none; border-color:var(--orange-dark); }
 #login-email .email-address { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }

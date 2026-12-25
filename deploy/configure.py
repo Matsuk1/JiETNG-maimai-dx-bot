@@ -57,11 +57,6 @@ def configure(root, url, enable, api_origin=None, site=False):
         "aliases": {},
     }
     core = {"JIETNG_PUBLIC_URL": url}
-    connect = ("JIETNG_QQ_CONNECT_APP_ID", "JIETNG_QQ_CONNECT_APP_KEY")
-    if any(os.getenv(key) for key in connect):
-        if not all(os.getenv(key, "").strip() for key in connect):
-            raise ValueError("QQ Connect requires both website App ID and App Key")
-        core.update({key: os.environ[key] for key in connect})
     if api_origin:
         core["JIETNG_API_URL"] = validate_origin(api_origin)
     if site:

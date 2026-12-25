@@ -17,7 +17,7 @@ from shared.channel_protocol import PLAYER_COMMANDS as COMMANDS
 
 channels = Blueprint("channels", __name__)
 PROVIDERS = {"line": "LINE", "wechat": "WeChat", "discord": "Discord", "qq": "QQ"}
-IDENTITY_NAMES = {**PROVIDERS, "qq": "QQ Bot", "qq_connect": "QQ"}
+IDENTITY_NAMES = {**PROVIDERS, "qq": "QQ Bot"}
 
 
 def login_ticket(provider, subject, account):
@@ -27,8 +27,6 @@ def login_ticket(provider, subject, account):
 
 
 def refresh_menu(uid, provider=None):
-    if provider == "qq_connect":
-        return
     from modules.clients import client_for, current_client
     from modules.user_db import get_user
 
@@ -39,11 +37,13 @@ def refresh_menu(uid, provider=None):
 def enter(code):
     with database_cursor(write=True) as (_, cur):
         data = store.consume(cur, "login", code)
+    if data["provider"] == "qq":
+        raise Invalid("平台身份无效")
     args = data["provider"], data["subject"]
     found = accounts.by_identity(*args)
     if (found.account_id if found else None) != data["aid"]:
         raise Invalid("账号关联已改变，请重新登录")
-    if not found and (data["provider"] in {"discord", "qq_connect"} or (
+    if not found and (data["provider"] == "discord" or (
         data["provider"] == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1"
     )):
         raise Invalid("该登录方式尚未关联账号")
@@ -113,7 +113,7 @@ def qq_help(private, rules, t):
     lines = ["JiETNG"]
     shortcuts = []
     for key, label in (
-        ("login", "登录"), ("link", "添加登录方式"), ("settings", "账号设置"),
+        ("login", "登录"), ("link", "关联 QQ 机器人"), ("settings", "账号设置"),
         ("bind", "绑定或导入"), ("rebind", "更换绑定"), ("unbind_prompt", "解除绑定"),
         ("profile", "玩家资料"), ("maimai_update", "同步成绩"), ("lang", "Language"),
         ("scores", "成绩摘要"),
@@ -137,7 +137,7 @@ def qq_help(private, rules, t):
         name = rule.get("prefix", "") + pattern.replace("{arg}", "…")
         title = t(label)
         lines.append(f"{name} · {title}")
-        if key in ("login", "settings", "maimai_update", "recent", "friend_list", "lang", "status") and "…" not in name:
+        if key in ("login", "link", "settings", "maimai_update", "recent", "friend_list", "lang", "status") and "…" not in name:
             shortcuts.append(dict(name=name, label=title, login=key == "login"))
     ranks = []
     for aliases, mode in control.RANK_COMMANDS.items():
@@ -230,9 +230,9 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 url += "?to=" + cmd
             note = t("用 Discord 登录")
             return output(note + "\n" + url, url=url, note=note)
-        if provider == "qq" and not private and cmd == "login":
-            # A group link never authenticates as the message author.
-            url = service.base_url() + "/account/qq"
+        if provider == "qq" and cmd == "login":
+            # QQ Bot is a linked client, never a web sign-in credential.
+            url = service.base_url() + "/login"
             return output(t("登录") + "\n" + url, url=url, note=t("登录"))
         if not private:
             return output(t("请在私聊中操作"), restricted=True)
@@ -255,6 +255,14 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 " " + t("继续会创建新账号，已有账号请改用 link。") if not account else ""
             )
             return output(note + "\n" + url, url=url, note=note)
+        if cmd == "link" and provider == "qq":
+            if account:
+                return output(t("QQ 机器人已关联，若需更换，请先在官网账号设置中解除关联。"))
+            ticket = store.ticket("qq-link", {"subject": subject}, 900)
+            url = service.base_url() + "/account/qq/link?lang=" + lang + "#" + ticket
+            note = t("仅限本人打开，请勿转发。")
+            label = t("关联 QQ 机器人")
+            return output(label + "\n" + note + "\n" + url, url=url, note=note, label=label)
         if cmd == "link":
             if account:
                 return output(t("已关联账号，请发送 login 登录"))
@@ -268,6 +276,8 @@ def execute(provider, subject, text, private=True, *, rules=None):
         if not account:
             if provider in ("line", "discord"):
                 return execute(provider, subject, "login")
+            if provider == "qq":
+                return output(t("请私聊机器人发送 link，在官网确认关联。"))
             return output(t("已有 JiETNG 账号请发送 link，首次使用请发送 login"))
         aid = account.account_id
         p = store.profile(aid)
