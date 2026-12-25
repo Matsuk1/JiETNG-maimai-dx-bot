@@ -77,7 +77,6 @@ ICONS = {
         '<circle cx="9" cy="7.5" r="4.1"/>'
         '<path d="M2 20.5v-1a6 5.2 0 0 1 6-5.2h2a6 5.2 0 0 1 6 5.2v1M19 7v6m-3-3h6"/>'
     ),
-    "login": '<path d="M11 3h7a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-7M2.5 12H15m-5-5 5 5-5 5"/>',
     "lang": '<circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4" ry="9.4"/><path d="M2.6 12h18.8"/>',
     # The arrows are half-turn copies. Each arc ends tangent to the tip.
     "update": (

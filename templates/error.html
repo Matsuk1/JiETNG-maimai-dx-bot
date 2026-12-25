@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <title>{{copy.title}} · JiETNG</title>
   <link rel="icon" href="/static/pics/logo.png">
-  {% if not offline %}<link rel="stylesheet" href="/static/user-portal.css?v=20261224-3">{% endif %}
+  {% if not offline %}<link rel="stylesheet" href="/static/user-portal.css?v=20261226-1">{% endif %}
   <style>
     *{box-sizing:border-box}
     body{margin:0;background:white;color:#20201d;font:16px/1.6 system-ui,sans-serif}
@@ -21,9 +21,19 @@
     p{color:#656b70;margin:12px 0 28px;white-space:pre-line;font-size:15px;text-wrap:pretty}
     a{display:block;padding:11px 16px;border-radius:9px;text-decoration:none;color:#9b5235;font-weight:600;font-size:15px}
     a:first-of-type{background:#9b5235;color:white;margin-bottom:6px}
+    /* Nginx also serves this document when the app and its CSS are offline. */
+    @media (prefers-color-scheme: dark) {
+      body{background:var(--paper,#141517);color:var(--ink,#f2f1ef)}
+      header{background:var(--panel,#1c1e21);border-color:var(--line,#383b40)}
+      .sign{background:var(--tint,#3f2c25)}
+      .sign,small,a{color:var(--orange-dark,#f1aa87)}
+      p{color:var(--muted,#a8adb5)}
+      a:first-of-type{background:var(--orange,#df916c);color:var(--on-accent,#261811)}
+    }
     a:active{opacity:.78}
   </style>
   {% if not offline %}<link rel="stylesheet" href="/static/page-title.css?v=1">{% endif %}
+{% include 'theme.html' %}
 </head>
 <body>
   <header>{% if not offline %}<img src="/static/pics/logo.png" alt="">{% endif %}JiETNG</header>

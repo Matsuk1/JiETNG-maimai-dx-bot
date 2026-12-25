@@ -24,9 +24,9 @@ def test_account_buttons_are_liff_uri_actions():
         "label": "Link Account",
         "uri": f"https://liff.line.me/{liff_id}/?action=bind",
     }
-    assert start[1]["uri"] == profile[2]["uri"] == f"https://liff.line.me/{liff_id}/?action=login"
+    assert start[1]["data"] == "notice"
     assert profile[0]["uri"].endswith("?action=settings")
-    assert [a.get("data") for a in profile] == [None, "friends", None, "player:help", "notice", "player:lang"]
+    assert [a.get("data") for a in profile] == [None, "friends", "player:help", "notice", "player:lang"]
 
 
 def test_query_actions_prefill_only_the_prefix():

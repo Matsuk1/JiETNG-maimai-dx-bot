@@ -3,7 +3,7 @@ dialog.portal-confirm {
   background: var(--jietng-surface,#fffdf8); color: var(--jietng-ink-950,#20201d);
   border-radius: 24px; border: 0; box-shadow: 0 20px 58px #26211a26; overflow-wrap: anywhere;
 }
-dialog.portal-confirm::backdrop { background: #19171655; }
+dialog.portal-confirm::backdrop { background: var(--scrim,#19171655); }
 dialog.portal-confirm p { margin: 0; font: 600 16px/1.55 var(--font-ui); white-space: pre-line; }
 dialog.portal-confirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 dialog.portal-confirm button {

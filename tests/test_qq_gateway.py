@@ -136,29 +136,35 @@ def test_private_commands_do_not_leak(bot, monkeypatch):
 
 
 @pytest.mark.parametrize("private", [True, False])
-def test_login_keyboard_and_permission_fallback(bot, monkeypatch, private):
+def test_bind_keyboard_and_permission_fallback(bot, monkeypatch, private):
     base = "https://jietng.org"
-    url = base + ("/account/qq/link?lang=zh#private-ticket" if private else "/login")
-    command = "bind" if private else "login"
+    url = base + "/account/qq/link?lang=zh" + ("" if private else "&group=1") + "#test-ticket"
     core = Mock()
-    core.return_value.json.return_value = dict(
-        text=command + "\n" + url, command=command, url=url, origin=base, language="zh"
-    )
+    data = dict(command="bind", origin=base, language="zh")
+    if private:
+        data.update(text="bind\n" + url, url=url)
+    else:
+        data.update(text="fallback", qq_bind=dict(label="绑定账号", url=url))
+    core.return_value.json.return_value = data
     monkeypatch.setattr(app, "core", core)
-    reply = app.call("qq", "u", "/link" if private else "/登录", private, None if private else "g")
-    assert core.call_args.kwargs["text"] == command
+    reply = app.call("qq", "u", "/bind", private, None if private else "g")
+    assert core.call_args.kwargs["text"] == "bind"
     post = Mock(side_effect=[qq.Rejected(), {}])
     monkeypatch.setattr(qq, "post", post)
     qq.send("users/u" if private else "groups/g", "mid", reply)
     keyboard, fallback = [m.kwargs for m in post.call_args_list]
     action = keyboard["keyboard"]["content"]["rows"][0]["buttons"][0]["action"]
     assert action["type"] == 0 and action["data"] == url
-    assert keyboard["msg_type"] == 2 and "private-ticket" not in keyboard["markdown"]["content"]
-    assert fallback["msg_type"] == 0 and fallback["content"].endswith(url)
+    assert keyboard["msg_type"] == 2 and "test-ticket" not in keyboard["markdown"]["content"]
+    assert action["permission"] == ({"type":2} if private else {"type":0, "specify_user_ids":["u"]})
+    assert fallback["msg_type"] == 0 and fallback["content"] == data["text"]
+    if not private:
+        assert "test-ticket" not in fallback["content"]
     assert fallback["msg_id"] == "mid" and fallback["msg_seq"] == 1
     if not private:
+        data.pop("qq_bind")
         core.return_value.json.return_value.update(text="private-ticket", url=base + "/enter#private-ticket")
-        assert not app.call("qq", "u", "login", False, "g")["text"]
+        assert not app.call("qq", "u", "bind", False, "g")["text"]
     post.reset_mock()
     post.side_effect = qq.requests.Timeout()
     with pytest.raises(qq.requests.Timeout):
@@ -416,7 +422,7 @@ def test_qq_media_refusal_falls_back_without_retrying_uncertain_delivery(bot, mo
 
 
 @pytest.mark.parametrize("private", [True, False])
-def test_qq_signed_link_and_public_login_through_core(bot, monkeypatch, private):
+def test_qq_signed_bind_through_core(bot, monkeypatch, private):
     """Run both Flask apps in memory. No QQ, web login or external HTTP session."""
     from modules.application import create_app
     from modules.platform import channels, control
@@ -446,7 +452,7 @@ def test_qq_signed_link_and_public_login_through_core(bot, monkeypatch, private)
     post = Mock()
     monkeypatch.setattr(qq, "post", post)
     kind = "C2C_MESSAGE_CREATE" if private else "GROUP_AT_MESSAGE_CREATE"
-    content = "/bind" if private else "<@!123> /登录"
+    content = "/bind" if private else "<@!123> /bind"
     assert event(bot, kind=kind, content=content).status_code == 200
     worker, *args = qq._lanes[0].submit.call_args.args
     worker(*args)
@@ -459,5 +465,23 @@ def test_qq_signed_link_and_public_login_through_core(bot, monkeypatch, private)
         issue.assert_called_once_with("qq-link", {"subject": "ignored"}, 900)
         assert action["data"] == "https://jietng.org/account/qq/link?lang=ja#private-ticket"
     else:
-        issue.assert_not_called()
-        assert action["data"] == "https://jietng.org/login"
+        issue.assert_called_once_with("qq-group", {"subject": "user", "chat": "room"}, 900)
+        assert action["permission"] == {"type": 0, "specify_user_ids": ["user"]}
+        assert action["data"] == "https://jietng.org/account/qq/link?lang=ja&group=1#private-ticket"
+
+
+def test_unbound_query_has_a_sender_only_qq_button(bot, monkeypatch):
+    origin = "https://jietng.org"
+    url = origin + "/account/qq/link?lang=zh&group=1#sample"
+    query = dict(language="zh", messages=[dict(type="text", text="尚未绑定 SEGA 账号。", prompt="bind")])
+    action = dict(command="bind", language="zh", origin=origin, text="私聊发送 bind",
+                  qq_bind=dict(label="绑定账号", url=url))
+    core = Mock()
+    core.side_effect = [Mock(status_code=200, json=lambda: query), Mock(status_code=200, json=lambda: action)]
+    monkeypatch.setattr(app, "core", core)
+    result = app.call("qq", "member", "ab50", False, "group")
+    assert core.call_args.kwargs["conversation"] == "group"
+    assert result["heading"] == "尚未绑定 SEGA 账号。"
+    assert url not in result["text"] and url not in result["heading"]
+    button = result["buttons"][0][0]["action"]
+    assert button["data"] == url and button["permission"] == {"type": 0, "specify_user_ids": ["member"]}

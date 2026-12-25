@@ -27,7 +27,7 @@ from modules.image_orchestrator import (
     search_song,
 )
 from modules.messages.results import account_action, calculation, service_status, status
-from modules.messages.text import input_error, song_error
+from modules.messages.text import input_error, segaid_error, song_error
 from modules.platform.actions import account_action_url
 from modules.query_handlers import (
     _private_chat_warning,
@@ -228,11 +228,6 @@ def cmd_settings(ctx):
     if warn is not None:
         return warn
     if not can_open_settings(get_user(ctx.user_id) or {}):
-        return status(
-            language_catalog("main.not_linked_title"),
-            language_catalog("messages.rebind_not_bound_text"),
-            ctx.user_id,
-            tone="warning",
-        )
+        return segaid_error(ctx.user_id)
     url = account_action_url("settings")
     return account_action("settings", url, ctx.user_id)

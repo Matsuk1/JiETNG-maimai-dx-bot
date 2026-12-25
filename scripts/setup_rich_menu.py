@@ -41,10 +41,10 @@ IMAGE_FILE_BY_PAGE = {
 }
 
 PAGE_ITEMS = {
-    "start": ("bind", "login", "help", "lang"),
+    "start": ("bind", "notice", "help", "lang"),
     "main": ("b50", "update", "recent", "ab50", "ap50", "best"),
     "extra": ("song", "record", "random", "prog", "plate", "ocr"),
-    "profile": ("settings", "friends", "login", "help", "notice", "lang"),
+    "profile": ("settings", "friends", "help", "notice", "lang"),
 }
 LABELS = {lang: {} for lang in LANGUAGES}
 for key, translations in {
@@ -52,7 +52,6 @@ for key, translations in {
     "tab_extra": ("查歌", "查歌", "Songs", "楽曲", "곡 검색"),
     "tab_profile": ("账号", "帳號", "Account", "アカウント", "계정"),
     "bind": ("绑定账号", "綁定帳號", "Link Account", "連携", "계정 연결"),
-    "login": ("网页登录", "網頁登入", "Web login", "Web ログイン", "웹 로그인"),
     "help": ("命令指南", "指令指南", "Guide", "ガイド", "명령어 안내"),
     "lang": ("语言", "語言", "Language", "言語", "언어"),
     "update": ("更新成绩", "更新成績", "Update", "更新", "기록 갱신"),
@@ -76,7 +75,9 @@ SWITCH_BOXES = [(WIDTH*i//3, 0, WIDTH*(i+1)//3, 256) for i in range(3)]
 CONTENT_BOXES = {
     "start": [(48+i*610, 70, 622+i*610, 773) for i in range(4)],
     **{page: [(left, top, left+764, top+638) for top in (310, 992) for left in (60, 868, 1676)]
-       for page in SWITCH_PAGES},
+       for page in ("main", "extra")},
+    "profile": [(60, 310, 1228, 948), (1272, 310, 2440, 948),
+                (60, 992, 824, 1630), (868, 992, 1632, 1630), (1676, 992, 2440, 1630)],
 }
 
 
@@ -126,7 +127,7 @@ def page_actions(lang: str, page: str, liff_id: str) -> list[dict]:
     actions = []
     for key in PAGE_ITEMS[page]:
         label = LABELS[lang].get(key, key.upper())
-        if key in ("login", "settings", "bind"):
+        if key in ("settings", "bind"):
             action = liff_uri_action(label, liff_id, key)
         elif key in ("song", "record", "prog", "plate", "ocr"):
             # Keyboard-only postbacks use the same silent channel as tab switches.

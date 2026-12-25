@@ -233,3 +233,17 @@ def test_filter_reference_matches_parser():
         assert parse_level_rank_progress(query) == ("14", "sss")
         assert parse_plate_query(f"plate 真極 {flag}") == ("真極", mode)
         assert filter_progress_entries(entries, mode) == expected
+
+
+@pytest.mark.parametrize("lang", ["zh", "zh-tw", "ja", "ko", "en"])
+def test_unbound_sega_action_is_not_an_authentication_failure(monkeypatch, lang):
+    from modules.messages import text
+
+    monkeypatch.setenv("LIFF_ID", "fixture")
+    monkeypatch.setattr(text, "select_text", lambda values, _: values[lang])
+    missing = text.segaid_error()
+    assert missing["prompt"] == "bind" and "SEGA" in missing["text"]
+    reply = messages(dict(language=lang, messages=[missing]))[0]
+    action = reply["quickReply"]["items"][0]["action"]
+    assert action["type"] == "uri" and action["uri"] == "https://liff.line.me/fixture/?action=bind"
+    assert "prompt" not in text.sega_auth_error()

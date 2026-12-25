@@ -363,18 +363,11 @@ def test_bubble_width_depends_on_content(lang):
     from gateways.cards.render import render
     from gateways.line_ui import view
 
-    login = view(
-        dict(
-            command="login",
-            text="login",
-            note="Sign in",
-            url="https://example.org/",
-            linked=True,
-            origin="https://example.org",
-            language=lang,
-        )
+    binding = view(
+        dict(command="bind", text="bind", note="Link account", url="https://example.org/",
+             linked=False, origin="https://example.org", language=lang)
     )[0]
-    assert login["contents"]["size"] == "kilo"
+    assert binding["contents"]["size"] == "kilo"
     status = render(dict(type="status", title="OK", text="OK", tone="success"), lang)
     assert status["contents"]["size"] == "kilo"
     long = render(dict(type="status", title="OK", text="Long text " * 16, tone="info"), lang)

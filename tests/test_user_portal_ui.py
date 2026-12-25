@@ -18,7 +18,7 @@ USER_PORTAL_TEMPLATES = (
 def test_every_user_portal_page_uses_the_current_shared_stylesheet():
     for filename in USER_PORTAL_TEMPLATES:
         source = (TEMPLATES / filename).read_text()
-        version = "20261224-4" if filename == "player/account_page.html" else "20261224-3"
+        version = "20261226-1"
         assert f"/static/user-portal.css?v={version}" in source
 
 
@@ -41,8 +41,8 @@ def test_shared_and_admin_stylesheets_have_current_cache_versions():
     admin_login = (TEMPLATES / "admin_login.html").read_text()
     admin_panel = (TEMPLATES / "admin_panel.html").read_text()
 
-    assert "/static/ui-system.css?v=20261105-2" in common
-    assert "/static/dashboard.css?v=1" in admin_login
+    assert "/static/ui-system.css?v=20261226-1" in common
+    assert "/static/dashboard.css?v=5" in admin_login
     assert "player/desk.html" in admin_panel and "admin-control-center.css" not in admin_panel
     admin_panel = (TEMPLATES / "dashboard/scripts.html").read_text()
     assert "/static/admin-panel.js?v=20261224-11" in admin_panel

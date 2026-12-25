@@ -1,14 +1,13 @@
 # JiETNG 三端命令表
 
-LINE、QQ 官方机器人、Discord 共用以下命令。个人账号操作请私聊。QQ 群聊和 Discord 服务器频道发送文字命令时，先 @机器人。Discord 还可以选择斜杠命令，进阶文字命令可填入 `/jietng`。
+LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用 `/bind`，回复仅本人可见。QQ 群内可使用本人专属绑定按钮，其他账号操作请私聊。QQ 群聊和 Discord 服务器频道发送文字命令时，先 @机器人。Discord 还可以选择斜杠命令，进阶文字命令可填入 `/jietng`。
 
 ## 常用操作
 
 | 命令或例子 | 用途 |
 | --- | --- |
-| `bind` | 关联当前客户端。已关联时打开账号设置，可继续绑定游戏 |
+| `bind` | 关联当前客户端。已关联时可继续绑定游戏，已绑定游戏则打开账号设置 |
 | `settings` | 打开账号设置，调整偏好、更换绑定、解绑或管理客户端 |
-| `login` | 打开官网登录。QQ 仅打开登录页，不能凭 QQ 身份登录网页 |
 | `sync` | 同步成绩 |
 | `recent` | 最近游玩，发 `recent 2` 查看第 2 页 |
 | `song L9` | 按曲名搜索 |
@@ -21,7 +20,9 @@ LINE、QQ 官方机器人、Discord 共用以下命令。个人账号操作请�
 | `notice` | 查看最新公告。开启投票时可通过按钮或输入 `vote 公告ID support`、`vote 公告ID oppose` 投票 |
 | `help` | 查看帮助和可用命令 |
 
-首次在 QQ 私聊发送 `bind` 后，点开专属链接，在官网登录或注册并确认关联。链接限本人使用，15 分钟内有效，不能重复使用。LINE 和 Discord 从各自的授权页进入。
+在 QQ 群里 @机器人发送 `bind`，点绑定按钮，在官网确认后，5 分钟内回到原群 @机器人发送页面生成的验证命令。请勿发送他人提供的命令。如果 QQ 无法显示按钮，可改用私聊。
+
+首次在 QQ 私聊发送 `bind` 后，点开专属链接，在官网登录或注册并确认关联。链接限本人使用，15 分钟内有效，不能重复使用。LINE 和 Discord 从各自的授权页进入。Discord 也可在频道里 @机器人发送 `bind`，频道内显示按钮，仅发起人点击后会收到授权入口。
 
 **附近机厅**仅在 LINE 直接发送位置消息时触发。QQ 官方机器人和 Discord 没有公开的原生位置消息字段。无需输入经纬度。
 
@@ -63,5 +64,5 @@ LINE、QQ 官方机器人、Discord 共用以下命令。个人账号操作请�
 ## 旧入口如何处理
 
 - `link` 合并到 `bind`，`rebind` 和 `unbind` 转到 `settings`。发命令本身不会解除绑定或删除成绩。
-- `account` 归入 `login`，`sync` 和 `maimai update` 归入 `sync`。统一使用前缀，例如 `info L9`、`record L9`、`prog 14 sss`、`plate 真極`。截图识别改用 `ocr`。
+- `account` 归入 `settings`，`sync` 和 `maimai update` 归入 `sync`。统一使用前缀，例如 `info L9`、`record L9`、`prog 14 sss`、`plate 真極`。截图识别改用 `ocr`。
 - 文字缩写包括 `rcd`（record）、`rcds`（records）、`rand`（random）、`fr`（friend-rcd）。Discord 可通过 `/jietng` 使用这些缩写。

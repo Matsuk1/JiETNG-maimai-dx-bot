@@ -200,8 +200,7 @@ TEXTS["message_manager"].update(
 
 # BEGIN MAIN TEXTS
 TEXTS["main"] = {
-    'account_already_bound': 'A SEGA account is already linked. To rebind, please use the unbind '
-    'command first to unlink your account.',
+    'account_already_bound': 'A SEGA account is already linked. Open Account settings to change it.',
     'account_not_linked': 'No account is linked.',
     'already_linked_title': 'Already Linked',
     'login_rate_limited': 'The JP login rate limit was reached. This operation has stopped. Please try again later.',
@@ -220,15 +219,14 @@ TEXTS["main"] = {
     'not_linked_title': 'Not Linked',
     'private_chat_title': 'Use Private Chat',
     'query_failed_title': 'Query Failed',
-    'recognition_failed_body': 'This score image could not be read. Check that the result screen is '
-    'fully visible and try again.',
+    'recognition_failed_body': 'Couldn’t read the score. Try again with a clear screenshot of the full results screen.',
     'recognition_failed_title': 'Recognition Failed',
     'score_image_required_body': 'Reply to a score image with {command_text}.',
     'score_image_required_title': 'Score Image Required',
     'sega_id_immutable': 'You cannot change the SEGA ID.',
     'token_invalid': 'Invalid token.',
     'token_missing': 'Token not provided.',
-    'unbind_token_invalid': 'The token is invalid or expired. Send unbind again.',
+    'unbind_token_invalid': 'This link is no longer valid. Reopen Account settings.',
     'vote_success': 'Thank you for voting!\n'
     '\n'
     'Support: {support_count} ({support_percent:.1f}%)\n'
@@ -238,7 +236,7 @@ TEXTS["main"] = {
 
 # BEGIN COMMAND HELP
 TEXTS["command_help"] = {
-    'bind': 'bind\nSend bind privately to link this client. If already linked, open account settings.',
+    'bind': 'bind\nLink this client and connect your game account. Use settings to manage existing connections.',
     'calc_notes': '命令: calc <tap> <hold> <slide> [touch] <break>\n'
     '说明: Calculate per-note score values from note counts.\n'
     '参数: Required: <tap> <hold> <slide> <break>; with 4 numbers, they are parsed as '
@@ -368,7 +366,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\nRecent plays',
     'song': 'song L9\nSearch by title',
     'friend_rcd': 'fr 1 b50\nFriend scores',
-    'login': 'login\nSign in on the web',
     'lang': 'lang\nChange language',
     'notice': 'notice\nLatest notice',
     'status': '命令: status\n'
@@ -474,13 +471,8 @@ TEXTS["web"]["settings"] = {
 
 # BEGIN GENERATED MESSAGE TEXTS
 MESSAGE_TEXTS = {
-    'access_error_text': "🙇 There's a lot of traffic right now... Please try again later!",
-    'already_bound_text': 'A SEGA account is already linked.\n'
-    '\n'
-    'Use rebind to change password, version, or Aime.\n'
-    'Use settings for timezone, language, background image, and privacy '
-    'options.\n'
-    'To link a different account, unlink the current account with unbind first.',
+    'access_error_text': 'The service is busy. Please try again later.',
+    'already_bound_text': 'A SEGA account is already linked. Open Account settings to change it.',
     'bind_group_warning_text': 'bind is only available in private chat. Message the bot directly.',
     'calc_button_text': 'Note Calc',
     'calc_flex_text': {
@@ -506,33 +498,30 @@ MESSAGE_TEXTS = {
     'dxdata_songs_decreased_text': '🎵 Songs: {count}',
     'dxdata_update_success_text': '✅ Dxdata Updated!',
     'export_alt_text': 'Records exported',
-    'export_empty_text': 'No records to export yet. Run `maimai update` first, then try again.',
+    'export_empty_text': 'No scores to export. Sync or import your scores first.',
     'export_failed_text': 'Failed to export records. Please try again later.',
     'export_flex_button_text': 'Download',
     'export_flex_copy_button_text': 'Copy Link',
     'export_flex_footnote_text': 'Link expires in {ttl} minutes',
     'export_flex_summary_text': 'Best: {best}  ·  Recent: {recent}\nFormat: {fmt} ({size_kb} KB)',
     'export_flex_title_text': 'Records Exported',
-    'friend_error_text': 'No favorite friends have been registered yet.',
-    'friend_list_alt_text': 'Favorite Friends',
+    'friend_error_text': 'No game friends found.',
+    'friend_list_alt_text': 'Game friends',
     'friend_rcd_error_text': 'The selected user is not in your friend list.',
     'friend_rcd_group_warning_text': 'Friend record commands are only available in private chat. '
     'Message the bot directly.',
     'friend_rcd_text': "{name}'s record",
-    'info_error_text': 'Your maimai profile has not been saved yet. Run `maimai update` first, then '
-    'try again.',
-    'input_error_text': 'Command not recognized. Please check your input.',
+    'info_error_text': 'Player details are unavailable. Sync your scores first.',
+    'input_error_text': 'Unknown command. Send help for usage and examples.',
     'level_not_supported_text': 'This level constant table is not supported.\n'
     'Only levels 12 and above are available.',
-    'level_record_not_found_text': "No records found for level '{level}' page {page}...",
-    'level_record_page_hint_text': 'This is page {page} data!',
-    'maintenance_error_text': '🔧 Oh? The official site seems to be under maintenance!\n'
-    "It's not accessible during maintenance hours, so please try again "
-    'later~',
-    'mention_error_text': 'The mentioned user is not registered with JiETNG yet.',
-    'mention_not_allowed_text': 'The mentioned user has disabled record lookup by mention.',
-    'mention_no_matching_data_text': 'The mentioned user has no records matching the criteria.',
-    'mention_record_error_text': 'The mentioned user does not have maimai records yet.',
+    'level_record_not_found_text': 'No scores on page {page} for level {level}.',
+    'level_record_page_hint_text': 'Page {page}',
+    'maintenance_error_text': 'The game service is undergoing maintenance. Please try again after maintenance ends.',
+    'mention_error_text': 'This player has not linked a game account.',
+    'mention_not_allowed_text': 'This player’s scores are private.',
+    'mention_no_matching_data_text': 'No scores for this player match the filters.',
+    'mention_record_error_text': 'This player has no scores yet.',
     'nearby_stores_alt_text': 'Nearby maimai Arcade Stores',
     'no_matching_data_text': 'No records matched the criteria.',
     'notice_header_text': '📢 Notice',
@@ -550,19 +539,20 @@ MESSAGE_TEXTS = {
     'ranking_alt_text': 'Rating Ranking',
     'ranking_no_data_text': 'No ranking data available.',
     'ranking_title_text': 'Rating Ranking',
-    'rate_limit_msg_text': '🔄 The system is currently busy.\nPlease try again in a moment.',
+    'rate_limit_msg_text': 'Too many requests. Please wait before trying again.',
     'rebind_button_text': 'Change link',
     'rebind_description_text': 'Update password, server, or Aime for your linked SEGA account.',
     'rebind_group_warning_text': 'rebind is only available in private chat. Message the bot directly.',
     'rebind_not_bound_text': 'No SEGA account is linked yet. Link one with bind first.',
     'rebind_title_alt_text': 'Change link',
-    'record_error_text': 'No maimai records found yet. Run `maimai update` first, then try again.',
+    'record_error_text': 'No scores yet. Sync or import your scores first.',
     'search_group_warning_text': 'artist / designer / bpm search is only available in private chat.',
     'sega_bind_alt_text': 'Link SEGA Account',
     'sega_bind_button_text': 'Start Linking',
-    'sega_bind_description_text': 'Open the SEGA account binding page for first-time linking.',
+    'sega_bind_description_text': 'Link your SEGA account to sync your player details and scores.',
     'sega_bind_title_text': 'Link SEGA Account',
-    'segaid_error_text': "You haven't linked your SEGA account yet, right?",
+    'segaid_error_text': 'Link your SEGA account to sync and view your scores.',
+    'sega_auth_error_text': 'SEGA sign-in failed. Check your region, SEGA ID and password in Account settings.',
     'settings_button_text': 'Open Settings',
     'settings_description_text': 'Change timezone, language, background image, and privacy settings.',
     'settings_group_warning_text': 'settings is only available in private chat. Message the bot directly.',
@@ -570,9 +560,8 @@ MESSAGE_TEXTS = {
     'song_error_text': 'No songs matched the criteria.',
     'song_info_alt_text': 'Song Info',
     'song_record_alt_text': 'Song Record',
-    'store_error_text': '🥹 No nearby arcades found',
-    'system_error_text': '😵 A system error occurred... The administrator has been notified. Please '
-    'try again later.',
+    'store_error_text': 'No arcades found nearby. Check your location and try again.',
+    'system_error_text': 'We couldn’t complete this request. Please try again later.',
     'unbind_button_text': 'Open Unlink Page',
     'unbind_description_text': 'Review and remove your linked SEGA account and saved record data in '
     'the browser.',

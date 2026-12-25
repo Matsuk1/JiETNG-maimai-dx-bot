@@ -52,7 +52,9 @@ export default defineConfig({
   head: [
     ['link', { rel: 'stylesheet', href: '/static/page-title.css?v=1' }],
     ['link', { rel: 'icon', type: 'image/png', href: '/static/pics/logo.png' }],
-    ['meta', { name: 'theme-color', content: '#ffffff' }],
+    ['meta', { name: 'color-scheme', content: 'light dark' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#ffffff' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#1c1e21' }],
     ['meta', { name: 'google-site-verification', content: '7wQ3HIU-rk6iSNe441mvYPgkZwuotIB3PlOx6r3xOm8' }]
   ]
 })

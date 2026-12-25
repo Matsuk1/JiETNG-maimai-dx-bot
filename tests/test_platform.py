@@ -266,14 +266,14 @@ def test_channels_recovery_friends(app, monkeypatch):
         ).json["text"]
 
     assert c.post("/internal/v3/channels/line").status_code == 401
-    assert "私聊" in msg("login", False)
+    assert msg("login", False) == msg("help", False)
     assert "bind" in msg("help") and "link ·" not in msg("help")
     assert accounts.by_identity("line", sub) is None
     raw = msg("link").splitlines()[-1]
     channels.link(aid, raw)
     with pytest.raises(store.Invalid):
         channels.link(friend, raw)
-    ticket = msg("login").split("#")[-1]
+    ticket = channels.login_ticket("line", sub, accounts.by_identity("line", sub))
     assert channels.enter(ticket)[0] == aid
     with pytest.raises(store.Invalid):
         channels.enter(ticket)
@@ -284,7 +284,7 @@ def test_channels_recovery_friends(app, monkeypatch):
     assert msg("switch 2") == msg("help")
     assert accounts.by_identity("line", sub).user_id == aid
     assert accounts.identity_for_user("line", aid) == sub
-    ticket = msg("login").split("#")[-1]
+    ticket = channels.login_ticket("line", sub, accounts.by_identity("line", sub))
     assert store.credentials(handle, "replacement-123", recovery=recovery) == (aid, None)
     assert c.get("/").status_code == 302
     with pytest.raises(store.Invalid):
@@ -336,7 +336,6 @@ def test_all_locales_web_and_line(app):
                 "help",
                 "b50",
                 "recent",
-                "login",
                 "settings",
                 "bind",
                 "link",
@@ -345,7 +344,10 @@ def test_all_locales_web_and_line(app):
                 result = channels.execute("line", sub, name)
                 assert result["language"] == code
                 flex = line_ui.view(result)[0]
-                if result.get("failed") or name in ("b50", "recent"):
+                if name in ("b50", "recent"):
+                    assert result["command"] == "bind" and result["url"].endswith("/player/bind")
+                    assert flex["type"] == "flex"
+                if result.get("failed"):
                     assert flex["type"] == "text" and flex["text"].strip()
                     assert sub not in flex["text"]
                     continue
@@ -493,8 +495,8 @@ def test_first_line_login_over_https(app, monkeypatch, language):
     subject = "U" + secrets.token_hex(16)
     assert accounts.by_identity("line", subject) is None
     channels.execute("line", subject, "lang " + language)
-    login = channels.execute("line", subject, "login")
-    parts = urlsplit(login["url"])
+    code = channels.login_ticket("line", subject, None)
+    parts = urlsplit(f"{origin}/enter?lang={language}#{code}")
     assert parts.query == "lang=" + language and len(parts.fragment) == 43
     enter_path = parts.path + "?" + parts.query
     html_lang = f'lang="{locale.HTML[language]}"'
@@ -616,7 +618,7 @@ def test_player_navigation_and_motion(app, monkeypatch):
     monkeypatch.setenv("JIETNG_PUBLIC_URL", origin)
     subject = "U" + secrets.token_hex(16)
     channels.execute("line", subject, "lang en")
-    login = channels.execute("line", subject, "login")["url"]
+    login = origin + "/enter?lang=en#" + channels.login_ticket("line", subject, None)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -652,6 +654,11 @@ def test_player_navigation_and_motion(app, monkeypatch):
             assert page.locator(".links [aria-current=page]").get_attribute("href") == "/player/songs"
             page.click(".song-card")
             page.wait_for_selector("dialog.is-open")
+            page.emulate_media(color_scheme="dark")
+            page.wait_for_function("getComputedStyle(document.body).backgroundColor === 'rgb(20, 21, 23)'")
+            assert page.locator("dialog.is-open").is_visible()
+            page.emulate_media(color_scheme="light")
+            page.wait_for_function("getComputedStyle(document.body).backgroundColor !== 'rgb(20, 21, 23)'")
             assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle") == "none"
             page.evaluate("""async () => {
                 const dialog = document.querySelector("dialog")
@@ -668,6 +675,11 @@ def test_player_navigation_and_motion(app, monkeypatch):
             page.emulate_media(reduced_motion="reduce")
             page.go_forward()
             page.wait_for_selector("dialog.is-open")
+            page.emulate_media(color_scheme="dark")
+            page.wait_for_function("getComputedStyle(document.body).backgroundColor === 'rgb(20, 21, 23)'")
+            assert page.locator("dialog.is-open").is_visible()
+            page.emulate_media(color_scheme="light")
+            page.wait_for_function("getComputedStyle(document.body).backgroundColor !== 'rgb(20, 21, 23)'")
             assert page.locator("dialog").evaluate("el=>el.getAnimations().length") == 0
             page.click(".return-songs")
             page.wait_for_selector("dialog[open]", state="detached")
@@ -1929,12 +1941,13 @@ def test_discord_and_console_host(app, monkeypatch):
     subject=str(secrets.randbelow(10**16)+10**17)
     headers={"Authorization":"Bearer "+"d"*32}
     path="/internal/v3/channels/discord"
-    payload=dict(subject=subject,text="login",scope="group",conversation="c",private=False,mentioned=True)
+    payload=dict(subject=subject,text="bind",scope="group",conversation="c",private=False,mentioned=True)
     result=client.post(path,json=payload,headers=headers)
-    assert result.status_code==200 and result.json["url"].endswith("/account/discord")
-    result=client.post(path,json=dict(payload,scope="user",private=True,message_id="12345"),headers=headers)
-    assert result.json["url"].endswith("/account/discord")
-    assert store.one("SELECT body FROM channel_messages WHERE external_hash=%s",(store.digest("discord:12345"),))[0]=="login"
+    assert result.status_code==200 and result.json["discord_bind"]["url"].endswith("/account/discord?to=bind")
+    message_id = secrets.token_hex(12)
+    result=client.post(path,json=dict(payload,scope="user",private=True,message_id=message_id),headers=headers)
+    assert result.json["url"].endswith("/account/discord?to=bind")
+    assert store.one("SELECT body FROM channel_messages WHERE external_hash=%s",(store.digest("discord:"+message_id),))[0]=="[账号操作]"
     assert control.match({"best50":control.DEFAULT|dict(prefix="/")},dict(text="/b50",private=True),"zh").allowed
     assert not control.match({"best50":control.DEFAULT|dict(prefix="/")},dict(text="b50",private=True),"zh").allowed
     assert not migrate([(subject,"discord_"+subject,"link"),(subject,"other","bind")])["migrated"]
@@ -2099,7 +2112,7 @@ def test_first_line_links_web_account_after_consent(app,monkeypatch):
     subject = "U"+secrets.token_hex(16)
     aid, handle, _ = register(app.test_client())
     c = app.test_client()
-    assert channels.execute("line",subject,"login")["url"].endswith("/linebot/liff?action=login")
+    assert "url" not in channels.execute("line",subject,"login")
     code = channels.login_ticket("line",subject,None)
     event = dict(code=code,csrf_token=csrf(c.get("/login")))
     assert c.post("/account/line?to=bind",data=event).location == "/login"
@@ -2245,7 +2258,43 @@ def test_dashboard_discord_room_refresh(app, monkeypatch):
         "Studio · #demo", picture
     )
 
-def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
+@pytest.mark.parametrize("command", ["ab50", "friends", "update"])
+@pytest.mark.parametrize("linked", [False, True])
+def test_unbound_user_gets_bind_action(app, monkeypatch, command, linked):
+    import queue
+    from modules.platform.commands import api
+    from modules.runtime import workers
+
+    lanes = (workers.image_tasks, workers.web_tasks, workers.image_queries)
+    for lane in lanes:
+        monkeypatch.setattr(lane, "queue", queue.Queue())
+    monkeypatch.setattr(workers, "task_tracking", dict(queued=[], running=[], completed=[]))
+    monkeypatch.setattr(workers, "STATS", dict.fromkeys(workers.STATS, 0))
+
+    if "commands" not in app.blueprints:
+        app.register_blueprint(api)
+    app.extensions["csrf"].exempt(api)
+    client = app.test_client()
+    key = secrets.token_urlsafe(32)
+    monkeypatch.setenv("JIETNG_QQ_KEY", key)
+    auth = {"Authorization": "Bearer " + key}
+    subject = secrets.token_hex(16)
+    if linked:
+        aid, _, _ = register(client)
+        accounts.link_verified_identity(aid, "qq", subject)
+    response = client.post("/internal/v3/channels/qq/commands", headers=auth,
+                           json=dict(subject=subject, text=command, scope="user"))
+    if response.status_code == 202:
+        lane = next(lane for lane in lanes if not lane.queue.empty())
+        lane.run_item(lane.queue.get_nowait())
+        lane.queue.task_done()
+        response = client.post("/internal/v3/channels/qq/result", headers=auth,
+                               json=dict(subject=subject, job=response.json["job"]))
+    assert response.status_code == 200
+    assert response.json["messages"][0].get("prompt") == "bind", response.json
+
+
+def test_qq_private_links_and_shares_account(app, monkeypatch):
     from modules.platform import control
     c = app.test_client()
     aid, _, _ = register(c)
@@ -2254,7 +2303,7 @@ def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
     assert channels.execute("qq", sub, "link", False)["restricted"]
     for private in (True, False):
         public = channels.execute("qq", sub, "login", private)
-        assert public["url"].endswith("/login") and sub not in public["text"] and "#" not in public["text"]
+        assert public["command"] == "help" and "url" not in public and sub not in public["text"]
     link = channels.execute("qq", sub, "link")
     assert "code" not in link and sub not in link["text"]
     url = urlsplit(link["url"])
@@ -2279,7 +2328,8 @@ def test_qq_links_only_in_private_and_shares_account(app, monkeypatch):
     assert c.post("/account/connect", data=data).location == "/player/settings"
     assert accounts.by_identity("qq", sub).account_id == aid
     for command in ("link", "bind", "rebind", "unbind", "settings"):
-        assert channels.execute("qq", sub, command)["url"].endswith("/player/settings")
+        expected = "/player/bind" if command in ("link", "bind") else "/player/settings"
+        assert channels.execute("qq", sub, command)["url"].endswith(expected)
     settings = c.get("/player/settings").text
     assert "解除 QQ 机器人关联" in settings and 'href="/account/qq"' not in settings
     assert "QQ Bot" in settings.split(">客户端</h2>")[1]
@@ -2419,6 +2469,17 @@ def test_qq_private_link_in_mobile_browser(app, monkeypatch):
                     return true
                 }""")
                 page.wait_for_selector("#login-email[open]" if opening else "#login-email:not([open])")
+
+            # A fragment opened in the same browser must keep the group scope
+            # through the auto-submit. Website confirmation alone cannot link it.
+            group = secrets.token_hex(12)
+            invitation = channels.execute("qq", subject, "bind", False, conversation=group)["qq_bind"]
+            page.goto(invitation["url"])
+            page.wait_for_url(origin + "/account/connect")
+            page.click('button[value="confirm"]')
+            confirmation = page.locator("code").inner_text()
+            assert re.fullmatch("bind [a-f0-9]{10}", confirmation)
+            assert not accounts.by_identity("qq", subject)
             assert not errors
             browser.close()
     finally:
@@ -2430,13 +2491,13 @@ def test_qq_help_respects_command_settings(app):
     from modules.platform import control
     sub = secrets.token_hex(16)
     rules = dict(best50=dict(control.DEFAULT, enabled=False),
-                 login=dict(control.DEFAULT, builtin=False, aliases=["web"]))
+                 bind=dict(control.DEFAULT, builtin=False, aliases=["connect"]))
     help_data = channels.execute("qq", sub, "help", False, rules=rules)
     assert "b50" not in help_data["text"].split()
     assert "ab50" in help_data["text"].split()
     assert "link ·" not in help_data["text"] and "export" not in help_data["text"]
-    assert "web ·" in help_data["text"] and "ai-rec" not in help_data["text"]
-    assert any(item.get("login") for item in help_data["shortcuts"])
+    assert "connect ·" in help_data["text"] and "ai-rec" not in help_data["text"]
+    assert any(item["name"] == "connect" for item in help_data["shortcuts"])
     assert "nearby" not in channels.execute("qq", sub, "help", True)["text"]
 
 
@@ -2479,7 +2540,7 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
     for provider, subject in subjects.items():
         menu = channels.execute(provider, subject, "help")["text"]
         menus.append(menu)
-        assert not any(word in menu.split() for word in ("link", "unbind", "rebind", "nearby"))
+        assert not any(word in menu.split() for word in ("login", "link", "unbind", "rebind", "nearby"))
         for name, key, arg, _ in CHAT_COMMANDS:
             cmd = f"{name} {arg}".strip()
             if key != "help":
@@ -2501,3 +2562,93 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
     assert chat_command("prog 14 sss -uc") == "prog 14 sss -uc"
     assert chat_command("record Song - Remix") == "record Song - Remix"
     assert chat_command("rcd Last Samurai") == "record Last Samurai"
+
+
+@pytest.mark.parametrize("dashboard", ["0", "1"])
+def test_discord_channel_binding_respects_group_policy(app, monkeypatch, dashboard):
+    from modules.platform import control
+
+    key = secrets.token_urlsafe(32)
+    monkeypatch.setenv("JIETNG_DISCORD_KEY", key)
+    monkeypatch.setenv("JIETNG_DASHBOARD", dashboard)
+    rules = {}
+    monkeypatch.setattr(control, "config", lambda _: ("", rules))
+    subject = str(secrets.randbelow(10**16) + 10**17)
+    client = create_app().test_client()
+    path = "/internal/v3/channels/discord"
+    payload = dict(subject=subject, private=False, scope="group", conversation="123", mentioned=True)
+    headers = {"Authorization": "Bearer " + key}
+
+    def run(text, suffix=""):
+        result = client.post(path + suffix, json=dict(payload, text=text), headers=headers)
+        assert result.status_code == 200
+        return result.json
+
+    for cmd in ("bind", "link"):
+        data = run(cmd)
+        assert data["text"] == "/bind" and "url" not in data
+        assert data["discord_bind"]["url"].endswith("/account/discord?to=bind")
+        assert subject not in data["discord_bind"]["url"]
+    assert not accounts.by_identity("discord", subject)
+    assert "bind" in run("help")["text"].split()
+    if dashboard == "1":
+        for setting in ({"enabled": False}, {"group": False}):
+            rules["bind"] = control.DEFAULT | setting
+            assert run("bind")["suppressed"]
+            assert "bind" not in run("help")["text"].split()
+        rules["bind"] = control.DEFAULT | dict(prefix="!", builtin=False, aliases=["connect"])
+        assert run("bind")["suppressed"]
+        assert run("!connect", "/commands")["player"]["discord_bind"]["url"].endswith("?to=bind")
+        rules.clear()
+    for cmd in ("settings", "export json", "update"):
+        assert control.match({}, dict(payload, text=cmd), "zh", provider="discord").reply
+    assert not control.match({}, dict(payload, text="bind"), "zh", provider="qq", player=True).reply
+    from modules.user_db import update_user_field
+    account = accounts.verified_account("discord", subject)
+    assert run("bind")["discord_bind"]["url"].endswith("?to=bind")
+    update_user_field(account.user_id, "sega_id", "test")
+    assert run("bind")["discord_bind"]["url"].endswith("/account/discord?to=settings")
+
+
+@pytest.mark.parametrize("dashboard", ["0", "1"])
+def test_qq_group_link_requires_same_sender_and_group(app, monkeypatch, dashboard):
+    from modules.platform import control
+
+    key = secrets.token_urlsafe(32)
+    monkeypatch.setenv("JIETNG_QQ_KEY", key)
+    monkeypatch.setenv("JIETNG_DASHBOARD", dashboard)
+    monkeypatch.setattr(control, "config", lambda _: ("", {}))
+    c = app.test_client()
+    aid, _, _ = register(c)
+    subject = secrets.token_hex(16)
+    group = secrets.token_hex(16)
+
+    def send(text, sender=subject, chat=group):
+        result = c.post("/internal/v3/channels/qq",
+                        json=dict(text=text, subject=sender, conversation=chat, private=False, mentioned=True),
+                        headers={"Authorization": "Bearer " + key})
+        assert result.status_code == 200
+        return result.json
+
+    entry = send("bind")
+    url = urlsplit(entry["qq_bind"]["url"])
+    assert "url" not in entry and subject not in url.geturl() and "#" not in entry["text"]
+    route = url.path + "?" + url.query
+    page = c.get(route)
+    data = dict(csrf_token=csrf(page), code=url.fragment)
+    assert c.post(url.path, data=data).status_code == 400
+    assert c.post(route, data=data).location == "/account/connect"
+    page = c.get("/account/connect")
+    rev = re.search('name="revision" value="([^"]+)"', page.text)[1]
+    resp = c.post("/account/connect", data=dict(csrf_token=csrf(page), revision=rev, op="confirm"))
+    command = re.search(r"<code>(bind [a-f0-9]{10})</code>", resp.text)[1]
+    assert not accounts.by_identity("qq", subject)
+    assert send(command, sender="another")["failed"]
+    assert send(command, chat="elsewhere")["failed"]
+    assert not accounts.by_identity("qq", subject)
+    assert send(command)["text"] == "QQ 机器人已关联。"
+    assert accounts.by_identity("qq", subject).account_id == aid
+    assert send(command)["failed"]
+    assert send("bind")["qq_bind"]["url"].endswith("/player/bind")
+    if dashboard == "1":
+        assert not store.one("SELECT 1 FROM channel_messages WHERE body LIKE %s", ("%"+command+"%",))

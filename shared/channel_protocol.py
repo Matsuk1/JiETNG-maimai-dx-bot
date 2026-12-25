@@ -1,7 +1,7 @@
 """Wire values used by both independently packaged gateways and the core."""
 
 PLAYER_COMMANDS = frozenset({
-    "language", "lang", "scores", "login", "profile", "sync",
+    "language", "lang", "scores", "profile", "sync",
     "b50", "recent", "song", "help", "bind", "settings",
 })
 SONG_ID_PATTERN = r"(?:[A-Za-z0-9_-]{6}|[0-9]{6}_[LR])"
@@ -34,7 +34,6 @@ CHAT_RANKS = {
 CHAT_COMMANDS = (
     ("bind", "bind", "", "绑定账号"),
     ("settings", "settings", "", "账号设置"),
-    ("login", "login", "", "登录"),
     ("update", "maimai_update", "", "同步成绩"),
     *((name, mode, "", name.upper()) for name, mode in CHAT_RANKS.items()),
     ("recent", "recent", "", "最近"),
@@ -53,7 +52,7 @@ CHAT_COMMANDS = (
     ("notice", "notice", "", "公告"),
     ("help", "help", "", "帮助"),
 )
-ACCOUNT_ALIASES = {"link": "bind", "rebind": "settings", "unbind": "settings", "account": "login"}
+ACCOUNT_ALIASES = {"link": "bind", "rebind": "settings", "unbind": "settings", "account": "settings"}
 
 
 SHORTCUTS = {"sync": "update", "rcd": "record", "rcds": "records", "levels": "lv", "rand": "random", "fr": "friend-rcd"}

@@ -1,6 +1,18 @@
 """Player UI in Traditional Chinese, Japanese, Korean and English, keyed by Simplified Chinese."""
 
 STRINGS = {
+    'QQ 机器人已关联。': ('QQ 機器人已連結。', 'QQ Bot を連携しました。', 'QQ 봇을 연결했습니다.', 'QQ Bot linked.'),
+    '当前会话不支持按钮，请在私聊中发送 bind。': ('此對話無法顯示按鈕，請私訊機器人並傳送 bind。', 'ボタンを表示できません。個別チャットで bind を送信してください。', '버튼을 표시할 수 없습니다. 개인 채팅에서 bind를 보내 주세요.', 'The button is unavailable. Send bind in a direct message.'),
+    '请在 5 分钟内返回原 QQ 群，@机器人并发送以下命令。仅发送本站为你生成的命令。': (
+        '請在 5 分鐘內回到原 QQ 群，@機器人並傳送以下指令。請勿傳送他人提供的指令。',
+        '5 分以内に元の QQ グループで Bot をメンションし、以下のコマンドを送信してください。他の人から届いたコマンドは使用しないでください。',
+        '5분 이내에 원래 QQ 그룹에서 봇을 멘션하고 아래 명령어를 보내 주세요. 다른 사람이 제공한 명령어는 사용하지 마세요.',
+        'Within 5 minutes, mention the bot in the original QQ group and send the command below. Never use a command someone else sent you.'),
+    '请确认绑定的是自己的账号。下一步需在原 QQ 群完成验证。': (
+        '請確認連結的是自己的帳號。下一步需回到原 QQ 群完成驗證。',
+        'ご自身のアカウントであることを確認してください。次に元の QQ グループで認証します。',
+        '본인의 계정인지 확인해 주세요. 다음 단계에서 원래 QQ 그룹으로 돌아가 인증합니다.',
+        'Make sure this is your account. You’ll finish verification in the original QQ group.'),
     "命令介绍": ("指令介紹", "コマンド一覧", "명령어 안내", "Command reference"),
     "搜索命令、参数或用途": ("搜尋指令、參數或用途", "コマンド・引数・用途を検索", "명령어, 매개변수, 용도 검색", "Search commands, flags or descriptions"),
     "没有匹配的命令": ("沒有符合的指令", "該当するコマンドがありません", "일치하는 명령어 없음", "No matching commands"),
@@ -185,7 +197,8 @@ STRINGS = {
     '玩家排名': ('玩家排名', 'ランキング', '플레이어 순위', 'Rankings'),
     '该投票已关闭': ('此投票已關閉', 'この投票は終了しました', '종료된 투표입니다', 'Voting has closed.'),
     '投票失败，请重试': ('投票失敗，請重試', '投票できませんでした。もう一度お試しください', '투표하지 못했습니다. 다시 시도하세요', 'Vote failed. Please try again.'),
-    '请先私聊发送 bind 关联账号后再投票': ('請先私訊傳送 bind 連結帳號後再投票', '投票の前に個別チャットで bind を送信して連携してください', '투표 전 개인 채팅에서 bind로 계정을 연결하세요', 'Send bind in a private chat to link your account before voting.'),
+    '请先关联 JiETNG 账号。': ('請先連結 JiETNG 帳號。', '先に JiETNG アカウントを連携してください。', '먼저 JiETNG 계정을 연동해 주세요.', 'Link your JiETNG account to continue.'),
+    '关联 JiETNG 账号后即可投票。': ('連結 JiETNG 帳號後即可投票。', 'JiETNG アカウントを連携すると投票できます。', 'JiETNG 계정을 연동하면 투표할 수 있습니다.', 'Link your JiETNG account to vote.'),
     '暂无公告': ('暫無公告', 'お知らせはありません', '아직 공지가 없습니다', 'No announcements yet'),
     '公告': ('公告', 'お知らせ', '공지', 'Notices'),
     '公告投票': ('公告投票', 'お知らせへの投票', '공지 투표', 'Vote on a notice'),
@@ -908,12 +921,6 @@ STRINGS = {
         '개인 채팅에서 사용하세요',
         'Use a private chat',
     ),
-    '已有 JiETNG 账号请发送 bind，首次使用请发送 login': (
-        '已有帳號請傳送 bind，首次使用請傳送 login',
-        '既存アカウントは bind、初めての方は login を送信してください',
-        '기존 계정은 bind, 처음이면 login을 보내세요',
-        'Send bind for an existing account or login to get started',
-    ),
     '账号关联已改变，请重新登录': (
         '帳號連結已變更，請重新登入',
         '連携が変更されました。再ログインしてください',
@@ -939,12 +946,6 @@ STRINGS = {
         'Send song followed by a title',
     ),
     '未找到曲目': ('未找到曲目', '楽曲がありません', '곡이 없습니다', 'No songs found'),
-    '已关联账号，请发送 login 登录': (
-        '帳號已連結，請傳送 login 登入',
-        '連携済みです。login を送ってください',
-        '이미 연결했습니다. login을 보내세요',
-        'Already linked. Send login',
-    ),
     '请在 3 分钟内到本人账号的「账号设置 → 添加登录方式」输入关联码。请勿转发。': (
         '請在 3 分鐘內到本人帳號的「帳號設定 → 新增登入方式」輸入連結碼。請勿轉傳。',
         '3 分以内にご自身の「アカウント設定 → ログイン方法を追加」でコードを入力してください。他の人には送らないでください。',

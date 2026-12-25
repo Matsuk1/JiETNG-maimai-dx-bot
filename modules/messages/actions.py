@@ -91,13 +91,16 @@ def handle_action(event):
 def _handle_notice_vote(event, notice_id, vote_type):
     from modules.platform.locale import translate
 
-    def unavailable(reason):
-        smart_reply(event.user_id, event.reply_token, text_message(translate(reason, event.reply_token.language)),
+    def unavailable(reason, *, bind=False):
+        message = text_message(translate(reason, event.reply_token.language))
+        if bind:
+            message["prompt"] = "bind"
+        smart_reply(event.user_id, event.reply_token, message,
                     addition=False, source_type=event.source_type)
         return True
 
     if event.user_id.startswith("guest:"):
-        return unavailable("请先私聊发送 bind 关联账号后再投票")
+        return unavailable("关联 JiETNG 账号后即可投票。", bind=True)
     notice = get_notice_by_id(notice_id)
     if not notice or notice.get("status") != "published" or not notice.get("voting_enabled"):
         return unavailable("该投票已关闭")

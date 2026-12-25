@@ -1,0 +1,80 @@
+/* Loaded last on web surfaces only. Keep the system preference live, including
+   when the shell replaces just the content of a page. */
+:root { color-scheme: light dark; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141517;
+    --panel: #1c1e21;
+    --paper-2: #26292d;
+    --raised: #303338;
+    --band: #191b1e;
+    --line: #383b40;
+    --edge-strong: #545960;
+    --ink: #f2f1ef;
+    --secondary: #d0d1d4;
+    --muted: #a8adb5;
+    --orange: #df916c;
+    --orange-dark: #f1aa87;
+    --tint: #3f2c25;
+    --on-accent: #261811;
+    --success: #7bd6ad;
+    --success-soft: #1c382e;
+    --danger: #ff9d96;
+    --danger-soft: #412626;
+    --danger-line: #7c4441;
+    --warning: #f2bf76;
+    --warning-soft: #3e3021;
+    --scrim: rgb(0 0 0 / .62);
+    --shadow: 0 16px 42px rgb(0 0 0 / .34);
+
+    /* Account pages, legacy entry links and native confirmation dialogs. */
+    --portal-canvas: var(--paper);
+    --portal-paper: var(--panel);
+    --portal-field: var(--paper-2);
+    --jietng-paper: var(--paper);
+    --jietng-surface: var(--panel);
+    --jietng-surface-soft: var(--paper-2);
+    --jietng-field: var(--paper-2);
+    --jietng-rail: var(--panel);
+    --jietng-line: var(--line);
+    --jietng-line-soft: #303337;
+    --jietng-line-strong: var(--edge-strong);
+    --jietng-ink-950: var(--ink);
+    --jietng-ink-900: var(--ink);
+    --jietng-ink-700: var(--secondary);
+    --jietng-ink-500: var(--muted);
+    --jietng-ink-300: #898e97;
+    --jietng-strong: var(--ink);
+    --jietng-hover: rgb(255 255 255 / .06);
+    --jietng-active: rgb(255 255 255 / .1);
+    --jietng-accent: var(--orange);
+    --jietng-accent-strong: var(--orange-dark);
+    --jietng-accent-soft: var(--tint);
+    --jietng-accent-line: #80543e;
+    --jietng-on-accent: var(--on-accent);
+    --jietng-success: var(--success);
+    --jietng-success-soft: var(--success-soft);
+    --jietng-warning: var(--warning);
+    --jietng-warning-soft: var(--warning-soft);
+    --jietng-danger: var(--danger);
+    --jietng-danger-soft: var(--danger-soft);
+    --jietng-danger-line: var(--danger-line);
+    --jietng-danger-solid: #a83934;
+    --jietng-data-soft: #995c41;
+    --jietng-code-bg: var(--paper);
+    --jietng-shadow-modal: var(--shadow);
+    color: var(--ink);
+    background: var(--paper);
+    accent-color: var(--orange);
+  }
+
+  ::selection { color: var(--on-accent); background: var(--orange-dark); }
+  :is(input,textarea)::placeholder { color: var(--muted); opacity: 1; }
+  option { background: var(--paper-2); color: var(--ink); }
+  dialog { color-scheme: dark; color: var(--ink); }
+
+  /* The monochrome mark has transparent pixels. Leave covers, avatars,
+     badges and image exports untouched. */
+  img[src="/static/pics/logo.png"] { filter: invert(1); }
+}

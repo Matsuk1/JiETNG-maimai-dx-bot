@@ -172,7 +172,7 @@ TEXTS["message_manager"].update(
 
 # BEGIN MAIN TEXTS
 TEXTS["main"] = {
-    'account_already_bound': 'すでに SEGA アカウントが連携されています。再度連携する場合は、先に unbind コマンドで連携を解除してください。',
+    'account_already_bound': 'SEGA アカウントは連携済みです。変更するにはアカウント設定を開いてください。',
     'account_not_linked': 'アカウントが連携されていません。',
     'already_linked_title': '連携済み',
     'login_rate_limited': '日本版のログインのレート制限に達したため、今回の操作を中止しました。しばらくしてからもう一度お試しください。',
@@ -191,14 +191,14 @@ TEXTS["main"] = {
     'not_linked_title': '未連携',
     'private_chat_title': '個人チャットで使用してください',
     'query_failed_title': '検索に失敗しました',
-    'recognition_failed_body': 'このリザルト画像を読み取れませんでした。画面全体が写っているか確認して再試行してください。',
+    'recognition_failed_body': 'スコアを読み取れませんでした。リザルト画面全体が鮮明に写った画像でお試しください。',
     'recognition_failed_title': '認識に失敗しました',
     'score_image_required_body': 'リザルト画像に返信して {command_text} を送信してください。',
     'score_image_required_title': 'リザルト画像が必要です',
     'sega_id_immutable': 'SEGA ID を変更することはできません。',
     'token_invalid': 'トークンが無効です。',
     'token_missing': 'トークンが提供されていません。',
-    'unbind_token_invalid': 'トークンが無効、または期限切れです。もう一度 unbind を送信してください。',
+    'unbind_token_invalid': 'リンクが無効です。アカウント設定を開き直してください。',
     'vote_success': '投票ありがとうございます！\n'
     '\n'
     '支持: {support_count}人 ({support_percent:.1f}%)\n'
@@ -208,7 +208,7 @@ TEXTS["main"] = {
 
 # BEGIN COMMAND HELP
 TEXTS["command_help"] = {
-    'bind': 'bind\n個別チャットで bind を送信して連携します。連携済みの場合はアカウント設定を開きます。',
+    'bind': 'bind\nこのクライアントとゲームアカウントを連携します。連携の管理には settings を使用してください。',
     'calc_notes': '命令: calc <tap> <hold> <slide> [touch] <break>\n'
     '说明: ノーツ数から 1 ノーツあたりの点数を計算します。\n'
     '参数: 必須: <tap> <hold> <slide> <break>。4 数値の場合は TAP/HOLD/SLIDE/BREAK として解析します。\n'
@@ -326,7 +326,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\nプレイ履歴',
     'song': 'song L9\n曲名で検索',
     'friend_rcd': 'fr 1 b50\nフレンドのスコア',
-    'login': 'login\nウェブにログイン',
     'lang': 'lang\n言語を変更',
     'notice': 'notice\n最新のお知らせ',
     'status': '命令: status\n'
@@ -430,12 +429,8 @@ TEXTS["web"]["settings"] = {
 
 # BEGIN GENERATED MESSAGE TEXTS
 MESSAGE_TEXTS = {
-    'access_error_text': '🙇 今めっちゃアクセス多いんだよね…ちょっと後でもう一回試してみて！',
-    'already_bound_text': 'SEGA アカウントはすでに連携済みです。\n'
-    '\n'
-    'パスワード、バージョン、Aime を変更する場合は rebind を使用してください。\n'
-    'タイムゾーン、言語、背景画像、プライバシー設定は settings から変更できます。\n'
-    '別のアカウントを連携する場合は、先に unbind で連携を解除してください。',
+    'access_error_text': '現在混み合っています。しばらくしてからお試しください。',
+    'already_bound_text': 'SEGA アカウントは連携済みです。変更するにはアカウント設定を開いてください。',
     'bind_group_warning_text': 'bind は個人チャット専用です。ボットに直接メッセージを送信してください。',
     'calc_button_text': 'ノーツ計算',
     'calc_flex_text': {
@@ -461,28 +456,28 @@ MESSAGE_TEXTS = {
     'dxdata_songs_decreased_text': '🎵 楽曲: {count}首',
     'dxdata_update_success_text': '✅ Dxdata Updated!',
     'export_alt_text': '成績データを書き出しました',
-    'export_empty_text': 'まだ書き出せる成績データがありません。『maimai update』で更新してから試してください。',
+    'export_empty_text': 'エクスポートするスコアがありません。先に同期またはインポートしてください。',
     'export_failed_text': '成績データの書き出しに失敗しました。しばらくしてからもう一度お試しください。',
     'export_flex_button_text': 'ダウンロード',
     'export_flex_copy_button_text': 'リンクをコピー',
     'export_flex_footnote_text': 'リンクは {ttl} 分後に自動で失効します',
     'export_flex_summary_text': 'Best: {best} 件 ・ Recent: {recent} 件\nファイル形式: {fmt}（{size_kb} KB）',
     'export_flex_title_text': '成績データを書き出しました',
-    'friend_error_text': 'お気に入りフレンドがまだ登録されていません。',
-    'friend_list_alt_text': 'お気に入りフレンド',
+    'friend_error_text': 'ゲーム内フレンドはいません。',
+    'friend_list_alt_text': 'ゲーム内フレンド',
     'friend_rcd_error_text': '指定されたユーザーはフレンドに登録されていません。',
     'friend_rcd_group_warning_text': 'フレンド成績コマンドは個人チャット専用です。ボットに直接メッセージを送信してください。',
     'friend_rcd_text': '{name} のデータ',
-    'info_error_text': 'maimai プロフィールがまだ保存されていません。『maimai update』で更新してから試してください。',
-    'input_error_text': 'コマンドを認識できませんでした。入力内容を確認してください。',
+    'info_error_text': 'プレイヤー情報がありません。先にスコアを同期してください。',
+    'input_error_text': 'コマンドを認識できませんでした。help で使い方と例を確認できます。',
     'level_not_supported_text': 'このレベルの定数表はサポートされていません。\nレベル12以上のみ対応しています。',
-    'level_record_not_found_text': '指定されたレベル「{level}」の{page}ページ目の譜面記録は存在しないかも...',
-    'level_record_page_hint_text': 'これは{page}ページ目のデータだよ！',
-    'maintenance_error_text': '🔧 あれ？公式サイトがメンテナンス中みたい！\n夜間とかメンテナンス時間はアクセスできないから、またあとで試してみてね〜',
-    'mention_error_text': 'メンションされたユーザーはまだ JiETNG に登録されていません。',
-    'mention_not_allowed_text': 'メンションされたユーザーは、メンションによる成績参照を無効にしています。',
-    'mention_no_matching_data_text': 'メンションされたユーザーには、条件に合う成績データがありません。',
-    'mention_record_error_text': 'メンションされたユーザーには、まだ maimai 成績データがありません。',
+    'level_record_not_found_text': 'レベル {level} の {page} ページ目にスコアはありません。',
+    'level_record_page_hint_text': '{page} ページ目',
+    'maintenance_error_text': 'ゲームサービスはメンテナンス中です。終了後にお試しください。',
+    'mention_error_text': 'このプレイヤーはゲームアカウントを連携していません。',
+    'mention_not_allowed_text': 'このプレイヤーはスコアを公開していません。',
+    'mention_no_matching_data_text': 'このプレイヤーに条件を満たすスコアはありません。',
+    'mention_record_error_text': 'このプレイヤーのスコアはありません。',
     'nearby_stores_alt_text': '最寄りの maimai 設置店舗',
     'no_matching_data_text': '条件に合う成績データが見つかりませんでした。',
     'notice_header_text': '📢 お知らせ',
@@ -499,19 +494,20 @@ MESSAGE_TEXTS = {
     'ranking_alt_text': 'Rating ランキング',
     'ranking_no_data_text': 'ランキングデータがありません。',
     'ranking_title_text': 'Rating ランキング',
-    'rate_limit_msg_text': '🔄 現在システムが混み合っています。\nしばらくしてからもう一度お試しください。',
+    'rate_limit_msg_text': 'リクエストが多すぎます。少し待ってからお試しください。',
     'rebind_button_text': '連携先を変更',
     'rebind_description_text': '連携済み SEGA アカウントのパスワード、サーバー、Aime を変更します。',
     'rebind_group_warning_text': 'rebind は個人チャット専用です。ボットに直接メッセージを送信してください。',
     'rebind_not_bound_text': 'SEGA アカウントがまだ連携されていません。先に bind で連携してください。',
     'rebind_title_alt_text': '連携先を変更',
-    'record_error_text': 'まだ maimai 成績データがありません。『maimai update』で更新してから試してください。',
+    'record_error_text': 'スコアがありません。同期またはインポートしてください。',
     'search_group_warning_text': 'artist / designer / bpm 検索は個人チャット専用です。',
     'sega_bind_alt_text': 'SEGA アカウント連携',
     'sega_bind_button_text': '連携を開始',
-    'sega_bind_description_text': '初回連携用の SEGA アカウント連携ページを開きます。',
+    'sega_bind_description_text': 'SEGA アカウントを連携すると、プレイヤー情報とスコアを同期できます。',
     'sega_bind_title_text': 'SEGA アカウント連携',
-    'segaid_error_text': 'SEGAアカウントまだ連携してないよね？',
+    'segaid_error_text': 'SEGA アカウントが未連携です。連携するとスコアを同期・確認できます。',
+    'sega_auth_error_text': 'SEGA にログインできませんでした。アカウント設定で地域、SEGA ID、パスワードを確認してください。',
     'settings_button_text': '設定を開く',
     'settings_description_text': 'タイムゾーン、言語、背景画像、プライバシー設定を変更します。',
     'settings_group_warning_text': 'settings は個人チャット専用です。ボットに直接メッセージを送信してください。',
@@ -519,8 +515,8 @@ MESSAGE_TEXTS = {
     'song_error_text': '条件に合う楽曲が見つかりませんでした。',
     'song_info_alt_text': '楽曲情報',
     'song_record_alt_text': '楽曲成績',
-    'store_error_text': '🥹 周辺の設置店舗がないね',
-    'system_error_text': '😵 システムエラーが発生しました…管理者に通知済みです。しばらくしてから再度お試しください。',
+    'store_error_text': '付近に店舗が見つかりません。位置情報を確認してください。',
+    'system_error_text': '処理を完了できませんでした。しばらくしてからお試しください。',
     'unbind_button_text': '解除ページを開く',
     'unbind_description_text': '連携済み SEGA アカウントと保存済み成績データをブラウザ内で確認して削除します。',
     'unbind_group_warning_text': 'unbind は個人チャット専用です。ボットに直接メッセージを送信してください。',

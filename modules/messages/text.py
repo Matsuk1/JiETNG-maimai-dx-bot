@@ -29,7 +29,11 @@ def _message_factory(message_text):
     return build_message
 
 
-segaid_error = _message_factory(MESSAGE_TEXTS["segaid_error_text"])
+def segaid_error(user_id=None):
+    return dict(create_text_message(MESSAGE_TEXTS["segaid_error_text"], user_id), prompt="bind")
+
+
+sega_auth_error = _message_factory(MESSAGE_TEXTS["sega_auth_error_text"])
 record_error = _message_factory(MESSAGE_TEXTS["record_error_text"])
 info_error = _message_factory(MESSAGE_TEXTS["info_error_text"])
 access_error = _message_factory(MESSAGE_TEXTS["access_error_text"])

@@ -34,7 +34,7 @@ SECTIONS = (
     ("charts", tuple(CHAT_RANKS)),
     ("songs", ("song", "info", "random", "lv", "ver")),
     ("progress", ("records", "prog", "plate")),
-    ("account", ("bind", "settings", "login", "notice")),
+    ("account", ("bind", "settings", "notice")),
 )
 
 

@@ -14,19 +14,20 @@ PRIVATE_ONLY = {
 }
 
 COPY = {
-    "zh": ("登录", "账号设置", "绑定", "下一页", "上一页", "使用指南"),
-    "zh-tw": ("登入", "帳號設定", "綁定", "下一頁", "上一頁", "使用指南"),
-    "en": ("Sign in", "Settings", "Link game", "Next", "Previous", "Guide"),
-    "ja": ("ログイン", "アカウント設定", "連携", "次へ", "前へ", "使い方"),
-    "ko": ("로그인", "계정 설정", "연동", "다음", "이전", "도움말"),
+    "zh": ("账号设置", "绑定账号", "下一页", "上一页", "使用指南"),
+    "zh-tw": ("帳號設定", "綁定帳號", "下一頁", "上一頁", "使用指南"),
+    "en": ("Settings", "Link account", "Next", "Previous", "Guide"),
+    "ja": ("アカウント設定", "アカウント連携", "次へ", "前へ", "使い方"),
+    "ko": ("계정 설정", "계정 연동", "다음", "이전", "도움말"),
 }
 
 
-def button(label, data, *, url=False):
+def button(label, data, *, url=False, owner=None):
     return {
         "render_data": {"label": label[:20], "visited_label": label[:20], "style": 1 if url else 0},
         "action": dict(
-            type=0 if url else 2, data=data, permission={"type": 2}, enter=not url, unsupport_tips="QQ"
+            type=0 if url else 2, data=data, enter=not url, unsupport_tips="QQ",
+            permission={"type": 0, "specify_user_ids": [owner]} if owner else {"type": 2},
         ),
     }
 
@@ -37,12 +38,12 @@ def link(reply, url, label, private):
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
         return
-    if not private and (parts.path != "/login" or parts.query or parts.fragment):
+    if not private:
         return
     reply.update(buttons=[[button(label, url, url=True)]], heading="JiETNG · " + label)
 
 
-def player(data, private):
+def player(data, private, subject=None):
     text = data.get("text", "")
     reply = {"text": text, "images": []}
     if data.get("suppressed"):
@@ -51,22 +52,27 @@ def player(data, private):
         return reply
     labels = COPY.get(data.get("language"), COPY["zh"])
     command = data.get("command")
-    if data.get("url"):
-        url = data["url"]
-        if not private and url != data.get("origin", "") + "/login":
+    if binding := data.get("qq_bind"):
+        # Never copy a group action URL into the markdown body or plain fallback.
+        url = binding["url"]
+        origin = data["origin"]
+        if (not private and subject and origin.startswith("https://")
+                and (url in (origin + "/player/settings", origin + "/player/bind")
+                     or url.startswith(origin + "/account/qq/link?lang=") and "&group=1#" in url)):
+            reply["buttons"] = [[button(binding["label"], url, url=True, owner=subject)]]
+            reply["heading"] = "JiETNG · " + binding["label"]
+    elif data.get("url"):
+        if not private:
             return {"text": "", "images": []}
-        label = data.get("label") or labels[{"login": 0, "settings": 1, "bind": 2}.get(command, 0)]
-        link(reply, url, label, private)
-        if command in ("login", "bind") and private:
-            reply["heading"] = data.get("note") or label
+        label = data.get("label") or labels[0 if command == "settings" else 1]
+        link(reply, data["url"], label, private)
+        reply["heading"] = data.get("prompt") or data.get("note") or label
     elif command == "help":
         rows = []
         for item in data.get("shortcuts", [])[:9]:
             if not rows or len(rows[-1]) == 3:
                 rows.append([])
-            public = item.get("login") and not private
-            target = data["origin"] + "/login" if public else item["name"]
-            rows[-1].append(button(item["label"], target, url=public))
+            rows[-1].append(button(item["label"], item["name"]))
         if any(g["key"] == "charts" for g in data.get("groups", ())):
             lang = data.get("language", "zh")
             rows.append([button(guide_label("filters", lang), "help filters"),
@@ -90,7 +96,7 @@ def player(data, private):
         lines = text.splitlines()
         visible = lines[1 + offset : 6 + offset]
         steps = []
-        for start, label in ((offset - 5, labels[4]), (offset + 5, labels[3])):
+        for start, label in ((offset - 5, labels[3]), (offset + 5, labels[2])):
             if 0 <= start < data["total"]:
                 steps.append(button(label, f"{command} {start // 5 + 1}"))
         if steps:
@@ -162,9 +168,9 @@ def shortcuts(item, lang="zh"):
             yield row
 
 
-def results(data, private):
+def results(data, private, subject=None):
     if data.get("player"):
-        return player(data["player"], private)
+        return player(data["player"], private, subject)
     if not private and any(
         item["type"] in {"account", "profile", "export", "sync"} for item in data["messages"]
     ):

@@ -19,7 +19,6 @@ EXACT_HELP_ALIASES = {
     "getme": "profile",
     "notice": "notice",
     "song": "song",
-    "login": "login",
     "recent": "recent",
     "lang": "lang",
     "friend-rcd": "friend_rcd",

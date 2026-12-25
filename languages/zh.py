@@ -172,7 +172,7 @@ TEXTS["message_manager"].update(
 
 # BEGIN MAIN TEXTS
 TEXTS["main"] = {
-    'account_already_bound': '已绑定 SEGA 账号。如需重新绑定，请先使用 unbind 命令解除绑定。',
+    'account_already_bound': '已绑定 SEGA 账号。如需更换绑定，请打开账号设置。',
     'account_not_linked': '未绑定账号。',
     'already_linked_title': '已绑定',
     'login_rate_limited': '触发了日服登录速率限制，本次操作已停止。请稍后再试。',
@@ -191,14 +191,14 @@ TEXTS["main"] = {
     'not_linked_title': '未绑定',
     'private_chat_title': '请在私聊使用',
     'query_failed_title': '查询失败',
-    'recognition_failed_body': '无法读取这张成绩图，请确认图片完整后重试。',
+    'recognition_failed_body': '未能识别成绩。请使用清晰、完整的成绩截图重试。',
     'recognition_failed_title': '识别失败',
     'score_image_required_body': '请回复一张成绩图并发送 {command_text}。',
     'score_image_required_title': '缺少成绩图',
     'sega_id_immutable': '无法更改 SEGA ID。',
     'token_invalid': '令牌无效。',
     'token_missing': '未提供令牌。',
-    'unbind_token_invalid': '令牌无效或已过期。请重新发送 unbind。',
+    'unbind_token_invalid': '链接已失效。请重新打开账号设置。',
     'vote_success': '感谢您的投票！\n'
     '\n'
     '支持: {support_count}人 ({support_percent:.1f}%)\n'
@@ -208,7 +208,7 @@ TEXTS["main"] = {
 
 # BEGIN COMMAND HELP
 TEXTS["command_help"] = {
-    'bind': 'bind\n私聊发送 bind 关联当前客户端，已关联时打开账号设置。',
+    'bind': 'bind\n关联当前客户端并绑定游戏账号。管理已有绑定请使用 settings。',
     'calc_notes': '命令: calc <tap> <hold> <slide> [touch] <break>\n'
     '说明: 根据谱面物量计算单个 Note 分值。\n'
     '参数: 必填: <tap> <hold> <slide> <break>，当只给 4 个数字时按 TAP/HOLD/SLIDE/BREAK 解析。\n'
@@ -324,7 +324,6 @@ TEXTS["command_help"] = {
     'recent': 'recent\n最近游玩',
     'song': 'song L9\n搜索曲名',
     'friend_rcd': 'fr 1 b50\n好友成绩',
-    'login': 'login\n登录官网',
     'lang': 'lang\n切换语言',
     'notice': 'notice\n最新公告',
     'status': '命令: status\n说明: 查看机器人服务状态，包括运行时间、任务队列和系统资源。\n参数: 无需参数: 直接发送 status。\n示例: status',
@@ -425,12 +424,8 @@ TEXTS["web"]["settings"] = {
 
 # BEGIN GENERATED MESSAGE TEXTS
 MESSAGE_TEXTS = {
-    'access_error_text': '🙇 现在访问量很大…请稍后再试！',
-    'already_bound_text': '当前已经绑定 SEGA 账号。\n'
-    '\n'
-    '修改密码、服务器版本或 Aime 请使用 rebind。\n'
-    '修改时区、语言、背景图片、隐私等个人设置请使用 settings。\n'
-    '如需绑定其他账号，请先使用 unbind 解除当前绑定。',
+    'access_error_text': '服务繁忙，请稍后重试。',
+    'already_bound_text': '已绑定 SEGA 账号。如需更换绑定，请打开账号设置。',
     'bind_group_warning_text': 'bind 只能在私聊使用。请直接向机器人发送消息。',
     'calc_button_text': 'Note 计算',
     'calc_flex_text': {
@@ -456,28 +451,28 @@ MESSAGE_TEXTS = {
     'dxdata_songs_decreased_text': '🎵 歌曲: {count}首',
     'dxdata_update_success_text': '✅ Dxdata 更新成功！',
     'export_alt_text': '成绩数据已导出',
-    'export_empty_text': '还没有可导出的成绩数据。请先使用『maimai update』更新后再试。',
+    'export_empty_text': '暂无可导出的成绩。请先同步或导入成绩。',
     'export_failed_text': '成绩数据导出失败，请稍后再试。',
     'export_flex_button_text': '下载',
     'export_flex_copy_button_text': '复制链接',
     'export_flex_footnote_text': '下载链接将在 {ttl} 分钟后失效',
     'export_flex_summary_text': 'Best: {best} 条  ·  Recent: {recent} 条\n格式: {fmt}（{size_kb} KB）',
     'export_flex_title_text': '成绩数据已导出',
-    'friend_error_text': '还没有收藏的好友。',
-    'friend_list_alt_text': '收藏的好友',
+    'friend_error_text': '暂无游戏好友。',
+    'friend_list_alt_text': '游戏好友',
     'friend_rcd_error_text': '指定用户不在你的好友列表中。',
     'friend_rcd_group_warning_text': '好友成绩命令只能在私聊使用。请直接向机器人发送消息。',
     'friend_rcd_text': '{name} 的数据',
-    'info_error_text': '你的 maimai 玩家资料尚未保存。请先使用『maimai update』更新后再试。',
-    'input_error_text': '无法识别该命令，请检查输入内容。',
+    'info_error_text': '尚未获取玩家资料。请先同步成绩。',
+    'input_error_text': '未识别此命令。发送 help 查看用法和示例。',
     'level_not_supported_text': '不支持该等级的定数表。\n仅支持12级及以上。',
-    'level_record_not_found_text': '指定等级「{level}」的第 {page} 页记录可能不存在...',
-    'level_record_page_hint_text': '这是第 {page} 页的数据！',
-    'maintenance_error_text': '🔧 咦？官方网站好像在维护中！\n维护时间无法访问，请稍后再试~',
-    'mention_error_text': '被提到的用户尚未注册 JiETNG。',
-    'mention_not_allowed_text': '被提到的用户已关闭 @ 查询成绩。',
-    'mention_no_matching_data_text': '被提到的用户没有符合条件的成绩数据。',
-    'mention_record_error_text': '被提到的用户还没有 maimai 成绩数据。',
+    'level_record_not_found_text': '等级 {level} 的第 {page} 页没有成绩。',
+    'level_record_page_hint_text': '第 {page} 页',
+    'maintenance_error_text': '游戏服务正在维护。请在维护结束后重试。',
+    'mention_error_text': '该玩家尚未绑定游戏账号。',
+    'mention_not_allowed_text': '该玩家未开放成绩查询。',
+    'mention_no_matching_data_text': '该玩家没有符合条件的成绩。',
+    'mention_record_error_text': '该玩家暂无成绩。',
     'nearby_stores_alt_text': '附近的 maimai 机厅',
     'no_matching_data_text': '没有找到符合条件的成绩数据。',
     'notice_header_text': '📢 公告',
@@ -494,19 +489,20 @@ MESSAGE_TEXTS = {
     'ranking_alt_text': 'Rating 排行榜',
     'ranking_no_data_text': '暂无排行榜数据。',
     'ranking_title_text': 'Rating 排行榜',
-    'rate_limit_msg_text': '🔄 系统当前较为繁忙，请稍后再试。',
+    'rate_limit_msg_text': '请求过于频繁，请稍后重试。',
     'rebind_button_text': '更换绑定',
     'rebind_description_text': '修改已绑定 SEGA 账号的密码、服务器版本或 Aime。',
     'rebind_group_warning_text': 'rebind 只能在私聊使用。请直接向机器人发送消息。',
     'rebind_not_bound_text': '尚未绑定 SEGA 账号。请先使用 bind 完成绑定。',
     'rebind_title_alt_text': '更换绑定',
-    'record_error_text': '还没有 maimai 成绩数据。请先使用『maimai update』更新后再试。',
+    'record_error_text': '暂无成绩。请先同步或导入成绩。',
     'search_group_warning_text': 'artist / designer / bpm 搜索只能在私聊使用。',
     'sega_bind_alt_text': '绑定 SEGA 账号',
     'sega_bind_button_text': '开始绑定',
-    'sega_bind_description_text': '打开首次绑定用的 SEGA 账号绑定页面。',
+    'sega_bind_description_text': '绑定 SEGA 账号后即可同步游戏资料和成绩。',
     'sega_bind_title_text': '绑定 SEGA 账号',
-    'segaid_error_text': '你还没有绑定 SEGA 账号吧？',
+    'segaid_error_text': '尚未绑定 SEGA 账号。绑定后即可同步和查询成绩。',
+    'sega_auth_error_text': 'SEGA 登录失败。请在账号设置中检查区服、SEGA ID 和密码。',
     'settings_button_text': '打开设置',
     'settings_description_text': '修改时区、语言、背景图片和隐私设置。',
     'settings_group_warning_text': 'settings 只能在私聊使用。请直接向机器人发送消息。',
@@ -514,8 +510,8 @@ MESSAGE_TEXTS = {
     'song_error_text': '没有找到符合条件的歌曲。',
     'song_info_alt_text': '歌曲信息',
     'song_record_alt_text': '歌曲成绩',
-    'store_error_text': '🥹 附近没有找到游戏厅',
-    'system_error_text': '😵 发生系统错误…已通知管理员。请稍后再试。',
+    'store_error_text': '附近未找到机厅。请确认定位是否准确。',
+    'system_error_text': '暂时无法完成此操作，请稍后重试。',
     'unbind_button_text': '打开解绑页面',
     'unbind_description_text': '在浏览器内确认并删除已绑定 SEGA 账号和已保存成绩数据。',
     'unbind_group_warning_text': 'unbind 只能在私聊使用。请直接向机器人发送消息。',

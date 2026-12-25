@@ -173,13 +173,13 @@ def invoke(provider):
         if decision.custom and decision.name in control.PLAYER and not target:
             from modules.platform.channels import execute
 
-            value = execute(provider, subject, decision.text, scope == "user", rules=rules)
+            value = execute(provider, subject, decision.text, scope == "user", rules=rules, conversation=chat)
             if decision.name == "help" and provider == "line":
                 items = [dict(type="help", topic="help_index", help_policy=control.help_policy(rules, scope=="user"))]
             else:
                 items = [dict(type="text", text=value["text"])]
             control.outgoing(provider, data, decision.name, items)
-            if provider == "qq":
+            if provider == "qq" or (provider == "discord" and "discord_bind" in value):
                 return jsonify(language=language, messages=items, player=value)
             return jsonify(language=language, messages=items)
         text = decision.text

@@ -83,7 +83,7 @@ def reference(lang, spec):
                 kind=section,
                 title=tr(caption),
                 syntax=(name + " " + syntax).strip(),
-                private=name in {"fr", "friends", "export", "profile", "settings", "sync", "bind"},
+                private=name in {"fr", "friends", "export", "profile", "settings", "sync"},
                 platform="LINE" if name == "menu" else "",
                 examples=examples,
                 notes=list(filter(None, notes)),

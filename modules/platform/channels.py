@@ -1,6 +1,8 @@
 """Private trust boundary for independently deployed messaging gateways."""
 
+import json
 import os
+import re
 import secrets
 
 from flask import Blueprint, jsonify, request
@@ -9,7 +11,7 @@ from werkzeug.security import check_password_hash
 
 from modules import accounts
 from modules.dbpool_manager import database_cursor
-from modules.i18n import normalize_language
+from modules.i18n import language_catalog, normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
@@ -106,10 +108,11 @@ def respond(provider, subject, text, private=True):
     return execute(provider, subject, text, private)["text"]
 
 
-def chat_help(private, rules, t, lang):
+def chat_help(private, rules, t, lang, *, provider=None):
     policy = control.help_policy(rules, private)
     if not private:
-        for name in ("login", "song"):
+        public = ("song", "bind") if provider in ("discord", "qq") else ("song",)
+        for name in public:
             rule = rules.get(name, control.DEFAULT)
             if rule["enabled"] and rule["group"]:
                 policy[name] = control.help_policy({name: dict(rule, private=True)}, True).get(name, {})
@@ -122,24 +125,57 @@ def chat_help(private, rules, t, lang):
             continue
         pattern = rule.get("alias", short_name(name) + " {arg}")
         trigger = rule.get("prefix", "") + pattern.replace("{arg}", argument).strip()
-        entries[name] = dict(name=trigger, label=t(label), command=name, login=key == "login",
+        entries[name] = dict(name=trigger, label=t(label), command=name,
                              custom=bool(rule.get("alias") or rule.get("prefix")))
     groups = group_commands(entries, lang)
-    order = ("update", "b50", "recent", "friends", "notice", "random", "bind", "settings", "login")
+    order = ("update", "b50", "recent", "friends", "notice", "random", "bind", "settings")
     shortcuts = [entries[k] for k in order if k in entries and (k != "random" or not entries[k]["custom"])]
     shortcuts = [dict(item, name=short_name("random")) if item["command"] == "random" else item for item in shortcuts]
     return guide_text(groups, lang), shortcuts, groups
 
 
-def execute(provider, subject, text, private=True, *, rules=None):
+def qq_confirmation_key(subject, chat, code):
+    return "qq-confirm:" + json.dumps([subject, chat, code.lower()])
+
+
+def prepare_qq_confirmation(aid, ticket):
+    """A group URL can initiate a request but cannot link an identity."""
+    with database_cursor(write=True) as (_, cur):
+        data = store.consume(cur, "qq-group-connect", ticket)
+        code = secrets.token_hex(5)
+        key = qq_confirmation_key(data["subject"], data["chat"], code)
+        cur.execute("SELECT epoch FROM player_logins WHERE account_id=%s FOR UPDATE", (aid,))
+        epoch = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO player_tickets VALUES (%s,'qq-confirm',%s,UNIX_TIMESTAMP()+300)",
+            (store.digest(key), json.dumps(dict(aid=aid, epoch=epoch))),
+        )
+    return "bind " + code
+
+
+def confirm_qq_link(subject, chat, code):
+    with database_cursor(write=True) as (_, cur):
+        data = store.consume(cur, "qq-confirm", qq_confirmation_key(subject, chat, code))
+        cur.execute("SELECT epoch FROM player_logins WHERE account_id=%s FOR UPDATE", (data["aid"],))
+        if cur.fetchone() != (data["epoch"],):
+            raise Invalid("账号关联已改变，请重新登录")
+        try:
+            accounts._link(cur, data["aid"], "qq", subject)
+        except IntegrityError as exc:
+            raise Invalid("该平台已关联账号，不会覆盖已有绑定") from exc
+
+
+def execute(provider, subject, text, private=True, *, rules=None, conversation=None):
     if provider not in PROVIDERS or not accounts.valid_subject(provider, subject):
         raise Invalid("平台身份无效")
     cmd, _, arg = text.strip().lstrip("/").partition(" ")
     cmd = ACCOUNT_ALIASES.get(cmd.lower(), cmd.lower())
     if cmd not in COMMANDS:
         cmd = "help"
-    account = accounts.by_identity(provider, subject) if private else None
-    if account and cmd == "bind":
+    discord_group_bind = provider == "discord" and not private and cmd == "bind"
+    qq_group_bind = provider == "qq" and not private and cmd == "bind" and bool(conversation)
+    account = accounts.by_identity(provider, subject) if private or discord_group_bind or qq_group_bind else None
+    if account and cmd == "bind" and not qq_group_bind and get_user_field(account.user_id, "sega_id"):
         cmd = "settings"
     lang = preferred(provider, subject, account)
     if cmd in ("language", "lang") and private and arg.lower() in locale.OPTIONS:
@@ -166,6 +202,17 @@ def execute(provider, subject, text, private=True, *, rules=None):
             **values,
         )
 
+    def missing_binding():
+        message = (language_catalog("messages.segaid_error_text")[lang] if account
+                   else t("请先关联 JiETNG 账号。"))
+        if control.help_policy(rules or {}, True).get("bind", {}).get("hidden"):
+            return output(message, failed=True)
+        action = execute(provider, subject, "bind", rules=rules)
+        if action.get("url"):
+            action["prompt"] = message
+            action["text"] = message + "\n" + action["text"]
+        return action
+
     try:
         if cmd in ("lang", "language"):
             if private and arg.lower() in locale.OPTIONS:
@@ -175,7 +222,7 @@ def execute(provider, subject, text, private=True, *, rules=None):
                     "\n".join("lang " + code + " · " + name for code, name in locale.OPTIONS.items())
                 )
         if cmd == "help":
-            message, shortcuts, groups = chat_help(private, rules or {}, t, lang)
+            message, shortcuts, groups = chat_help(private, rules or {}, t, lang, provider=provider)
             return output(message, shortcuts=shortcuts, groups=groups)
         if cmd == "song":
             if not arg.strip():
@@ -187,44 +234,38 @@ def execute(provider, subject, text, private=True, *, rules=None):
                 or t("未找到曲目"),
                 songs=matches,
             )
-        if provider == "discord" and cmd in ("login", "bind", "settings"):
-            url = service.base_url() + "/account/discord"
-            if cmd in ("bind", "settings"):
-                url += "?to=" + cmd
-            note = t("用 Discord 登录")
+        if provider == "discord" and cmd in ("bind", "settings"):
+            url = service.base_url() + "/account/discord?to=" + cmd
+            note = t("账号设置" if cmd == "settings" else "绑定账号")
+            if discord_group_bind:
+                # Never send an authorization URL through the generic text fallback.
+                return output("/bind", discord_bind=dict(label=t("绑定账号"), note=note, url=url))
             return output(note + "\n" + url, url=url, note=note)
-        if provider == "qq" and cmd == "login":
-            # QQ Bot is a linked client, never a web sign-in credential.
-            url = service.base_url() + "/login"
-            return output(t("登录") + "\n" + url, url=url, note=t("登录"))
+        if qq_group_bind:
+            if not isinstance(conversation, str) or not re.fullmatch(r"[\w-]{1,191}", conversation):
+                raise Invalid("平台身份无效")
+            store.limit("qq-bind:" + subject, 8, 120)
+            if arg:
+                confirm_qq_link(subject, conversation, arg.strip())
+                return output(t("QQ 机器人已关联。"))
+            has_game = account and get_user_field(account.user_id, "sega_id")
+            url = service.base_url() + ("/player/settings" if has_game else "/player/bind")
+            if not account:
+                ticket = store.ticket("qq-group", dict(subject=subject, chat=conversation), 900)
+                url = service.base_url() + "/account/qq/link?lang=" + lang + "&group=1#" + ticket
+            label = t("账号设置" if has_game else "绑定账号")
+            return output(t("当前会话不支持按钮，请在私聊中发送 bind。"), qq_bind=dict(label=label, url=url))
         if not private:
             return output(t("请在私聊中操作"), restricted=True)
-        if provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") == "1" and cmd == "login":
-            url = service.base_url() + "/linebot/liff?action=login"
-            note = t("用 LINE 登录")
-            return output(note + "\n" + url, url=url, note=note)
-        if cmd in ("login", "bind"):
+        if cmd == "bind" and not account:
             store.limit("ticket:" + provider + ":" + subject, 5, 120)
-        if cmd == "login":
-            token = login_ticket(provider, subject, account)
-            url = (
-                service.base_url()
-                + "/enter?lang="
-                + lang
-                + "#"
-                + token
-            )
-            note = t("本人登录，2 分钟内有效，请勿转发。") + (
-                " " + t("继续会创建新账号，已有账号请改用 bind。") if not account else ""
-            )
-            return output(note + "\n" + url, url=url, note=note)
-        if cmd == "bind" and provider == "qq":
+        if cmd == "bind" and provider == "qq" and not account:
             ticket = store.ticket("qq-link", {"subject": subject}, 900)
             url = service.base_url() + "/account/qq/link?lang=" + lang + "#" + ticket
             note = t("仅限本人打开，请勿转发。")
-            label = t("关联 QQ 机器人")
+            label = t("绑定账号")
             return output(label + "\n" + note + "\n" + url, url=url, note=note, label=label)
-        if cmd == "bind" and (
+        if cmd == "bind" and not account and (
             provider == "wechat" or (provider == "line" and os.getenv("JIETNG_WEB_LINE_LOGIN") != "1")
         ):
             code = store.ticket("link", dict(provider=provider, subject=subject))
@@ -235,14 +276,14 @@ def execute(provider, subject, text, private=True, *, rules=None):
             note = t("账号设置" if cmd == "settings" else "绑定账号")
             return output(note + "\n" + url, url=url, note=note)
         if not account:
-            if provider in ("line", "discord"):
-                return execute(provider, subject, "login")
-            if provider == "qq":
-                return output(t("关联 QQ 机器人") + " · /bind")
-            return output(t("已有 JiETNG 账号请发送 bind，首次使用请发送 login"))
+            return missing_binding()
         aid = account.account_id
         p = store.profile(aid)
-        info = service.sync(p) if cmd == "sync" else service.summary(p)
+        info = service.summary(p)
+        if not info.get("bound", True) and not info.get("updated") and not info.get("rating"):
+            return missing_binding()
+        if cmd == "sync":
+            info = service.sync(p)
         if info["name"] == "主档案":
             info["name"] = t("主档案")
         if info["label"] == "主档案":
@@ -319,6 +360,8 @@ def message(provider):
                 return jsonify(language=language, text=decision.reply)
             text = "lang" if decision.name == "refreshmenu" else decision.text
         options = {"rules": rules} if dashboard else {}
+        if provider == "qq" and body.get("private") is not True:
+            options["conversation"] = body.get("conversation")
         reply = execute(provider, body["subject"], text, body.get("private") is True, **options)
         if dashboard:
             if provider == "line" and reply.get("command") == "help":

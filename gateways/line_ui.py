@@ -14,7 +14,6 @@ COPY = {
         "JiETNG에 오신 것을 환영합니다",
         "Welcome to JiETNG",
     ),
-    "login": ("登录网站", "登入網站", "ログイン", "웹 로그인", "Sign in"),
     "copy": ("复制关联码", "複製連結碼", "コードをコピー", "코드 복사", "Copy code"),
     "recent": ("最近成绩", "最近成績", "プレイ履歴", "최근 기록", "Recent"),
     "lang": ("语言", "語言", "言語", "언어", "Language"),
@@ -49,7 +48,7 @@ def command(event):
     if text in ACTIONS:
         return ACTIONS[text]
     if re.fullmatch(
-        r"(login|settings|bind|help|sync|lang|b50|recent|song|lang (zh|zh-tw|ja|ko|en)|(b50|recent) [0-9]{1,2})",
+        r"(settings|bind|help|sync|lang|b50|recent|song|lang (zh|zh-tw|ja|ko|en)|(b50|recent) [0-9]{1,2})",
         text,
     ):
         return text
@@ -117,7 +116,7 @@ def view(data):
             )
     elif data.get("url") or data.get("code"):
         title = tr(cmd)
-        body = [text(data["note"], wrap=True)]
+        body = [text(data.get("prompt") or data["note"], wrap=True)] if data["note"] != title or data.get("prompt") else []
         if data.get("url"):
             controls = [button(title, custom=dict(type="uri", label=title, uri=data["url"]), primary=True)]
         else:
@@ -160,7 +159,7 @@ def view(data):
     elif not data.get("linked"):
         title = tr("welcome")
         body = [text(data["text"], wrap=True)]
-        controls = [button(tr("login"), "login", primary=True), button(tr("bind"), "bind")]
+        controls = [button(tr("bind"), "bind", primary=True)]
     elif info:
         title = info["name"][:60] or tr("home")
         if cmd in ("b50", "recent"):
@@ -227,7 +226,7 @@ def view(data):
             return [dict(type="text", text=data["text"][:4700])]
     else:
         return [dict(type="text", text=data["text"][:4700])]
-    compact = cmd in {"login", "bind", "settings", "lang"}
+    compact = cmd in {"bind", "settings", "lang"}
     content = box(
         [
             text(title, "lg" if compact else "xl", weight="bold", wrap=True),

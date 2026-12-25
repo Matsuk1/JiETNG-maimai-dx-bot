@@ -92,7 +92,6 @@ GROUPS = {
     "account": (
         "账号与设置|帳號與設定|アカウント設定|계정 및 설정|Account & settings",
         [
-            ("login", "login", "登录官网|登入官網|ウェブにログイン|웹 로그인|Sign in on the web"),
             ("bind", "bind", "绑定账号|綁定帳號|アカウント連携|계정 연동|Link account"),
             ("settings", "settings", "账号设置|帳號設定|アカウント設定|계정 설정|Account settings"),
             ("lang", "lang", "切换语言|切換語言|言語を変更|언어 변경|Change language"),
@@ -188,9 +187,8 @@ NOTES = {
     "rand": "省略等级时从当前区服随机选曲。|省略等級時從目前區服隨機選曲。|省略時は現在の地域からランダムに選曲。|생략 시 현재 지역에서 무작위 선택.|Omit the level to draw from all songs in this region.",
     "ocr": "LINE、QQ 回复自己的成绩截图。Discord 使用 /ocr 并附图。|LINE、QQ 回覆自己的成績截圖。Discord 使用 /ocr 並附圖。|LINE・QQ は自分の画像に返信。Discord は /ocr に添付。|LINE·QQ는 본인 이미지에 답장, Discord는 /ocr에 첨부.|Reply to your own screenshot on LINE or QQ. Attach it to /ocr on Discord.",
     "fix-rcd": "编辑识别结果中的模板，保留曲名、达成率和五行判定，整段发送。|編輯辨識結果的範本，保留曲名、達成率與五行判定，整段傳送。|認識結果のテンプレートを編集し、曲名・達成率・判定 5 行をまとめて送信。|인식 결과 양식의 곡명, 달성률, 판정 5줄을 함께 전송하세요.|Edit the recognition template. Send the title, achievement and five judgement lines together.",
-    "bind": "关联当前客户端。已有账号请登录后确认关联。|關聯目前用戶端。已有帳號請登入後確認。|現在のクライアントを連携。既存のアカウントでログインして確認します。|현재 클라이언트를 연결합니다. 기존 계정으로 로그인한 후 확인하세요.|Link this client. Sign in to your existing account to confirm.",
+    "bind": "LINE 请私聊。Discord 频道使用 /bind，回复仅本人可见。QQ 群内 @机器人发送 bind，点击本人专属按钮，按官网提示回到原群确认。|LINE 請使用私訊。Discord 頻道使用 /bind，回覆僅本人可見。在 QQ 群 @機器人傳送 bind，點選專屬按鈕，再依官網指示回到原群確認。|LINE は個別チャットで送信します。Discord の /bind の返信は本人だけに表示されます。QQ グループでは Bot をメンションして bind を送り、専用ボタンからサイトを開いて元のグループで認証します。|LINE은 개인 채팅을 이용하세요. Discord 채널의 /bind 응답은 본인만 볼 수 있습니다. QQ 그룹에서는 봇을 멘션해 bind를 보내고 전용 버튼으로 웹사이트를 연 후 같은 그룹에서 인증하세요.|Use a DM on LINE. In Discord channels, /bind replies privately. In a QQ group, mention the bot with bind, open your personal button and follow the site instructions to confirm in that group.",
     "settings": "打开账号设置，更换或解除游戏绑定。|開啟帳號設定，更換或解除遊戲綁定。|アカウント設定でゲーム連携を変更・解除。|계정 설정에서 게임 연동 변경 또는 해제.|Open account settings to change or remove the game link.",
-    "login": "打开官网登录页。QQ 身份不能用于网页登录。|開啟官網登入頁。QQ 身分無法用於網頁登入。|ウェブのログイン画面を開きます。QQ 認証は利用できません。|웹 로그인 화면을 엽니다. QQ 인증은 지원하지 않습니다.|Open web sign-in. QQ cannot be used for web authentication.",
     "calc": "音符数量须为非负整数。四个值时省略 TOUCH。|音符數量須為非負整數。四個值時省略 TOUCH。|各ノーツ数は非負整数。4 個の場合は TOUCH を省略。|노트 수는 음이 아닌 정수. 값이 4개면 TOUCH 생략.|Use nonnegative note counts. With four values, TOUCH is omitted.",
     "crop": "回复自己的截图|回覆自己的截圖|自分の画像に返信|본인의 이미지에 답장|Reply to your own screenshot",
     "sync": "先绑定游戏账号，再同步个人成绩。|先綁定遊戲帳號，再同步個人成績。|ゲーム連携後にスコアを同期。|게임 계정 연동 후 기록 동기화.|Link a game account before syncing scores.",

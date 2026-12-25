@@ -99,43 +99,6 @@
 }
 
 /* Dark surfaces follow the system setting on every web surface. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --jietng-ink-950: #f5f4ef;
-    --jietng-ink-900: #e8e6dc;
-    --jietng-ink-700: #c2c0b6;
-    --jietng-ink-500: #9c9a92;
-    --jietng-ink-300: #76756e;
-    --jietng-paper: #262624;
-    --jietng-surface: #30302e;
-    --jietng-surface-soft: #3a3a37;
-    --jietng-rail: #1f1e1d;
-    --jietng-field: #262624;
-    --jietng-line: #454540;
-    --jietng-line-soft: #3a3a37;
-    --jietng-line-strong: #5c5b55;
-    --jietng-hover: rgba(255, 255, 255, .06);
-    --jietng-active: rgba(255, 255, 255, .1);
-    --jietng-strong: #ffffff;
-    --jietng-accent: #d97757;
-    --jietng-accent-strong: #e8967a;
-    --jietng-accent-soft: #48322a;
-    --jietng-accent-line: #6d4737;
-    --jietng-success: #63b898;
-    --jietng-success-soft: #25382f;
-    --jietng-warning: #dcab62;
-    --jietng-warning-soft: #3e3323;
-    --jietng-danger: #e58486;
-    --jietng-danger-soft: #472c2c;
-    --jietng-danger-line: #6e4040;
-    --jietng-danger-solid: #b0494c;
-    --jietng-data-soft: #8a5340;
-    --jietng-code-bg: #1f1e1d;
-    --jietng-logo-plate: #faf9f5;
-    --jietng-shadow-modal: 0 24px 70px rgba(0, 0, 0, .5);
-  }
-}
-
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; padding: 0; }
 
@@ -286,7 +249,7 @@ select {
   cursor: pointer;
   white-space: nowrap;
 }
-.btn-danger:hover { color: var(--jietng-on-accent); background: var(--jietng-danger-solid); }
+.btn-danger:hover { color: white; background: var(--jietng-danger-solid); }
 .btn-danger:disabled { cursor: not-allowed; opacity: 0.45; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
 <title>{{t(title)}} · JiETNG</title>
 <link rel="manifest" href="/static/player.webmanifest">
 <link rel="apple-touch-icon" href="/static/pics/logo.png">
@@ -12,17 +11,18 @@
 {% block before_styles %}{% endblock %}
 <link rel="stylesheet" href="/static/noteshub/base.css">
 <link rel="stylesheet" href="/static/noteshub/jp-records.css">
-<link rel="stylesheet" href="/static/player.css?v=24">
+<link rel="stylesheet" href="/static/player.css?v=25">
 {% if page %}<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>{% endif %}
 
-<link rel="stylesheet" href="/static/portal-actions.css?v=1">
+<link rel="stylesheet" href="/static/portal-actions.css?v=2">
 <script defer src="/static/portal-actions.js?v=1"></script>
-<link rel="stylesheet" href="/static/score-sheet.css?v=1">
+<link rel="stylesheet" href="/static/score-sheet.css?v=2">
 <script defer src="/static/score-sheet.js?v=2"></script>
 <script defer src="/static/player.js?v=27"></script>
-<link rel="stylesheet" href="/static/console.css?v=14">
+<link rel="stylesheet" href="/static/console.css?v=15">
 <link rel="stylesheet" href="/static/page-title.css?v=1">
 {% block extra_head %}{% endblock %}
+{% include 'theme.html' %}
 </head>
 <body>
 {% endif %}

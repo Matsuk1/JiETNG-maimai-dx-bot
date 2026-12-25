@@ -20,7 +20,6 @@ logger = logging.getLogger(__name__)
 # Templates are literal, not regexes. Arguments are rechecked by the real dispatcher.
 COMMANDS = {
     "help": ("使用帮助", "help"),
-    "login": ("网页登录", "login"),
     "lang": ("显示语言", "lang {arg}"),
     "bind": ("绑定账号", "bind"),
     "settings": ("账号设置", "settings"),
@@ -58,7 +57,7 @@ COMMANDS = {
     **{mode: (aliases[0].upper(), aliases[0] + " {arg}") for aliases, mode in RANK_COMMANDS.items()},
 }
 RANKS = {alias: mode for aliases, mode in RANK_COMMANDS.items() for alias in aliases}
-PLAYER = {"login", "bind", "settings", "lang", "song", "recent", "scores", "help"}
+PLAYER = {"bind", "settings", "lang", "song", "recent", "scores", "help"}
 DEFAULT = dict(
     enabled=True,
     private=True,
@@ -247,14 +246,18 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
     allowed = rule["enabled"] and rule["private" if scope == "user" else "group"]
     if scope != "user" and rule["mention"] and not data.get("mentioned"):
         allowed = False
-    if not (button or custom or data.get("operation") == "nearby") and (
+    # The web challenge always copies the canonical reply. It cannot start a
+    # binding and still requires the group, mention and enabled policies above.
+    confirming = (provider == "qq" and player and scope == "group" and name == "bind"
+                  and re.fullmatch(r"bind [0-9a-f]{10}", original, re.I))
+    if not (button or custom or confirming or data.get("operation") == "nearby") and (
         rule["prefix"] or not rule["builtin"]
     ):
         allowed = False
     if is_help and name != "help":
         general = rules.get("help", DEFAULT)
         allowed = allowed and general["enabled"] and general["private" if scope == "user" else "group"]
-    if allowed and rule["cooldown"] and not preview:
+    if allowed and rule["cooldown"] and not preview and not confirming:
         try:
             store.limit(f"cmd:{provider}:{name}:{data['subject']}", 1, rule["cooldown"])
         except store.TooMany:
@@ -262,8 +265,9 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
     if (
         provider in {"discord", "qq"}
         and scope != "user"
-        and name
-        in {"settings", "bind", "export", "maimai_update"}
+        and name in {"settings", "bind", "export", "maimai_update"}
+        # Only the player gateway can deliver a requester-scoped bind action.
+        and not (name == "bind" and (player or custom))
     ):
         from modules.platform.locale import translate
 
@@ -276,7 +280,7 @@ def help_policy(rules, private):
     """Expose only the effective public trigger, never the operator's full rule."""
     result = {}
     if not private:
-        for key in ("friend_rcd", "login", "lang", "settings", "recent", "scores", "song", "refreshmenu",
+        for key in ("friend_rcd", "lang", "settings", "recent", "scores", "song", "refreshmenu",
                     "bind", "export", "profile", "maimai_update"):
             result[key] = {"hidden": True}
     for key, rule in rules.items():
@@ -352,7 +356,7 @@ def record(provider, data, command="", *, out=False):
     icon = avatar(details.get("avatar"))
     picture = icon if scope == "user" else avatar(details.get("picture"))
     text = redact(data.get("text") or "[" + str(command or "消息") + "]")
-    if out and command in ("login", "link", "bind", "settings", "rebind", "unbind_prompt"):
+    if command == "bind" or out and command in ("login", "link", "bind", "settings", "rebind", "unbind_prompt"):
         text = "[账号操作]"
     mid = data.get("message_id")
     try:

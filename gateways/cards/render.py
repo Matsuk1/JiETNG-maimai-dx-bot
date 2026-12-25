@@ -7,7 +7,16 @@ from . import base, calculation, help, notices, profiles, scores, service, songs
 def _render(m, lang):
     kind = m["type"]
     if kind == "text":
-        return base.text_message(m["text"][:5000])
+        reply = base.text_message(m["text"][:5000])
+        if m.get("prompt") == "bind":
+            from ..line_ui import CODES, COPY
+
+            label = COPY["bind"][CODES.index(lang if lang in CODES else "en")]
+            url = account_url("bind", "")
+            action = (dict(type="uri", label=label, uri=url) if url
+                      else dict(type="message", label=label, text="bind"))
+            reply["quickReply"] = dict(items=[dict(type="action", action=action)])
+        return reply
     if kind == "image":
         if m.get("song_id"):
             return songs.generate_song_image_message(

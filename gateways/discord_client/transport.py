@@ -43,7 +43,6 @@ class Channel:
         if not image and (
             head
             in {
-                "login",
                 "settings",
                 "bind",
                 "language",
@@ -57,6 +56,8 @@ class Channel:
             result = await self.post("", dict(event, text=query, private=event["scope"] == "user"))
             if result.get("suppressed"):
                 return "", None
+            if result.get("discord_bind") or (result.get("prompt") and result.get("url")):
+                return result, None
             if result.get("url"):
                 return result["note"], result["url"]
             if result.get("groups"):
@@ -75,6 +76,12 @@ class Channel:
             result = await self.post("/result", dict(subject=event["subject"], job=result["job"]))
         if result.get("suppressed") or not result.get("messages"):
             return "", None
+        if result.get("player", {}).get("discord_bind"):
+            return result["player"], None
+        if any(m.get("prompt") == "bind" for m in result["messages"]):
+            action = await self.post("", dict(event, text="bind", private=event["scope"] == "user"))
+            if action.get("url") or action.get("discord_bind"):
+                return dict(action, prompt=view(result)["text"]), None
         if any(m["type"] == "notice" for m in result["messages"]):
             return result, None
         return view(result)["text"], None

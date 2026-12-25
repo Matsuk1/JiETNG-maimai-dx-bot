@@ -293,13 +293,13 @@
   font-size: 12px;
   font-weight: 650;
 }
-.user-portal .btn-danger:hover { color: var(--jietng-on-accent); background: var(--jietng-danger-solid); }
+.user-portal .btn-danger:hover { color: white; background: var(--jietng-danger-solid); }
 
 /* Native controls */
 .user-portal .toggle-switch { position: relative; width: 42px; height: 24px; flex: 0 0 42px; }
 .user-portal .toggle-switch input { width: 0; height: 0; opacity: 0; }
 .user-portal .toggle-slider { position: absolute; inset: 0; border: 1px solid var(--jietng-line); border-radius: 999px; background: var(--jietng-line-soft); cursor: pointer; transition: background 160ms ease, border-color 160ms ease; }
-.user-portal .toggle-slider::before { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--jietng-surface); box-shadow: 0 1px 3px rgba(55,45,36,.18); content: ""; transition: transform 160ms ease; }
+.user-portal .toggle-slider::before { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(55,45,36,.18); content: ""; transition: transform 160ms ease; }
 .user-portal .toggle-switch input:checked + .toggle-slider { border-color: var(--jietng-accent); background: var(--jietng-accent); }
 .user-portal .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
 
@@ -325,7 +325,7 @@
 .portal-settings-page .upload-text-sub { font-size: 12px; }
 .portal-settings-page .upload-area input[type="file"] { display: none; }
 .portal-settings-page .upload-btn { display: none; width: 100%; margin-top: 8px; }
-.portal-settings-page .bg-option .portal-icon-action { position: absolute; right: 4px; bottom: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; border: 0; color: var(--jietng-on-accent); background: rgba(49,43,38,.8); }
+.portal-settings-page .bg-option .portal-icon-action { position: absolute; right: 4px; bottom: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; border: 0; color: white; background: rgba(49,43,38,.8); }
 .portal-settings-page .bg-option .portal-action-icon { width: 14px; height: 14px; }
 
 /* Tokens and permissions */
@@ -377,7 +377,7 @@
 .portal-status-page .summary .row:last-child { border-bottom: 0; }
 .portal-status-page .summary .key { color: var(--jietng-ink-500); font-size: 12px; }
 .portal-status-page .summary .value { color: var(--jietng-ink-950); font-size: 13px; font-weight: 660; text-align: right; overflow-wrap: anywhere; }
-.portal-danger-page form button { width: 100%; margin-top: 18px; border-color: var(--jietng-danger-solid); color: var(--jietng-on-accent); background: var(--jietng-danger-solid); }
+.portal-danger-page form button { width: 100%; margin-top: 18px; border-color: var(--jietng-danger-solid); color: white; background: var(--jietng-danger-solid); }
 
 .portal-success-page .token-result { margin: 24px 0; padding: 15px 16px; border: 1px solid var(--jietng-line); border-radius: 12px; background: var(--jietng-field); }
 .portal-success-page .token-label { margin-bottom: 7px; color: var(--jietng-ink-500); font-size: 12px; font-weight: 640; }
@@ -390,7 +390,7 @@
 .spinner,
 .aime-modal-spinner { width: 28px; height: 28px; border: 2px solid var(--jietng-line); border-top-color: var(--jietng-accent); border-radius: 50%; animation: portal-spin .7s linear infinite; }
 
-.modal-overlay { position: fixed; z-index: 1000; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(47,41,36,.38); }
+.modal-overlay { position: fixed; z-index: 1000; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: var(--scrim,rgba(47,41,36,.38)); }
 .modal-overlay.active,
 .modal-overlay.show { display: flex; }
 .aime-modal { width: min(100%,440px); max-height: min(720px,88dvh); overflow: auto; padding: 24px; border: 1px solid var(--jietng-line); border-radius: 18px; background: var(--portal-paper); box-shadow: 0 24px 70px rgba(55,45,36,.2); }
@@ -421,8 +421,8 @@
 }
 .portal-loading-card p { margin: 0; font-size: 13px; color: inherit; line-height: 1.5; }
 .launch-progress p { animation: launch-reveal .2s ease-out .85s backwards; }
-#liff-error { display:none; text-align:center; max-width:340px; margin:auto; color:#565c60; line-height:1.65 }
-#liff-error-message { font-size:15px; padding:14px 18px; border-radius:10px; background:#f8eee9; color:#87472e }
+#liff-error { display:none; text-align:center; max-width:340px; margin:auto; color:var(--muted,#565c60); line-height:1.65 }
+#liff-error-message { font-size:15px; padding:14px 18px; border-radius:10px; background:var(--tint,#f8eee9); color:var(--orange-dark,#87472e) }
 #liff-error #liff-retry { min-height:44px; background:#9b5235; color:#fff; border-radius:9px; width:100% }
 #liff-error button {
   margin-top: 16px; background: var(--jietng-ink-950); color: var(--portal-canvas);
@@ -643,9 +643,9 @@ html:is([lang="zh-CN"],[lang="zh"],[lang="zh-Hans"]) .user-portal{--font-ui:"Pin
 
 /* Web and LINE entry pages use the same white canvas. */
 html:has(body.user-portal), body.user-portal {
-  --portal-canvas:#fff;
-  --portal-paper:#fff;
-  --portal-field:#f4f5f6;
-  --jietng-surface:#fff;
-  background:#fff;
+  --portal-canvas:var(--paper,#fff);
+  --portal-paper:var(--panel,#fff);
+  --portal-field:var(--paper-2,#f4f5f6);
+  --jietng-surface:var(--panel,#fff);
+  background:var(--portal-canvas);
 }

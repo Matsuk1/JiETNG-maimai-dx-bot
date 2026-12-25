@@ -364,9 +364,7 @@ def process(event):
         result = response.json()
         if result.get("suppressed"):
             return
-        if player == "login" and result.get("url"):
-            result["url"] = account_url("login", result["url"])
-        if player in ("settings", "bind") and result.get("url"):
+        if result.get("command", player) in ("settings", "bind") and result.get("url"):
             result["url"] = account_url(result.get("command", player), result["url"])
         matches = result.get("songs") or []
         if player.lower().startswith("song ") and len(matches) == 1:
@@ -382,7 +380,7 @@ def process(event):
             index = line_ui.CODES.index(result["language"])
             welcome = dict(type="text", text=line_ui.COPY["welcome"][index])
             if not result.get("linked") and os.getenv("LIFF_ID"):
-                action = dict(type="uri", label=line_ui.COPY["login"][index], uri=account_url("login", ""))
+                action = dict(type="uri", label=line_ui.COPY["bind"][index], uri=account_url("bind", ""))
                 welcome["quickReply"] = dict(items=[dict(type="action", action=action)])
             send("message/reply", replyToken=token, messages=[welcome])
         elif player.startswith("lang ") and not result.get("failed"):

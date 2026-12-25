@@ -18,8 +18,8 @@ const { lang, page } = useData()
 </template>
 
 <style scoped>
-header { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; height:57px; padding:0 18px; background:white; border-bottom:1px solid #e1e3e6; z-index:5 }
-header a { display:flex; gap:6px; align-items:center; color:#9b5235; font-size:14px; font-weight:600 }
-header a:last-child { color:#20201d; font-weight:800; font-size:20px }
-main { max-width:800px; margin:auto; padding:32px 18px 64px; overflow-wrap:anywhere; --vp-c-brand-1:#9b5235 }
+header { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; height:57px; padding:0 18px; background:var(--vp-c-bg-elv); border-bottom:1px solid var(--vp-c-divider); z-index:5 }
+header a { display:flex; gap:6px; align-items:center; color:var(--vp-c-brand-1); font-size:14px; font-weight:600 }
+header a:last-child { color:var(--vp-c-text-1); font-weight:800; font-size:20px }
+main { max-width:800px; margin:auto; padding:32px 18px 64px; overflow-wrap:anywhere }
 </style>

@@ -13,13 +13,6 @@ from shared.chat_guide import label, lines
 
 log = logging.getLogger("jietng.gateway")
 LABELS = {
-    "login": (
-        "Sign in with Discord on JiETNG",
-        "在网页用 Discord 登录",
-        "在網頁用 Discord 登入",
-        "Discord でウェブにログイン",
-        "Discord로 웹 로그인",
-    ),
     "settings": ("Account settings", "账号设置", "帳號設定", "アカウント設定", "계정 설정"),
     "bind": ("Link account", "绑定账号", "綁定帳號", "アカウント連携", "계정 연동"),
     "filters": ("Filter reference", "筛选参数", "篩選參數", "絞り込み", "필터 옵션"),
@@ -141,7 +134,31 @@ async def send_cards(send, channel, data):
         await send_text(send, plain.describe(item, lang))
 
 
-async def deliver(channel, event, command, attachment, send):
+def link_view(label, url):
+    actions = discord.ui.View(timeout=None)
+    actions.add_item(discord.ui.Button(label=label[:80] or "JiETNG", url=url))
+    return actions
+
+
+def binding_prompt(subject, binding):
+    """A normal channel message cannot be ephemeral. Only post an interaction button."""
+    actions = discord.ui.View(timeout=300)
+    button = discord.ui.Button(label=binding["label"], style=discord.ButtonStyle.primary)
+
+    async def show_link(ctx):
+        if str(ctx.user.id) != subject:
+            await ctx.response.send_message("/bind", ephemeral=True)
+            return
+        await ctx.response.send_message(
+            "JiETNG", view=link_view(binding["note"], binding["url"]), ephemeral=True
+        )
+
+    button.callback = show_link
+    actions.add_item(button)
+    return actions
+
+
+async def deliver(channel, event, command, attachment, send, *, ephemeral=False):
     try:
         content = None
         if attachment:
@@ -158,12 +175,17 @@ async def deliver(channel, event, command, attachment, send):
     except Exception as exc:
         log.warning("Core request failed (%s)", type(exc).__name__)
         body, url = "JiETNG · ⚠️ /help", None
-    if isinstance(body, dict):
+    if isinstance(body, dict) and body.get("discord_bind"):
+        binding = body["discord_bind"]
+        view = (link_view(binding["note"], binding["url"]) if ephemeral
+                else binding_prompt(event["subject"], binding))
+        await send(body.get("prompt") or "JiETNG", view=view)
+    elif isinstance(body, dict) and body.get("prompt") and body.get("url"):
+        await send(body["prompt"], view=link_view(body["note"], body["url"]))
+    elif isinstance(body, dict):
         await send_cards(send, channel, body)
     elif url:
-        actions = discord.ui.View(timeout=None)
-        actions.add_item(discord.ui.Button(label=body[:80] or "JiETNG", url=url))
-        await send("JiETNG", view=actions)
+        await send("JiETNG", view=link_view(body, url))
     else:
         await send_text(send, body)
     return bool(url or body)
@@ -180,7 +202,7 @@ def install(tree, gateway):
                 text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none(), **kwargs
             )
 
-        if not await deliver(gateway.channel, event, command, attachment, send):
+        if not await deliver(gateway.channel, event, command, attachment, send, ephemeral=True):
             await ctx.delete_original_response()
 
     def description(name):

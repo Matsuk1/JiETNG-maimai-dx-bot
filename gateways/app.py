@@ -36,8 +36,7 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
     raw = text
     text = text.strip().lstrip("/").strip()
     if provider == "qq":
-        text = {"登录": "login", "登入": "login", "ログイン": "login", "로그인": "login",
-                "account": "login", "帮助": "help", "菜单": "help", "menu": "help",
+        text = {"帮助": "help", "菜单": "help", "menu": "help",
                 "home": "help", "refreshmenu": "help", "maimai update": "sync"}.get(text.lower(), text)
         text = qq.normalize_screenshot(text)
     if text.lower().split(" ", 1)[0] == "nearby":
@@ -63,7 +62,7 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
         )
         response.raise_for_status()
         if provider == "qq":
-            return qq_ui.player(response.json(), private)
+            return qq_ui.player(response.json(), private, subject)
         return {"text": response.json()["text"], "images": []}
     action = commands.parse_action(text)
     fields = {"action": action} if action else {"text": raw if context and text != "update" else text}
@@ -89,7 +88,17 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
         return {"text": "", "images": []}
     if not data.get("messages"):
         return {"text": plain.HELP, "images": []}
-    return qq_ui.results(data, private) if provider == "qq" else plain.view(data)
+    if provider != "qq":
+        return plain.view(data)
+    reply = qq_ui.results(data, private, subject)
+    if not target and any(m.get("prompt") == "bind" for m in data["messages"]):
+        # Resolve the actual account action through the same policy as typed bind.
+        action = call("qq", subject, "bind", private, conversation, display)
+        if action.get("buttons"):
+            reply["buttons"] = action["buttons"]
+            reply["heading"] = reply["text"]
+            reply["text"] += "\n" + action["text"]
+    return reply
 
 
 @app.errorhandler(requests.RequestException)

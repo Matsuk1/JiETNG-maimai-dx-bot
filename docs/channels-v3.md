@@ -50,7 +50,7 @@ HTTP 202 返回 `{"job":"..."}`。使用原平台密钥向 `/result` 发送 `{"s
 
 ## 账号和生命周期
 
-- 向基础路径发送 `subject`、`text` 和布尔值 `private`，用于 login、link、lang、scores、recent、song 等玩家中心操作。只有私聊可领取个人登录凭据或关联码。QQ 群聊的登录按钮只打开公共网站入口。
+- 向基础路径发送 `subject`、`text` 和布尔值 `private`，用于 bind、settings、lang、scores、recent、song 等操作。Discord 频道内使用仅本人可见的交互回复。QQ 群聊的绑定按钮限定发起人操作，网站验证后需回原群确认。个人凭证不得回退到群聊文本。
 - `/access` 只接收已经完成身份验证的私聊用户，传入 subject 和 action。bind、rebind、settings、unbind 返回带临时凭据的 redirect。网关应禁止缓存。
 - `/disconnect` 接收 subject，取消关注时通知对应客户端，保留账号和成绩。
 

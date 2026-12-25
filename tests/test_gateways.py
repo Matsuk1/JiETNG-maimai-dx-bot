@@ -27,7 +27,7 @@ def test_line_rejects_unverified_request_and_forwards_signed_batches(client, mon
             events=[
                 dict(
                     type="message",
-                    message=dict(text="login"),
+                    message=dict(text="bind"),
                     source=dict(type="user", userId="U" + "1" * 32),
                     replyToken="test",
                 )

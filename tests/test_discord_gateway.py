@@ -18,6 +18,7 @@ def test_discord_client():
         client = Gateway()
         assert not client.intents.message_content
         names = {cmd.name for cmd in client.routes.get_commands()}
+        assert "login" not in names
         from shared.channel_protocol import CHAT_COMMANDS, short_name
         assert names == {word for name, *_ in CHAT_COMMANDS for word in (name, short_name(name))} | {"jietng", "filters"}
         user = NS(id=12, display_name="m", display_avatar="https://cdn.discordapp.com/avatars/x")
@@ -90,5 +91,58 @@ def test_help_embed_and_notice_vote_use_the_clicking_member():
             assert ctx.followup.send.await_args.kwargs["ephemeral"]
         finally:
             await channel.http.close()
+
+    asyncio.run(scenario())
+
+
+def test_discord_group_bind_owner_and_slash_visibility():
+    async def scenario():
+        client = Gateway()
+        channel = Channel("http://127.0.0.1:5000", "x" * 32)
+        client.channel = channel
+        user = NS(id=12, display_name="sender", display_avatar="")
+        guild = NS(name="Studio", icon=None)
+        room = NS(id=13, name="chat", type=discord.ChannelType.text, guild=guild)
+        event = envelope(user, room, 101, True, guild)
+        url = "https://jietng.org/account/discord?to=bind"
+        binding = dict(label="Link account", note="Sign in", url=url)
+        response = dict(text="/bind", discord_bind=binding)
+        channel.post = AsyncMock(return_value=response)
+        try:
+            ctx = NS(user=user, guild=guild, channel=room, id=101, response=AsyncMock(), followup=AsyncMock())
+            await client.routes.get_command("bind").callback(ctx)
+            ctx.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            private = ctx.followup.send.await_args.kwargs
+            assert private["ephemeral"] and private["view"].children[0].url == url
+            request = channel.post.await_args.args[1]
+            assert request["scope"] == "group" and not request["private"] and request["subject"] == "12"
+
+            channel.post.side_effect = [
+                dict(language="zh", messages=[dict(type="text", prompt="bind", text="尚未绑定 SEGA 账号。")]),
+                response,
+            ]
+            send = AsyncMock()
+            await deliver(channel, event, "b50", None, send, ephemeral=True)
+            assert send.await_args.args == ("尚未绑定 SEGA 账号。",)
+            assert send.await_args.kwargs["view"].children[0].url == url
+            channel.post.side_effect = None
+
+            for command in ("bind", "link", "!connect"):
+                if command.startswith("!"):
+                    channel.post.return_value = dict(messages=[dict(type="text", text="/bind")], player=response)
+                send = AsyncMock()
+                await deliver(channel, event, command, None, send)
+                view = send.await_args.kwargs["view"]
+                assert not view.children[0].url and url not in str(view.to_components())
+                assert send.await_args.args == ("JiETNG",)
+                other = NS(user=NS(id=42), response=AsyncMock())
+                await view.children[0].callback(other)
+                other.response.send_message.assert_awaited_once_with("/bind", ephemeral=True)
+                owner = NS(user=user, response=AsyncMock())
+                await view.children[0].callback(owner)
+                result = owner.response.send_message.await_args.kwargs
+                assert result["ephemeral"] and result["view"].children[0].url == url
+        finally:
+            await client.close()
 
     asyncio.run(scenario())

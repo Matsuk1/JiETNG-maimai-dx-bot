@@ -186,13 +186,14 @@ def provider_login(provider, subject):
     return begin_connect(provider, subject, aid)
 
 
-def begin_connect(provider, subject, aid):
+def begin_connect(provider, subject, aid, *, chat=None):
     previous = session.get("connect")
     if previous and previous["provider"] != provider:
         raise Invalid("该登录方式尚未关联账号")
-    ticket = store.ticket("connect", dict(provider=provider, subject=subject), 900)
+    ticket = (store.ticket("qq-group-connect", dict(subject=subject, chat=chat), 900) if chat
+              else store.ticket("connect", dict(provider=provider, subject=subject), 900))
     session["connect"] = dict(provider=provider, name=channels.IDENTITY_NAMES[provider],
-                              ticket=ticket, suffix=subject[-4:])
+                              ticket=ticket, suffix=subject[-4:], group=bool(chat))
     if aid:
         session["connect_target"] = session.pop("player_next", "/player/settings")
     return redirect("/account/connect" if aid else "/login", 303)
@@ -200,24 +201,26 @@ def begin_connect(provider, subject, aid):
 
 @web.route("/account/qq/link", methods=["GET", "POST"])
 def qq_link():
-    """Exchange a private bot invitation for a pending link, never a login."""
+    """Group invitations require a second message from the original sender."""
     from modules.dbpool_manager import database_cursor
     from modules.platform.locale import OPTIONS
 
     if request.args.get("lang") in OPTIONS:
         g.player_locale = request.args["lang"]
+    group = request.args.get("group") == "1"
     if request.method == "GET":
-        return render_template("player/auth.html", mode="qq-link", title="关联 QQ 机器人")
+        return render_template("player/auth.html", mode="qq-link", title="关联 QQ 机器人", group=group)
     store.limit("qq-link:" + str(request.remote_addr), 30, 120)
     with database_cursor(write=True) as (_, cur):
-        subject = store.consume(cur, "qq-link", request.form.get("code", ""))["subject"]
+        data = store.consume(cur, "qq-group" if group else "qq-link", request.form.get("code", ""))
+        subject = data["subject"]
     if accounts.by_identity("qq", subject):
         raise Invalid("该平台已关联账号，不会覆盖已有绑定")
     aid = service.require_session()
     if not aid:
         session["ui_lang"] = g.get("player_locale", "zh")
         session["player_next"] = "/player/settings"
-    return begin_connect("qq", subject, aid)
+    return begin_connect("qq", subject, aid, chat=data.get("chat"))
 
 
 @web.get("/account/discord")
@@ -271,6 +274,12 @@ def connect():
                 raise Invalid("操作无效")
             if request.form.get("revision") != store.digest(pending["ticket"]):
                 raise Invalid("账号关联已改变，请重新登录")
+            if pending.get("group"):
+                command = channels.prepare_qq_confirmation(aid, pending["ticket"])
+                session.pop("connect")
+                session.pop("connect_target", None)
+                return render_template("player/auth.html", mode="qq-confirm", command=command,
+                                       title="关联 QQ 机器人")
             channels.link(aid, pending["ticket"], purpose="connect")
         elif request.form.get("op") != "cancel":
             raise Invalid("操作无效")

@@ -32,3 +32,23 @@ a.line-friend-button:focus-visible { outline:3px solid var(--vp-c-brand-1); outl
 }
 :root { --vp-font-family-base: JiETNG, system-ui, sans-serif; }
 html:lang(zh-CN) { --vp-font-family-base: "PingFang SC", system-ui, sans-serif; }
+
+/* Public policy documents must still render when the player service is offline. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --vp-c-brand-1: #f1aa87;
+    --vp-c-brand-2: #df916c;
+    --vp-c-brand-3: #df916c;
+    --vp-c-brand-soft: #3f2c25;
+    --vp-c-bg: #141517;
+    --vp-c-bg-alt: #191b1e;
+    --vp-c-bg-soft: #26292d;
+    --vp-c-bg-elv: #1c1e21;
+    --vp-c-bg-mute: #26292d;
+    --vp-c-divider: #383b40;
+    --vp-c-text-1: #f2f1ef;
+    --vp-c-text-2: #d0d1d4;
+    --vp-c-text-3: #a8adb5;
+  }
+}

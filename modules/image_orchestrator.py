@@ -46,6 +46,7 @@ from modules.messages.text import (
     no_matching_data,
     plate_error,
     record_error,
+    sega_auth_error,
     segaid_error,
     song_error,
     system_error,
@@ -62,7 +63,7 @@ from modules.record_manager import (
 from modules.record_selector import select_records
 from modules.song_matcher import find_matching_songs
 from modules.user_db import get_user
-from modules.user_manager import get_user_timezone
+from modules.user_manager import can_open_settings, get_user_timezone
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,9 @@ def _record_user_or_error(user_id, target_user_id):
         return user_data, None
     if target_user_id != user_id:
         return None, mention_error(user_id)
-    return None, segaid_error(user_id) if not user_data else info_error(user_id)
+    if not can_open_settings(user_data or {}):
+        return None, segaid_error(user_id)
+    return None, info_error(user_id)
 
 
 def _missing_record_error(user_id, target_user_id):
@@ -455,7 +458,7 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
     if error == "MAINTENANCE":
         return maintenance_error(user_id)
     if error is None and friend_records is None:
-        return segaid_error(user_id)
+        return sega_auth_error(user_id)
 
     if isinstance(friend_info, dict) and friend_info.get("error") == "MAINTENANCE":
         return maintenance_error(user_id)

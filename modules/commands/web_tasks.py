@@ -19,7 +19,7 @@ from modules.maimai_manager import login_to_maimai
 from modules.maimai_sync import sync_maimai_user_data
 from modules.messages.replies import smart_reply
 from modules.messages.results import friends, status, sync_result
-from modules.messages.text import friend_error, get_friend_list_alt_text, maintenance_error, segaid_error
+from modules.messages.text import friend_error, get_friend_list_alt_text, maintenance_error, sega_auth_error, segaid_error
 from modules.user_db import get_user
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,9 @@ async def maimai_update(user_id, ver="jp"):
     previous_rating = ((get_user(user_id) or {}).get("personal_info") or {}).get("rating")
     result = await sync_maimai_user_data(user_id, ver)
 
-    if result.get("error") == "Account not bound" or result.get("error") == "Authentication failed":
+    if result.get("error") == "Authentication failed":
+        return sega_auth_error(user_id)
+    if result.get("error") == "Account not bound":
         return segaid_error(user_id)
     if result.get("error") == "Rate limited":
         return login_rate_limit_message(user_id)
@@ -124,7 +126,7 @@ def async_get_friend_list_task(ctx):
             )
             return
         if cookies is None:
-            smart_reply(user_id, reply_token, segaid_error(user_id), source_type=source_type)
+            smart_reply(user_id, reply_token, sega_auth_error(user_id), source_type=source_type)
             return
         if cookies == "MAINTENANCE":
             smart_reply(user_id, reply_token, maintenance_error(user_id), source_type=source_type)
