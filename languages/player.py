@@ -24,6 +24,12 @@ STRINGS = {
     "命令格式": ("指令格式", "書式", "명령어 형식", "Syntax"),
     "可省略": ("可省略", "省略可", "선택", "Optional"),
     "直接发送命令。QQ 群和 Discord 频道内先 @机器人。Discord 也可用斜杠命令，其他命令可填入 /jietng。": ("直接傳送指令。QQ 群與 Discord 頻道請先 @機器人。Discord 也可用斜線指令，其他指令可填入 /jietng。", "直接送信します。QQ グループと Discord チャンネルでは先にボットをメンション。Discord ではスラッシュコマンドや /jietng も使えます。", "명령어를 전송하세요. QQ 그룹과 Discord 채널에서는 먼저 봇을 멘션하세요. Discord에서는 슬래시 명령어나 /jietng도 지원합니다.", "Send the command directly. Mention the bot first in QQ groups or Discord channels. On Discord, use slash commands or enter the command in /jietng."),
+    "Discord 频道内，查歌、随机选曲、版本曲目、指定区服的排名、帮助和公告公开显示。个人成绩、好友、投票结果和账号操作仅本人可见。标注私聊的命令也可以在频道内通过斜杠命令使用。": (
+        "Discord 頻道內，查歌、隨機選曲、版本曲目、指定地區的排名、說明和公告公開顯示。個人成績、好友、投票結果和帳號操作僅本人可見。標註私訊的指令也可以在頻道內透過斜線指令使用。",
+        "Discord チャンネルでは楽曲検索、ランダム選曲、バージョン別楽曲、地域指定のランキング、ヘルプ、お知らせを公開します。個人スコア、フレンド、投票結果、アカウント操作は本人にのみ表示します。DM 専用のコマンドもスラッシュコマンドで利用できます。",
+        "Discord 채널에서는 곡 검색, 랜덤 선곡, 버전별 곡, 지역을 지정한 순위, 도움말 및 공지가 공개됩니다. 개인 기록, 친구, 투표 결과 및 계정 작업은 본인만 볼 수 있습니다. DM 전용 명령어도 채널에서 슬래시 명령어로 사용할 수 있습니다.",
+        "Discord channels show song searches, random picks, songs by release, region-specific rankings, help and notices publicly. Personal scores, friends, vote results and account actions are visible only to you. Use slash commands in channels for commands marked DM only.",
+    ),
     "尖括号内必填，方括号内可选。输入时去掉括号，用空格分隔。": ("尖括號內必填，方括號內選填。輸入時去掉括號，以空格分隔。", "山括弧は必須、角括弧は任意。括弧を外し、空白で区切ります。", "꺾쇠는 필수, 대괄호는 선택입니다. 괄호를 빼고 공백으로 구분하세요.", "Angle brackets mark required values and square brackets mark optional ones. Omit the brackets and separate arguments with spaces."),
     "筛选参数": ("篩選參數", "絞り込み", "필터 옵션", "Filters"),
 

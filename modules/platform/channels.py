@@ -15,7 +15,8 @@ from modules.i18n import language_catalog, normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
-from shared.channel_protocol import ACCOUNT_ALIASES, PLAYER_COMMANDS as COMMANDS
+from shared.channel_protocol import ACCOUNT_ALIASES
+from shared.channel_protocol import PLAYER_COMMANDS as COMMANDS
 from shared.chat_guide import command_link
 
 channels = Blueprint("channels", __name__)
@@ -163,7 +164,8 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         cmd = "help"
     discord_group_bind = provider == "discord" and not private and cmd == "bind"
     qq_group_bind = provider == "qq" and not private and cmd == "bind" and bool(conversation)
-    account = accounts.by_identity(provider, subject) if private or discord_group_bind or qq_group_bind else None
+    resolve_account = private or discord_group_bind or qq_group_bind or (provider == "discord" and cmd == "song")
+    account = accounts.by_identity(provider, subject) if resolve_account else None
     if account and cmd == "bind" and not qq_group_bind and get_user_field(account.user_id, "sega_id"):
         cmd = "settings"
     lang = preferred(provider, subject, account)
@@ -202,7 +204,7 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
             if not arg.strip():
                 return output(t("请输入 song 和歌名"))
             region = store.profile(account.account_id).region if account else "jp"
-            matches = service.songs(region, arg)[:5]
+            matches = service.songs(region, arg)[:25 if provider == "discord" else 5]
             return output(
                 "\n".join(f'{s["title"]} · {s["type"].upper()}  {s["id"]}' for s in matches)
                 or t("未找到曲目"),
@@ -279,6 +281,8 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
                 if arg.isascii() and arg.isdecimal() and 1 <= len(arg) <= 2 and 1 <= int(arg) <= 10
                 else 0
             )
+            if provider == "discord" and rows:
+                start = min(start, (len(rows) - 1) // 5 * 5)
             return output(
                 summary + "\n" + ("\n".join(lines) or t("请先同步成绩")),
                 profile=info,
@@ -341,7 +345,8 @@ def message(provider):
         options = {"rules": rules} if dashboard else {}
         if provider == "qq" and body.get("private") is not True:
             options["conversation"] = body.get("conversation")
-        reply = execute(provider, body["subject"], text, body.get("private") is True, **options)
+        private = body.get("private") is True or control.ephemeral(provider, body)
+        reply = execute(provider, body["subject"], text, private, **options)
         if dashboard:
             control.record(provider, dict(body, text=reply["text"]), decision.name, out=True)
         if body.get("private") is True:

@@ -9,11 +9,16 @@ from discord import app_commands
 from gateways import plain
 from gateways.recent_images import is_ocr
 from shared.catalog import select_text
-from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, discord_public, short_name
 from shared.chat_guide import command_link, label
 
 log = logging.getLogger("jietng.gateway")
 LABELS = {
+    "only": ("Only the requester can do this.", "仅发起人可操作。", "僅發起人可操作。", "リクエストした本人のみ操作できます。", "요청자만 사용할 수 있습니다."),
+    "private": ("View privately", "仅自己查看", "僅自己檢視", "自分だけに表示", "나만 보기"),
+    "edit": ("Edit command", "编辑命令", "編輯指令", "コマンドを編集", "명령어 편집"),
+    "again": ("Draw again", "再抽一首", "再抽一首", "もう一曲", "다시 뽑기"),
+    "chart": ("Choose a score image", "选择成绩图", "選擇成績圖", "スコア画像を選択", "기록 이미지 선택"),
     "settings": ("Account settings", "账号设置", "帳號設定", "アカウント設定", "계정 설정"),
     "bind": ("Link account", "绑定账号", "綁定帳號", "アカウント連携", "계정 연동"),
     "filters": ("Filter reference", "筛选参数", "篩選參數", "絞り込み", "필터 옵션"),
@@ -77,89 +82,180 @@ async def send_text(send, body):
         await send(body[start:start+1900])
 
 
-def notice_view(channel, notice, lang):
-    actions = discord.ui.View(timeout=900)
-    if (action := plain.notice_action(notice, lang)) and notice["button"]["type"] == "uri":
-        actions.add_item(discord.ui.Button(label=action[0][:80], url=action[1]))
-    if notice.get("voting_enabled"):
-        for choice in ("support", "oppose"):
-            button = discord.ui.Button(label=label(choice, lang), style=discord.ButtonStyle.secondary)
-
-            async def vote(ctx, choice=choice):
-                await ctx.response.defer(ephemeral=True, thinking=True)
-                voter = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
-                await private_reply(ctx, channel, voter, f"vote {notice['id']} {choice}")
-
-            button.callback = vote
-            actions.add_item(button)
-    return actions
+def caption(key, lang):
+    return LABELS[key][{"zh": 1, "zh-tw": 2, "ja": 3, "ko": 4}.get(lang, 0)]
 
 
-class FriendDraft(discord.ui.Modal):
-    def __init__(self, channel, subject, lang, draft):
-        title = LABELS["fr"][("en", "zh", "zh-tw", "ja", "ko").index(lang)]
-        super().__init__(title=title, timeout=300)
+def interaction_event(ctx):
+    return envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
+
+
+async def authorized(ctx, owner, lang):
+    if owner is None or str(ctx.user.id) == owner:
+        return True
+    await ctx.response.send_message(caption("only", lang), ephemeral=True)
+    return False
+
+
+class CommandDraft(discord.ui.Modal):
+    def __init__(self, channel, subject, lang, draft, title):
+        super().__init__(title=title[:45], timeout=300)
         self.channel, self.subject, self.lang = channel, subject, lang
-        self.command = discord.ui.TextInput(label="fr", default=draft, max_length=512)
+        self.command = discord.ui.TextInput(label=caption("edit", lang), default=draft[:512], max_length=512)
         self.add_item(self.command)
 
     async def on_submit(self, ctx):
-        if str(ctx.user.id) != self.subject:
-            return await ctx.response.send_message(label("owner_hint", self.lang), ephemeral=True)
-        await ctx.response.defer(ephemeral=True, thinking=True)
-        event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
-        await private_reply(ctx, self.channel, event, self.command.value.strip())
+        if await authorized(ctx, self.subject, self.lang):
+            await ctx.response.defer(ephemeral=True, thinking=True)
+            await private_reply(ctx, self.channel, interaction_event(ctx), self.command.value.strip())
 
 
-def results_view(channel, subject, item, lang):
-    """Keep identifiers server-side. Only the requester can open a personal result."""
-    friends = item["type"] == "friends"
-    title = item.get("title") or label("play" if friends else "songs", lang)
-    page, pages = item.get("page", 1), item.get("pages", 1)
-    if pages > 1:
-        title += f" · {page}/{pages}"
-    options, commands = [], []
-    for index, row in enumerate(item["items"]):
-        if friends:
-            name, detail = row["name"], f'Rating {row["rating"]}'
-            command = f'fr {row["friend_id"]}'
-        else:
-            name, detail = row["title"], f'{row["type"].upper()} · #{row["id"]}'
-            command = "search-" + ("record" if item.get("mode") == "record" else "song") + " " + row["id"]
-            if item.get("target_profile"):
-                command += "&id_use=" + item["target_profile"]
-        commands.append(command)
-        options.append(discord.SelectOption(label=name[:100] or "—", description=detail[:100], value=str(index)))
+def add_command(view, channel, lang, title, command, *, owner=None, draft=False, style=discord.ButtonStyle.secondary):
+    button = discord.ui.Button(label=title[:80], style=style)
 
-    select = discord.ui.Select(placeholder=title[:150], options=options)
-
-    async def select_result(ctx):
-        if str(ctx.user.id) != subject:
-            await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
+    async def click(ctx):
+        if not await authorized(ctx, owner, lang):
             return
-        command = commands[int(select.values[0])]
-        if friends:
-            return await ctx.response.send_modal(FriendDraft(channel, subject, lang, command))
+        if draft:
+            return await ctx.response.send_modal(CommandDraft(channel, str(ctx.user.id), lang, command, title))
         await ctx.response.defer(ephemeral=True, thinking=True)
-        event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
-        await private_reply(ctx, channel, event, command)
+        await private_reply(ctx, channel, interaction_event(ctx), command)
 
-    select.callback = select_result
-    view = discord.ui.View(timeout=900).add_item(select)
-    for target, caption in ((page - 1, f"← {page-1}"), (page + 1, f"{page+1} →")):
-        if not 1 <= target <= pages:
-            continue
-        button = discord.ui.Button(label=caption, style=discord.ButtonStyle.secondary)
+    button.callback = click
+    view.add_item(button)
+
+
+def notice_view(channel, notice, lang):
+    actions = discord.ui.View(timeout=900)
+    if action := plain.notice_action(notice, lang):
+        if notice["button"]["type"] == "uri":
+            actions.add_item(discord.ui.Button(label=action[0][:80], url=action[1]))
+        else:
+            add_command(actions, channel, lang, *action, draft=True, style=discord.ButtonStyle.primary)
+    if notice.get("voting_enabled"):
+        for choice in ("support", "oppose"):
+            add_command(actions, channel, lang, label(choice, lang), f"vote {notice['id']} {choice}")
+    return actions
+
+
+def page_controls(view, channel, subject, item, lang):
+    page, pages = item.get("page", 1), item.get("pages", 1)
+    if pages <= 1:
+        return
+    prefix = item["type"]
+    if prefix == "songs":
+        prefix = f"{item['command']} {item['query']}"
+
+    for target, button_text in ((page - 1, "‹"), (page, f"{page} / {pages}"), (page + 1, "›")):
+        button = discord.ui.Button(label=button_text, disabled=target == page or not 1 <= target <= pages, row=1)
 
         async def navigate(ctx, target=target):
-            if str(ctx.user.id) != subject:
-                return await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
-            await ctx.response.defer(ephemeral=True, thinking=True)
-            event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
-            await private_reply(ctx, channel, event, f"friends {target}")
+            if not await authorized(ctx, subject, lang):
+                return
+            await ctx.response.defer()
+            event = interaction_event(ctx)
+            event["ephemeral"] = True
+            try:
+                body, url = await asyncio.wait_for(channel.run(event, f"{prefix} {target}"), timeout=155)
+            except Exception as exc:
+                log.warning("Discord page request failed (%s)", type(exc).__name__)
+                return await ctx.followup.send("JiETNG · ⚠️ /help", ephemeral=True)
+            # Replace only the requested list. Errors, sign-in and notices go privately.
+            async def send(text, **kwargs):
+                await ctx.followup.send(text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none(), **kwargs)
+
+            if isinstance(body, dict) and body.get("messages"):
+                first, *rest = body["messages"]
+                if first["type"] == item["type"] and first.get("items"):
+                    await ctx.edit_original_response(**result_card(channel, subject, first, body["language"]))
+                    if not rest:
+                        return
+                    body = dict(body, messages=rest)
+            await render(channel, event, body, url, send, ephemeral=True)
 
         button.callback = navigate
         view.add_item(button)
+
+
+def result_card(channel, subject, item, lang):
+    """Use opaque option indexes. Public song menus always query the clicking member."""
+    kind = item["type"]
+    friends, recent = kind == "friends", kind == "recent"
+    personal = friends or recent or kind == "songs" or item.get("mode") == "record" or item.get("target_profile")
+    title = item.get("title") or (caption(kind, lang) if friends or recent else label("songs", lang))
+    if kind == "songs":
+        item = dict(item, pages=(item["total"] + 14) // 15)
+    view = discord.ui.View(timeout=900)
+    options, commands = [], []
+    embed = None
+    if recent:
+        embed = discord.Embed(title=title, colour=ACCENT)
+    for row in item["items"]:
+        if friends:
+            name, detail = row["name"], f'Rating {row["rating"]}'
+            command = f'fr {row["friend_id"]}'
+        elif recent:
+            name = row["name"]
+            detail = f'{row["type"].upper()} · {row["difficulty"].upper()}'
+            embed.add_field(name=discord.utils.escape_markdown(name[:90]),
+                            value=f'{detail} · **{row["score"]}** · Rating {row["ra"]}', inline=False)
+            if not row.get("song_id"):
+                continue
+            command = "search-record " + row["song_id"]
+        else:
+            name = row["title"]
+            detail = f'{row["type"].upper()} · #{row["id"]}'
+            if row.get("artist"):
+                detail += " · " + row["artist"]
+            command = "search-" + ("record" if item.get("mode") == "record" else "song") + " " + row["id"]
+            if item.get("target_profile"):
+                command += "&id_use=" + item["target_profile"]
+        options.append(discord.SelectOption(label=name[:100] or "—", description=detail[:100], value=str(len(commands))))
+        commands.append(command)
+
+    if options:
+        select = discord.ui.Select(placeholder=(caption("record", lang) if recent else title)[:150], options=options)
+
+        async def select_result(ctx):
+            if personal and not await authorized(ctx, subject, lang):
+                return
+            command = commands[int(select.values[0])]
+            if friends:
+                return await ctx.response.send_modal(CommandDraft(channel, subject, lang, command, caption("fr", lang)))
+            await ctx.response.defer(ephemeral=True, thinking=True)
+            await private_reply(ctx, channel, interaction_event(ctx), command)
+
+        select.callback = select_result
+        view.add_item(select)
+    page_controls(view, channel, subject, item, lang)
+    return dict(embed=embed, view=view)
+
+
+ACCENT = 0xA65335
+
+
+def image_view(channel, subject, item, lang, query):
+    view = discord.ui.View(timeout=900)
+    head = query.split(maxsplit=1)[0].lower() if query else ""
+    if item.get("song_id"):
+        action = item["action"]["name"]
+        title = caption("record" if action == "record" else "info", lang)
+        add_command(view, channel, lang, title, f"search-{action} {item['song_id']}")
+    if head in ("rand", "random"):
+        add_command(view, channel, lang, caption("again", lang), "rand" + query[len(head):], draft=True)
+    if head in CHAT_RANKS:
+        select = discord.ui.Select(placeholder=caption("chart", lang), options=[
+            discord.SelectOption(label=name.upper(), value=name, default=name == head) for name in CHAT_RANKS
+        ])
+
+        async def change(ctx):
+            if await authorized(ctx, subject, lang):
+                draft = select.values[0] + query[len(head):]
+                await ctx.response.send_modal(CommandDraft(channel, subject, lang, draft, caption("chart", lang)))
+
+        select.callback = change
+        view.add_item(select)
+        add_command(view, channel, lang, caption("filters", lang), "help filters", owner=subject)
     return view
 
 
@@ -169,21 +265,71 @@ async def send_cards(send, channel, data, subject):
         if item.get("topic") == "help_index":
             await send(None, view=link_view(*command_link(lang)))
             continue
-        if item["type"] in ("friends", "search") and 0 < len(item["items"]) <= 25:
-            await send(None, view=results_view(channel, subject, item, lang))
+        kind = item["type"]
+        if kind in ("friends", "search", "songs", "recent") and 0 < len(item["items"]) <= 25:
+            card = result_card(channel, subject, item, lang)
+            try:
+                await send(None, **card)
+            except discord.Forbidden:
+                if kind != "recent":
+                    raise
+                await send("\n".join(f"{field.name} · {field.value}" for field in card["embed"].fields),
+                           view=card["view"])
             continue
-        if item["type"] == "notice":
+        if kind == "export":
+            await send(None, view=link_view(item["file"]["fmt"].upper(), item["file"]["url"]))
+            continue
+        embed = view = None
+        if kind == "notice":
             notice = item["notice"]
             content = select_text(notice["content"], language=lang)
-            if (action := plain.notice_action(notice, lang)) and notice["button"]["type"] == "message":
-                content += "\n\n" + " · ".join(action)
-            if 0 < len(content) <= 4096:
-                embed = discord.Embed(title=plain.notice_title(notice, lang), description=content, colour=0xA65335)
-                try:
-                    await send(None, embed=embed, view=notice_view(channel, notice, lang))
-                    continue
-                except discord.Forbidden:
-                    pass
+            view = notice_view(channel, notice, lang)
+            if not 0 < len(content) <= 4096:
+                await send_text(send, content)
+                await send(plain.notice_title(notice, lang), view=view)
+                continue
+            embed = discord.Embed(title=plain.notice_title(notice, lang), description=content, colour=ACCENT)
+        elif kind == "image" and item.get("url"):
+            embed = discord.Embed(colour=ACCENT).set_image(url=item["url"])
+            view = image_view(channel, subject, item, lang, data.get("query", ""))
+        elif kind == "sync":
+            title, _, details = plain.describe(item, lang).partition(" · ")
+            embed = discord.Embed(title=title, description=details, colour=ACCENT if item["success"] else 0xAF4037)
+            view = discord.ui.View(timeout=900)
+            if item["success"]:
+                add_command(view, channel, lang, "B50", "b50", owner=subject)
+                add_command(view, channel, lang, caption("recent", lang), "recent", owner=subject)
+            else:
+                add_command(view, channel, lang, caption("settings", lang), "settings", owner=subject)
+        elif kind == "ranking":
+            title = caption("rank", lang) + " · " + item["region"].upper()
+            embed = discord.Embed(title=title, colour=ACCENT)
+            groups = []
+            for rows in (item["leaders"], item["nearby"]):
+                if rows:
+                    groups.append("\n".join(
+                        f'`{r["rank"]:>2}`  {discord.utils.escape_markdown(r["name"][:80])}  **{r["rating"]}**'
+                        for r in rows
+                    ))
+            embed.description = "\n\n".join(groups)
+        if embed:
+            try:
+                if view and view.children:
+                    await send(None, embed=embed, view=view)
+                else:
+                    await send(None, embed=embed)
+            except discord.Forbidden:
+                if kind == "image":
+                    text = item["url"]
+                elif kind == "notice":
+                    text = embed.title + "\n" + embed.description
+                else:
+                    text = plain.describe(item, lang)
+                if view and view.children and len(text) <= 1900:
+                    await send(text, view=view)
+                else:
+                    await send_text(send, text)
+            continue
         await send_text(send, plain.describe(item, lang))
 
 
@@ -228,6 +374,10 @@ async def deliver(channel, event, command, attachment, send, *, ephemeral=False)
     except Exception as exc:
         log.warning("Core request failed (%s)", type(exc).__name__)
         body, url = "JiETNG · ⚠️ /help", None
+    return await render(channel, event, body, url, send, ephemeral=ephemeral)
+
+
+async def render(channel, event, body, url, send, *, ephemeral):
     if isinstance(body, dict) and body.get("discord_bind"):
         binding = body["discord_bind"]
         lang = body.get("language", "en")
@@ -246,21 +396,45 @@ async def deliver(channel, event, command, attachment, send, *, ephemeral=False)
 
 
 async def private_reply(ctx, channel, event, command, attachment=None):
+    await interaction_reply(ctx, channel, dict(event, ephemeral=True), command, attachment, ephemeral=True)
+
+
+async def interaction_reply(ctx, channel, event, command, attachment, *, ephemeral):
     async def send(text, **kwargs):
         await ctx.followup.send(
-            text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none(), **kwargs
+            text, ephemeral=ephemeral, allowed_mentions=discord.AllowedMentions.none(), **kwargs
         )
 
-    if not await deliver(channel, event, command, attachment, send, ephemeral=True):
+    if not await deliver(channel, event, command, attachment, send, ephemeral=ephemeral):
         await ctx.delete_original_response()
+
+
+def private_prompt(channel, event, command, attachment, locale=None):
+    """Regular mentions have no interaction token. Reveal no query or result until the owner clicks."""
+    lang = {"zh-CN": "zh", "zh-TW": "zh-tw", "ja": "ja", "ko": "ko"}.get(str(locale), "en")
+    view = discord.ui.View(timeout=900)
+    button = discord.ui.Button(label=caption("private", lang), emoji="🔒", style=discord.ButtonStyle.primary)
+
+    async def reveal(ctx):
+        if await authorized(ctx, event["subject"], lang):
+            await ctx.response.defer(ephemeral=True, thinking=True)
+            await private_reply(ctx, channel, interaction_event(ctx), command, attachment)
+
+    button.callback = reveal
+    view.add_item(button)
+    return view
 
 
 def install(tree, gateway):
     async def respond(ctx, command, attachment=None):
-        await ctx.response.defer(ephemeral=True, thinking=True)
+        public = ctx.channel.type != discord.ChannelType.private and attachment is None and discord_public(command)
+        await ctx.response.defer(ephemeral=not public, thinking=True)
         guild = ctx.guild or (gateway.get_guild(ctx.guild_id) if ctx.guild_id else None)
         event = envelope(ctx.user, ctx.channel, ctx.id, True, guild)
 
+        if public:
+            return await interaction_reply(ctx, gateway.channel, dict(event, public_only=True),
+                                           command, None, ephemeral=False)
         if attachment is None and is_ocr(command):
             attachment = gateway.screenshots.latest(ctx.channel.id, ctx.user.id)
         await private_reply(ctx, gateway.channel, event, command, attachment)

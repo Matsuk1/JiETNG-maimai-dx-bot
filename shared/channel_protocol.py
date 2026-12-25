@@ -76,3 +76,11 @@ def chat_command(text):
     if head in SHORTCUTS:
         return SHORTCUTS[head] + raw[len(words[0]):]
     return text
+
+
+def discord_public(text):
+    """Only non-personal requests can start a public Discord response."""
+    query = chat_command(text.strip().removeprefix("/")).strip().lower()
+    if query in {"help", "help filters", "notice", "rank jp", "rank intl", "status", "random"}:
+        return True
+    return query.partition(" ")[0] in {"song", "info", "ver", "random", "calc", "rc"} and " " in query

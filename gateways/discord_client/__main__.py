@@ -7,8 +7,10 @@ import re
 import discord
 from discord import app_commands
 
+from shared.channel_protocol import discord_public
+
 from ..recent_images import RecentImages, is_ocr
-from .interactions import Translator, deliver, envelope, install
+from .interactions import Translator, deliver, envelope, install, private_prompt
 from .transport import Channel
 
 log = logging.getLogger("jietng.gateway")
@@ -101,6 +103,12 @@ class Gateway(discord.Client):
                     attachment = next(iter(source.attachments), None)
             else:
                 attachment = self.screenshots.latest(message.channel.id, message.author.id)
+        if event["scope"] != "user":
+            if attachment or not discord_public(command or "help"):
+                locale = getattr(message.guild, "preferred_locale", None)
+                await message.channel.send(view=private_prompt(self.channel, event, command, attachment, locale))
+                return
+            event["public_only"] = True
         async with message.channel.typing():
             await deliver(
                 self.channel,

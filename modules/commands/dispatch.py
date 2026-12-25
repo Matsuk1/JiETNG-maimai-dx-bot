@@ -42,8 +42,8 @@ def build_command_context(event, cleaned_text: str) -> CommandContext:
         mai_ver_use = target_user.get("version", "jp") if target_user else mai_ver
     else:
         id_use = user_id
-        mai_ver = "jp"
-        mai_ver_use = "jp"
+        mai_ver = getattr(event, "catalog_region", None) or "jp"
+        mai_ver_use = mai_ver
         target_user = None
 
     return CommandContext(

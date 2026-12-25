@@ -119,7 +119,7 @@ async def _upload_to_r2(image_bytes, user_id=None):
     image_id = secrets.token_urlsafe(16)
     file_name = f"gen/{image_id}.jpg"
     metadata = {"upload-time": datetime.now().isoformat()}
-    if user_id:
+    if user_id and not str(user_id).startswith("guest:"):
         metadata["user-id"] = str(user_id)
 
     try:

@@ -42,7 +42,12 @@ class Client:
         pass
 
 
+class DiscordClient(Client):
+    friend_page_size = 25  # Maximum options in a Discord string select.
+
+
 _default = Client()
+_discord = DiscordClient()
 
 
 _active = ContextVar("command_client", default=None)
@@ -62,9 +67,10 @@ def using_client(client, language=None):
 
 
 def client_for(provider):
+    fallback = _discord if provider == "discord" else _default
     if has_app_context():
-        return current_app.extensions.get("channel_clients", {}).get(provider, _default)
-    return _default
+        return current_app.extensions.get("channel_clients", {}).get(provider, fallback)
+    return fallback
 
 
 def current_client():

@@ -1,6 +1,7 @@
 <section class="paper api-start">
   <h2>LINE · QQ · Discord</h2>
   <p>{{t('直接发送命令。QQ 群和 Discord 频道内先 @机器人。Discord 也可用斜杠命令，其他命令可填入 /jietng。')}}</p>
+  <p>{{t('Discord 频道内，查歌、随机选曲、版本曲目、指定区服的排名、帮助和公告公开显示。个人成绩、好友、投票结果和账号操作仅本人可见。标注私聊的命令也可以在频道内通过斜杠命令使用。')}}</p>
   <p>{{t('尖括号内必填，方括号内可选。输入时去掉括号，用空格分隔。')}}</p>
 </section>
 <section class="api-reference">
@@ -11,7 +12,7 @@
     <details class="endpoint" data-kind="{{item.kind}}" name="command" id="cmd-{{item.name}}">
       <summary class="setting"><b class="verb">{{item.name}}</b>
         <span>{{item.title}}{% if item.syntax and item.syntax!=item.name %}<code>{{item.syntax}}</code>{% endif %}</span>
-        {% if item.private %}<small>{{t('私聊')}}</small>{% elif item.platform %}<small>{{item.platform}}</small>{% endif %}
+        {% if item.private %}<small>LINE · QQ {{t('私聊')}}</small>{% elif item.platform %}<small>{{item.platform}}</small>{% endif %}
         {{glyph('arrow')}}
       </summary>
       <div class="stack">

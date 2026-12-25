@@ -13,7 +13,7 @@ from modules.commands.command_help import HELP_INDEX_WORDS, detect_missing_param
 from modules.commands.mention_parser import clean_message_text
 from modules.dbpool_manager import database_cursor
 from modules.platform import store
-from shared.channel_protocol import chat_command
+from shared.channel_protocol import chat_command, discord_public
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +179,11 @@ class Match:
     custom: bool = False
 
 
+def ephemeral(provider, data):
+    # Only the authenticated Discord adapter can guarantee a private channel response.
+    return provider == "discord" and data.get("ephemeral") is True
+
+
 def match(rules, data, language, *, player=False, provider="", preview=False):
     original = data.get("text", "") if isinstance(data.get("text"), str) else ""
     trigger = data.get("trigger")
@@ -236,6 +241,11 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
                     )
                     break
     name = {"help_index": "help", "b_records": "best50"}.get(name, name)
+    # A dashboard alias must never turn a public query into an account operation.
+    if provider == "discord" and data.get("public_only") and (
+        (button and not is_help) or (not button and not discord_public(original))
+    ):
+        return Match(name, original, False)
     rule = rules.get(name, DEFAULT)
     allowed = rule["enabled"] and rule["private" if scope == "user" else "group"]
     if scope != "user" and rule["mention"] and not data.get("mentioned"):
@@ -260,6 +270,7 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
         provider in {"discord", "qq"}
         and scope != "user"
         and name in {"settings", "bind", "export"}
+        and not ephemeral(provider, data)
         # Only the player gateway builds group-safe account actions.
         and not (name in {"bind", "settings"} and (player or custom))
     ):

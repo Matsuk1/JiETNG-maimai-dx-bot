@@ -208,3 +208,173 @@ def test_ocr_slash_can_use_sender_screenshot_or_explicit_upload(monkeypatch):
         assert reply.await_args.args[-1] is None
 
     asyncio.run(scenario())
+
+
+def interaction(uid=12):
+    guild = NS(name="Guild", icon=None)
+    return NS(user=NS(id=uid, display_name="Player", display_avatar=""), guild=guild, guild_id=111,
+              channel=NS(id=20, type=discord.ChannelType.text, name="general", guild=guild), id=51,
+              response=AsyncMock(), followup=AsyncMock(), edit_original_response=AsyncMock())
+
+
+def test_discord_slash_visibility_selected_before_deferral():
+    async def scenario():
+        client = Gateway()
+        try:
+            client.channel = NS(run=AsyncMock(return_value=("ok", None)), http=NS(close=AsyncMock()))
+            for name, args, public in [
+                ("help", (), True), ("filters", (), True), ("notice", (), True), ("info", ("L9",), True),
+                ("ver", ("PRiSM",), True), ("song", ("L9",), True), ("rand", ("14+",), True),
+                ("rank", ("jp",), True), ("rank", (), False), ("lv", ("13",), False),
+                ("friends", (), False), ("fr", ("12345654321",), False), ("sync", (), False),
+                ("settings", (), False), ("recent", (), False), ("b50", (), False), ("rcd", ("L9",), False),
+                ("jietng", ("export json",), False), ("jietng", ("!custom",), False),
+            ]:
+                ctx = interaction()
+                await client.routes.get_command(name).callback(ctx, *args)
+                ctx.response.defer.assert_awaited_once_with(ephemeral=not public, thinking=True)
+                assert ctx.followup.send.await_args.kwargs["ephemeral"] is not public
+                event = client.channel.run.await_args.args[0]
+                assert event["scope"] == "group" and event["conversation"] == "20"
+                assert event.get("ephemeral", False) is not public
+                assert event.get("public_only", False) is public
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())
+
+
+def test_discord_roster_and_recent_update_same_message():
+    from gateways.discord_client.interactions import result_card
+
+    async def scenario():
+        roster = [dict(name=f"Player {i}", rating=15000, friend_id=f"{i:015}") for i in range(25)]
+        for kind, rows in (("friends", roster), ("recent", [
+            dict(name="Test", score="100.0000%", ra=302, type="dx", difficulty="master", song_id="001234")
+        ])):
+            page = dict(type=kind, items=rows, page=1, pages=2)
+            channel = NS(run=AsyncMock(return_value=(dict(language="zh", messages=[dict(page, page=2)]), None)))
+            card = result_card(channel, "12", page, "zh")
+            assert len(card["view"].children[0].options) == len(rows)
+            assert "000000000000001" not in str(card["view"].to_components())
+            if kind == "recent":
+                assert "100.0000%" in card["embed"].fields[0].value
+            next_page = card["view"].children[-1]
+            await next_page.callback(interaction(13))
+            channel.run.assert_not_awaited()
+            ctx = interaction()
+            await next_page.callback(ctx)
+            ctx.response.defer.assert_awaited_once_with()
+            event, cmd = channel.run.await_args.args
+            assert cmd == kind + " 2" and event["ephemeral"]
+            assert ctx.edit_original_response.await_args.kwargs["view"].children[-1].disabled
+            ctx.followup.send.assert_not_awaited()
+            channel.run.return_value = ("Error", None)
+            await next_page.callback(ctx)
+            assert ctx.followup.send.await_args.kwargs["ephemeral"]
+            assert ctx.edit_original_response.await_count == 1
+
+    asyncio.run(scenario())
+
+
+def test_discord_song_selection_scores_and_announcements():
+    from unittest.mock import PropertyMock, patch
+
+    async def scenario():
+        channel = Channel("http://127.0.0.1:5000", "x" * 32)
+        try:
+            send = AsyncMock()
+            event = interaction()
+            source = envelope(event.user, event.channel, 112, True)
+            channel.post = AsyncMock(return_value=dict(language="zh", songs=[
+                dict(id="001234", title="Test", type="dx", artist="Artist")
+            ]))
+            await deliver(channel, source, "song Test", None, send)
+            select = send.await_args.kwargs["view"].children[0]
+            assert "Artist" in select.options[0].description
+            image = dict(type="image", url="https://test.invalid/song.jpg", action={"name": "record"}, song_id="001234")
+            channel.post.return_value = dict(language="zh", messages=[image])
+            other = interaction(37)
+            with patch.object(type(select), "values", new_callable=PropertyMock, return_value=["0"]):
+                await select.callback(other)
+            request = channel.post.await_args.args[1]
+            assert request["subject"] == "37" and request["ephemeral"] and request["action"]["name"] == "song"
+            details = other.followup.send.await_args.kwargs
+            assert details["ephemeral"] and details["embed"].image.url == image["url"]
+            await details["view"].children[0].callback(other)
+            request = channel.post.await_args.args[1]
+            assert request["subject"] == "37" and request["ephemeral"] and request["action"]["name"] == "record"
+
+            await deliver(channel, source, "rand 14+", None, send)
+            await send.await_args.kwargs["view"].children[-1].callback(other)
+            assert other.response.send_modal.await_args.args[0].command.default == "rand 14+"
+
+            channel.post.return_value = dict(language="zh", messages=[dict(type="image", url=image["url"])])
+            await deliver(channel, source, "b50 -lv 13+", None, send)
+            selector = send.await_args.kwargs["view"].children[0]
+            with patch.object(type(selector), "values", new_callable=PropertyMock, return_value=["ab50"]):
+                await selector.callback(event)
+            assert event.response.send_modal.await_args.args[0].command.default == "ab50 -lv 13+"
+
+            notice = dict(id="notice", content={"zh": "Vote"}, voting_enabled=True,
+                          button=dict(type="message", label={"zh": "查成绩"}, value="b50"))
+            channel.post.return_value = dict(language="zh", messages=[dict(type="notice", notice=notice)])
+            await deliver(channel, source, "notice", None, send)
+            buttons = send.await_args.kwargs["view"].children
+            assert len(buttons) == 3
+            await buttons[0].callback(other)
+            assert other.response.send_modal.await_args.args[0].command.default == "b50"
+        finally:
+            await channel.http.close()
+
+    asyncio.run(scenario())
+
+
+def test_ordinary_mention_requires_the_author_to_open_private_result():
+    async def scenario():
+        client = Gateway()
+        client._connection.user = NS(id=99)
+        client.channel = NS(run=AsyncMock(return_value=("secret", None)), http=NS(close=AsyncMock()))
+        try:
+            ctx = interaction()
+            room = ctx.channel
+            room.send = AsyncMock()
+            message = NS(content="<@99> friends", webhook_id=None, author=NS(id=12, bot=False, display_name="user",
+                         display_avatar=""), guild=ctx.guild, channel=room, id=1, attachments=[], stickers=[])
+            await client.on_message(message)
+            assert not room.send.await_args.args and list(room.send.await_args.kwargs) == ["view"]
+            button = room.send.await_args.kwargs["view"].children[0]
+            await button.callback(interaction(13))
+            client.channel.run.assert_not_awaited()
+            await button.callback(ctx)
+            assert client.channel.run.await_args.args[0]["ephemeral"]
+            assert ctx.followup.send.await_args.kwargs["ephemeral"]
+            assert ctx.followup.send.await_args.args == ("secret",)
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())
+
+
+def test_discord_sync_actions_and_ranking_embed():
+    from gateways.discord_client.interactions import send_cards
+
+    async def scenario():
+        send = AsyncMock()
+        channel = NS(run=AsyncMock(return_value=("ok", None)))
+        sync = dict(type="sync", update_time="2026-12-25", success=True, func_status={})
+        await send_cards(send, channel, dict(language="zh", messages=[sync]), "12")
+        buttons = send.await_args.kwargs["view"].children
+        assert [b.label for b in buttons] == ["B50", "最近游玩"]
+        await buttons[1].callback(interaction(45))
+        channel.run.assert_not_awaited()
+        ctx = interaction()
+        await buttons[1].callback(ctx)
+        assert channel.run.await_args.args[1] == "recent"
+        assert ctx.followup.send.await_args.kwargs["ephemeral"]
+        ranking = dict(type="ranking", region="jp", leaders=[dict(name="P", rank=1, rating=15000)], nearby=[])
+        await send_cards(send, channel, dict(language="zh", messages=[ranking]), "12")
+        assert "view" not in send.await_args.kwargs
+        assert "15000" in send.await_args.kwargs["embed"].description
+
+    asyncio.run(scenario())

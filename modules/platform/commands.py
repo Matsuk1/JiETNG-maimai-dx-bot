@@ -40,6 +40,7 @@ class Interaction:
     provider: str = ""
     has_target: bool = False
     action: dict | None = None
+    catalog_region: str | None = None
 
 
 @api.before_request
@@ -158,6 +159,10 @@ def invoke(provider):
                 abort(400)
     client = client_for(provider)
     account = accounts.by_identity(provider, subject)
+    # Keep the channel scope for operator rules, mention checks and audit records.
+    # The handlers need the audience of the *reply* to allow private operations.
+    audience = "user" if control.ephemeral(provider, data) else scope
+    public = provider == "discord" and scope != "user" and data.get("public_only") is True
     decision = None
     if control.active():
         language = preferred(provider, subject, account)
@@ -173,7 +178,7 @@ def invoke(provider):
         if decision.custom and decision.name in control.PLAYER and not target:
             from modules.platform.channels import execute
 
-            value = execute(provider, subject, decision.text, scope == "user", rules=rules, conversation=chat)
+            value = execute(provider, subject, decision.text, audience == "user", rules=rules, conversation=chat)
             if decision.name == "help":
                 items = [dict(type="help", topic="help_index")]
             else:
@@ -187,23 +192,28 @@ def invoke(provider):
         # Account operations must remain private even without dashboard logging.
         language = preferred(provider, subject, account)
         policy = control.match({}, data, language, provider=provider)
+        if not policy.allowed:
+            return jsonify(language=language, messages=[], suppressed=True)
         if policy.reply:
             return jsonify(language=language, messages=[dict(type="text", text=policy.reply)])
     text = chat_command(text)
-    if scope == "user" and not target and text.strip().lower().lstrip("/") in {"bind", "settings"}:
+    if audience == "user" and not target and text.strip().lower().lstrip("/") in {"bind", "settings"}:
         from modules.platform.channels import execute
         value = execute(provider, subject, text)
         return jsonify(language=value["language"], messages=[dict(type="text", text=value["text"])])
-    uid = (
-        account.user_id
-        if account
-        else "guest:" + sha256((provider + ":" + subject).encode()).hexdigest()[:40]
-    )
+    guest = "guest:" + sha256((provider + ":" + subject).encode()).hexdigest()[:40]
+    uid = account.user_id if account else guest
     language = preferred(provider, subject, account)
-    reply = replies.Reply(provider, subject, language, client, scope=scope)
+    reply = replies.Reply(provider, subject, language, client, scope=audience)
     if decision:
         reply.chat_event = (data, decision.name)
-    interaction = Interaction(uid, scope, reply, chat, text, provider=provider)
+    interaction = Interaction(uid, audience, reply, chat, text, provider=provider)
+    if public:
+        # Public catalog renders must not include the requester's saved background.
+        from modules.user_db import get_user_field
+
+        interaction.catalog_region = get_user_field(uid, "version") if account else None
+        interaction.user_id = guest
     if operation == "command":
         other = accounts.by_identity(provider, target) if target else None
         interaction.has_target = bool(target)
@@ -256,7 +266,7 @@ def invoke(provider):
         response = reply.take()
         for item in response["messages"]:
             if item.get("type") == "help":
-                policy = control.help_policy(rules if decision else {}, scope == "user")
+                policy = control.help_policy(rules if decision else {}, audience == "user")
                 if policy:
                     item["help_policy"] = policy
         return jsonify(response)

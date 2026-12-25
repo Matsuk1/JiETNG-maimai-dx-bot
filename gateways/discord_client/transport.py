@@ -60,6 +60,13 @@ class Channel:
                 if result.get("command") in ("bind", "settings"):
                     return dict(result, prompt=label(result["command"] + "_hint", result["language"])), None
                 return result["note"], result["url"]
+            if result.get("songs"):
+                return dict(language=result["language"], messages=[dict(type="search", items=result["songs"])]), None
+            if result.get("records"):
+                return dict(language=result["language"], messages=[dict(
+                    type="recent", items=result["records"], page=result["offset"] // 5 + 1,
+                    pages=(result["total"] + 4) // 5,
+                )]), None
             if result.get("command") == "help":
                 return command_link(result["language"])
             return result.get("text", ""), None
@@ -82,7 +89,8 @@ class Channel:
             action = await self.post("", dict(event, text="bind", private=event["scope"] == "user"))
             if action.get("url") or action.get("discord_bind"):
                 return dict(action, prompt=view(result)["text"]), None
-        if any(m["type"] in ("notice", "friends", "search") or m.get("topic") == "help_index"
+        if any(m["type"] in ("notice", "friends", "search", "songs", "image", "sync", "ranking", "export")
+               or m.get("topic") == "help_index"
                for m in result["messages"]):
-            return result, None
+            return dict(result, query=query), None
         return view(result)["text"], None

@@ -2692,8 +2692,74 @@ def test_chat_friend_page_reuses_roster_and_preserves_game_code(app, monkeypatch
     page = reply.call_args.args[2]
     assert (page["page"], page["pages"]) == (2, 4)
     assert page["items"] == roster[4:8]
+    from modules.clients import client_for
+    ctx.reply_token = SimpleNamespace(client=client_for("discord"))
+    ctx.text = "friends 1"
+    web_tasks.async_get_friend_list_task(ctx)
+    discord_page = reply.call_args.args[2]
+    assert discord_page["items"] == roster and discord_page["pages"] == 1
+    assert login.await_count == 1
     ctx.text = chat_command("fr " + page["items"][0]["friend_id"])
     scores = AsyncMock(return_value={})
     monkeypatch.setattr(web_tasks, "generate_friend_record", scores)
     web_tasks.async_generate_friend_record_task(ctx)
     scores.assert_awaited_once_with(uid, "000000000000005", "best50", "", "jp")
+
+
+@pytest.mark.parametrize("dashboard", ["0", "1"])
+def test_discord_ephemeral_audience_keeps_group_policy(app, monkeypatch, dashboard):
+    from unittest.mock import Mock
+
+    from modules.platform import commands, control, service
+
+    key = secrets.token_urlsafe(32)
+    monkeypatch.setenv("JIETNG_DISCORD_KEY", key)
+    monkeypatch.setenv("JIETNG_QQ_KEY", key)
+    monkeypatch.setenv("JIETNG_DASHBOARD", dashboard)
+    subject = str(secrets.randbelow(10**16) + 10**17)
+    account = accounts.verified_account("discord", subject)
+    rules = {}
+    monkeypatch.setattr(control, "config", lambda _: ("", rules))
+    monkeypatch.setattr(control, "record", Mock())
+    monkeypatch.setattr(control, "outgoing", Mock())
+    handler = Mock()
+    monkeypatch.setitem(commands.handlers, "command", handler)
+    client = create_app().test_client()
+
+    def run(text, provider="discord", path="/commands", **fields):
+        result = client.post("/internal/v3/channels/" + provider + path,
+                             headers={"Authorization": "Bearer " + key},
+                             json=dict(subject=subject, text=text, scope="group", conversation="123",
+                                       private=False, mentioned=True, **fields))
+        assert result.status_code == 200
+        return result.json
+
+    run("friends", ephemeral=True)
+    event = handler.call_args.args[0]
+    assert event.user_id == account.user_id and event.conversation == "123"
+    assert event.source_type == event.reply_token.scope == "user"
+    assert event.reply_token.client.friend_page_size == 25
+    run("export json", ephemeral=True)
+    assert handler.call_args.args[0].text == "export json"
+    handler.reset_mock()
+    for provider in ("qq", "discord"):
+        assert run("export json", provider, ephemeral=provider == "qq")["messages"]
+    assert run("b50", public_only=True)["suppressed"]
+    handler.assert_not_called()
+    run("info L9", public_only=True)
+    event = handler.call_args.args[0]
+    assert event.source_type == "group" and event.user_id.startswith("guest:")
+    handler.reset_mock()
+    monkeypatch.setattr(service, "summary", lambda p: dict(name="Name", label="Name", rating=100))
+    monkeypatch.setattr(service, "records", lambda p, kind: [
+        dict(name="Track", difficulty="master", score=100, ra=i) for i in range(13)
+    ])
+    assert run("recent", path="")["restricted"]
+    recent = run("recent 2", path="", ephemeral=True)
+    assert recent["offset"] == 5 and len(recent["records"]) == 5 and recent["total"] == 13
+    if dashboard == "1":
+        rules["friend_list"] = control.DEFAULT | dict(group=False)
+        assert run("friends", ephemeral=True)["suppressed"]
+        rules["best50"] = control.DEFAULT | dict(aliases=["info L9"])
+        assert run("info L9", public_only=True)["suppressed"]
+        handler.assert_not_called()
