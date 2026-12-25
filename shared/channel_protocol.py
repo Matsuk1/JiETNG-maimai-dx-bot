@@ -1,7 +1,7 @@
 """Wire values used by both independently packaged gateways and the core."""
 
 PLAYER_COMMANDS = frozenset({
-    "scores", "sync",
+    "sync",
     "b50", "recent", "song", "help", "bind", "settings",
 })
 SONG_ID_PATTERN = r"(?:[A-Za-z0-9_-]{6}|[0-9]{6}_[LR])"

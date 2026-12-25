@@ -3,7 +3,8 @@
   {% for gid,name,scope in grants %}
   <div class="entry">
     <span class="symbol">{{glyph('apps')}}</span>
-    <div class="entry-copy"><b>{{name}}</b><details><summary>{{t('权限范围')}} ({{scope.split()|length}})</summary>{% for key in scope.split() %}<small>{{t(scope_labels.get(key,key))}}</small>{% endfor %}</details></div>
+    {% set active_scopes = scope.split()|select('in', scope_labels)|list %}
+    <div class="entry-copy"><b>{{name}}</b><details><summary>{{t('权限范围')}} ({{active_scopes|length}})</summary>{% for key in active_scopes %}<small>{{t(scope_labels.get(key,key))}}</small>{% endfor %}</details></div>
     {{act('revoke',t('撤销'),gid,'danger',t('确认撤销此应用的授权？'))}}
   </div>
   {% endfor %}

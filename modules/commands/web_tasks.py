@@ -120,8 +120,14 @@ def async_get_friend_list_task(ctx):
     try:
         roster = GameFriends.for_chat(user_id)
         page = ctx.text.split()[-1]
+
+        def roster_page(rows):
+            size = getattr(getattr(reply_token, "client", None), "friend_page_size", 4)
+            return friends(user_id, get_friend_list_alt_text(user_id), rows,
+                           int(page) if page.isdecimal() else 1, size=size)
+
         if page.isdecimal() and (cached := roster.chat_roster()):
-            reply = friends(user_id, get_friend_list_alt_text(user_id), cached, int(page))
+            reply = roster_page(cached)
             return smart_reply(user_id, reply_token, reply, source_type=source_type)
         cookies = asyncio.run(login_to_maimai(sega_id, sega_pwd, ver=ver, aime=aime))
         if cookies == "RATE_LIMITED":
@@ -148,8 +154,7 @@ def async_get_friend_list_task(ctx):
             return
 
         roster.chat_roster(friend_list)
-        reply_msg = friends(user_id, get_friend_list_alt_text(user_id), friend_list,
-                            int(page) if page.isdecimal() else 1)
+        reply_msg = roster_page(friend_list)
         smart_reply(user_id, reply_token, reply_msg, source_type=source_type)
 
     except Exception as e:

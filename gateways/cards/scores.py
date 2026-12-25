@@ -129,7 +129,7 @@ def _generate_score_recognition_single_flex(result, locale=None):
     body_contents.extend(_break_sections(data.validation.get("break_detail") or {}, tr))
     validation_sections, footer = _validation_sections(data, tr)
     body_contents.extend(validation_sections)
-    bubble = standard_bubble(body_contents, "giga")
+    bubble = standard_bubble(body_contents, "giga", padding="18px")
     if footer:
         bubble["footer"] = footer
     return flex_message(
@@ -241,7 +241,7 @@ def _score_header(data: _ScoreData, tr):
             {
                 "type": "box",
                 "layout": "vertical",
-                "cornerRadius": "6px",
+                "cornerRadius": "999px",
                 "paddingTop": "2px",
                 "paddingBottom": "2px",
                 "paddingStart": "8px",
@@ -301,7 +301,7 @@ def _score_header(data: _ScoreData, tr):
         "paddingStart": "2px",
         "paddingEnd": "2px",
         "paddingTop": "2px",
-        "paddingBottom": "8px",
+        "paddingBottom": "13px",
         "contents": [
             {
                 "type": "text",

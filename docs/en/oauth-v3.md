@@ -23,7 +23,7 @@ Send these requests to `https://endpoint.jietng.org`. Use form encoding for toke
 
 The <a href="/player/api" target="_self">API reference</a> lists the scopes and parameters for each route. For example, request `records` to read `GET /api/v3/me/records?kind=b50`. Personal Import Tokens only work with `POST /api/v2/import/records`. Apps need `records.write` to submit JSON to `POST /api/v3/me/import`. This replaces player details and best scores for accounts in import mode.
 
-Use friends for game friends and recognition for screenshot uploads. AI recognition additionally needs recognition.ai. The catalog scope includes announcements. Chat controls are private to messaging gateways.
+Use friends for game friends and recognition for screenshot uploads. Supported modes are ocr, title, crop and manual. The catalog scope includes announcements. Chat controls are private to messaging gateways.
 
 ## Score groups and filters
 

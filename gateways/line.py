@@ -20,6 +20,7 @@ from .commands import core
 from .liff_auth import VerificationUnavailable, verify_liff_id_token
 from .liff_urls import account_url
 from .menus import menu_id
+from .recent_images import RecentImages, is_ocr
 
 line = Blueprint("line", __name__, template_folder="templates")
 log = logging.getLogger(__name__)
@@ -54,7 +55,8 @@ def auth():
 
 
 def send(path, **body):
-    response = requests.post(API + path, headers=auth(), json=body, timeout=(3, 12))
+    timeout = (1, 1) if path == "chat/loading/start" else (3, 12)
+    response = requests.post(API + path, headers=auth(), json=body, timeout=timeout)
     response.raise_for_status()
 
 
@@ -64,6 +66,7 @@ _lanes = [ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"line-{n}") for 
 _slots = threading.BoundedSemaphore(256)
 _lock = threading.Lock()
 _seen = OrderedDict()
+_screenshots = RecentImages()
 
 
 def remember(cache, key, value, ttl):
@@ -224,6 +227,16 @@ def process(event):
     msg = event.get("message") or {}
     if scope not in ("user", "group", "room"):
         return
+    if kind == "postback":
+        value = (event.get("postback") or {}).get("data", "")
+        if value == "draft:fr" or value.startswith("richmenu="):
+            return
+    if scope == "user" and USER.fullmatch(subject or "") and kind in ("message", "postback", "follow"):
+        media = kind == "message" and msg.get("type", "text") not in ("text", "location")
+        try:
+            send("chat/loading/start", chatId=subject, loadingSeconds=5 if media else 20)
+        except requests.RequestException:
+            log.debug("LINE loading indicator unavailable")
     if msg.get("markAsReadToken"):
         try:
             send("chat/markAsRead", markAsReadToken=msg["markAsReadToken"])
@@ -237,6 +250,15 @@ def process(event):
     payload = dict(subject=subject, scope=scope)
     if scope != "user":
         payload["conversation"] = src.get("groupId") or src.get("roomId")
+    chat = (scope, subject if scope == "user" else payload["conversation"])
+    timestamp = event.get("timestamp")
+    sent_at = timestamp / 1000 if isinstance(timestamp, int) else None
+    if kind == "unsend":
+        _screenshots.forget(chat, (event.get("unsend") or {}).get("messageId"))
+    if kind == "message" and msg.get("type") == "image" and chat[1]:
+        mid = msg.get("id")
+        if isinstance(mid, str) and re.fullmatch(r"[0-9]{1,64}", mid):
+            _screenshots.remember(chat, subject, mid, mid, sent_at=sent_at)
     extra = {}
     if os.getenv("JIETNG_DASHBOARD") == "1":
         if kind == "unsend":
@@ -270,8 +292,10 @@ def process(event):
         fields = parse_text(msg)
         if not fields or not fields["text"]:
             return
-        if re.fullmatch(r"/?ocr\s+-flex", fields["text"], re.I):
-            fields["text"] = fields["text"].lstrip("/").split()[0] + " -details"
+        if is_ocr(fields["text"]):
+            fields["text"] = re.sub(r"-flex$", "-details", fields["text"].lstrip("/"), flags=re.I)
+            if not fields["quote"] and not fields["target"]:
+                fields["quote"] = _screenshots.latest(chat, subject, sent_at=sent_at)
         if (
             not fields["target"]
             and not fields["quote"]
@@ -302,9 +326,6 @@ def process(event):
         operation = "nearby"
         payload.update(latitude=lat, longitude=lng)
     elif kind == "postback":
-        value = event["postback"]["data"]
-        if value == "draft:fr" or value.startswith("richmenu="):
-            return
         if value.startswith("player:"):
             if scope != "user":
                 return
@@ -353,12 +374,13 @@ def process(event):
             payload["conversation"] = src.get("groupId") or src.get("roomId")
     if not token and operation != "disconnect":
         return
-    if player and scope == "user" and len(player) <= 512:
+    if player and (scope == "user" or player == "settings") and len(player) <= 512:
         response = core(
             "channels/line",
             subject=subject,
             text=player,
-            private=True,
+            private=scope == "user",
+            **({"conversation": payload["conversation"]} if scope != "user" else {}),
             refresh_menu=kind == "follow",
             **(dict(extra, trigger=fields["text"]) if extra and kind == "message" else extra),
         )

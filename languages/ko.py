@@ -362,6 +362,7 @@ TEXTS = {
         'query_failed_title': '조회 실패',
         'recognition_failed_body': '기록을 인식하지 못했습니다. 결과 화면 전체가 선명하게 보이는 이미지로 다시 시도해 주세요.',
         'recognition_failed_title': '인식 실패',
+        'ocr_image_required_body': '결과 화면을 보낸 후 30초 안에 {command_text} 명령어를 보내세요.',
         'score_image_required_body': '기록 이미지에 {command_text} 명령어로 답장하세요.',
         'score_image_required_title': '기록 이미지 필요',
         'sega_id_immutable': '연동한 SEGA ID는 변경할 수 없습니다.',

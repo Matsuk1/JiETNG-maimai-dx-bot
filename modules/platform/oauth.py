@@ -20,7 +20,6 @@ SCOPES = {
     "records": "查询成绩和达成进度",
     "friends": "读取游戏好友列表和好友成绩",
     "recognition": "识别应用上传的成绩图片",
-    "recognition.ai": "将上传的成绩图片交给 AI 服务识别",
     "notices.vote": "代表你参与公告投票",
     "sync": "发起成绩同步",
     "catalog": "查询曲库和 NotesHub 谱面",
@@ -135,15 +134,16 @@ def authorize():
 
 
 def _issue(cur, client, pid, scope, grant=None):
-    if not review.permits(client, scope.split(), cur):
+    scope = " ".join(item for item in scope.split() if item in SCOPES)
+    if not scope or not review.permits(client, scope.split(), cur):
         return jsonify(error="invalid_grant"), 400
     access = secrets.token_urlsafe(40)
     refresh = secrets.token_urlsafe(40)
     if grant:
         cur.execute(
-            """UPDATE oauth_sessions SET access_hash=%s,refresh_hash=%s,expires=LEAST(UNIX_TIMESTAMP()+3600,refresh_expires)
+            """UPDATE oauth_sessions SET access_hash=%s,refresh_hash=%s,scope=%s,expires=LEAST(UNIX_TIMESTAMP()+3600,refresh_expires)
           WHERE grant_id=%s""",
-            (digest(access), digest(refresh), grant),
+            (digest(access), digest(refresh), scope, grant),
         )
         cur.execute("SELECT expires-UNIX_TIMESTAMP() FROM oauth_sessions WHERE grant_id=%s", (grant,))
         ttl = cur.fetchone()[0]
@@ -244,8 +244,6 @@ def me(resource, song_id=None):
     required = RESOURCES[resource][1].split()
     if resource == "me/progress" and request.args.get("format", "json") != "json":
         required.append("profile")
-    if resource == "recognition" and request.args.get("mode", "").strip() == "ai":
-        required.append("recognition.ai")
     auth = request.headers.get("Authorization", "").split()
     if len(auth) != 2 or auth[0].lower() != "bearer":
         return jsonify(error="invalid_token"), 401

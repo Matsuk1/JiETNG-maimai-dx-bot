@@ -511,15 +511,42 @@ def test_qq_help_one_public_link_and_friends_drafts(monkeypatch, lang):
         rows = first.kwargs["keyboard"]["content"]["rows"]
         assert len(rows) <= 5 and len(rows) == len(item["items"]) + 1
         bubble = render(item, lang)["contents"]
-        for row, target, line_row in zip(rows, item["items"], bubble["body"]["contents"][1:]):
+        for row, target, line_row in zip(rows, item["items"], bubble["body"]["contents"][::2]):
             [control] = row["buttons"]
             draft = "fr " + target["friend_id"]
             assert control["action"]["data"] == draft
             assert not control["action"]["enter"]
             assert target["friend_id"] not in control["render_data"]["label"]
-            assert line_row["action"]["fillInText"] == draft
-            assert line_row["action"]["inputOption"] == "openKeyboard"
+            assert line_row["contents"][1]["action"]["fillInText"] == draft
+            assert line_row["contents"][1]["action"]["inputOption"] == "openKeyboard"
             seen.append(target["friend_id"])
         assert [b["action"]["data"] for b in rows[-1]["buttons"]] == [
             f"friends {p}" for p in (page-1,page+1) if 1 <= p <= 4]
     assert seen == [f["friend_id"] for f in roster]
+
+
+def test_qq_recent_screenshot_does_not_override_quotes(monkeypatch):
+    monkeypatch.setattr(qq, "_recent_images", OrderedDict())
+    now = 100
+    monkeypatch.setattr(qq.time, "monotonic", lambda: now)
+    key = (False, "room", "sender")
+    url = "https://gchat.qpic.cn/a"
+    qq.attachment(dict(attachments=[dict(content_type="image/png", url=url)]), key, "m", "")
+    now += 30
+    assert qq.attachment({}, key, "x", "ocr -details") == url
+    assert not qq.attachment({}, (False, "room", "other"), "x", "ocr")
+    assert not qq.attachment({}, key, "x", "crop")
+    assert not qq.attachment(dict(message_reference=dict(message_id="other")), key, "x", "ocr")
+    now += 0.1
+    assert not qq.attachment({}, key, "x", "ocr")
+    assert qq.attachment(dict(message_reference=dict(message_id="m")), key, "x", "ocr") == url
+
+
+def test_qq_public_settings_never_expose_a_ticket():
+    from gateways import qq_ui
+    base = "https://jietng.org"
+    data = dict(command="settings", text="settings", language="zh", origin=base, url=base+"/player/settings")
+    reply = qq_ui.player(data, False, "requester")
+    action = reply["buttons"][0][0]["action"]
+    assert action["data"] == data["url"] and action["permission"]["specify_user_ids"] == ["requester"]
+    assert "ticket" not in str(qq_ui.player(dict(data, url=data["url"]+"?ticket=private"), False, "requester"))

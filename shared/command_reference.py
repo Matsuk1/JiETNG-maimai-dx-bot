@@ -8,7 +8,6 @@ GROUPS = {
             ("recent", "recent", "最近游玩|最近遊玩|プレイ履歴|최근 플레이|Recent plays"),
             ("song_record", "rcd Last Samurai", "单曲成绩|單曲成績|曲別スコア|곡별 기록|Song scores"),
             ("level_records", "rcds 14+ 2", "等级成绩|等級成績|レベル別スコア|레벨별 기록|Scores by level"),
-            ("scores", "scores", "成绩摘要|成績摘要|スコア概要|기록 요약|Score summary"),
             ("export", "export json", "导出成绩|匯出成績|スコアを書き出す|기록 내보내기|Export scores"),
         ],
     ),
@@ -54,7 +53,7 @@ GROUPS = {
             (
                 "score_recognition",
                 "ocr",
-                "回复成绩截图|回覆成績截圖|リザルト画像に返信|결과 이미지에 답장|Reply to a score image",
+                "识别成绩截图|辨識成績截圖|リザルト画像を読み取る|기록 이미지 인식|Read a score screenshot",
             ),
             (
                 "score_recognition",
@@ -112,8 +111,6 @@ SPECS = {
     "friends": "[page]",
     "fr": "<friend> [kind] [options]",
     "rank": "[region]",
-    "help": "[command]",
-    "vote": "<id> <choice>",
 }
 EXAMPLES = {
     "rank": ("rank jp", "rank intl"),
@@ -125,16 +122,13 @@ EXAMPLES = {
     "bpm": ("bpm 120-180 2",),
     "fr": ("fr 12345654321 b50 -lv 13+",),
     "rand": ("rand", "rand 13.6"),
-    "help": ("help filters", "help prog"),
+    "help": ("filters -help", "prog -help", "rand -help"),
     "export": ("export xml",),
-    "vote": ("vote 123 oppose",),
 }
 EXTRA = {
     "account": [
         ("help", "help", "命令介绍|指令介紹|コマンド一覧|명령어 안내|Command reference"),
-        ("vote", "vote 123 support", "公告投票|公告投票|お知らせの投票|공지 투표|Vote on a notice"),
     ],
-    "tools": [("fix", "fix-ocr", "手动校正|手動校正|手動修正|수동 수정|Manual correction")],
 }
 PARAMETERS = {
     "level": "等级或定数。13 对应 13.0–13.5，13+ 对应 13.6–13.9，小数精确匹配|等級或定數。13 對應 13.0–13.5，13+ 對應 13.6–13.9，小數精確比對|13 は 13.0–13.5、13+ は 13.6–13.9、小数は定数の完全一致|13은 13.0–13.5, 13+는 13.6–13.9, 소수는 상수 일치|13 covers 13.0–13.5, 13+ covers 13.6–13.9. Decimals match an exact constant",
@@ -149,9 +143,7 @@ PARAMETERS = {
     "version": "版本名，PLUS 写作 +|版本名，PLUS 寫作 +|バージョン名。PLUS は +|버전명, PLUS는 +|Release name. Use + for PLUS",
     "min": "BPM 单值或区间下限|BPM 單值或區間下限|指定 BPM または下限|BPM 단일 값 또는 하한|Exact BPM or lower bound",
     "max": "BPM 上限，使用连字符连接|BPM 上限，使用連字號連接|BPM 上限。ハイフンで連結|BPM 상한, 하이픈으로 연결|Upper BPM bound, separated by a hyphen",
-    "id": "替换为投票中的公告 ID|換成投票中的公告 ID|投票受付中のお知らせ ID|투표 진행 중인 공지 ID|Replace with an open notice ID",
     "region": "默认使用绑定区服|預設使用綁定區服|既定は連携中の地域|기본은 연동 지역|Defaults to the linked region",
-    "command": "省略显示完整帮助|省略顯示完整幫助|省略時は全体ガイド|생략 시 전체 도움말|Omit for the full guide",
     "-details": "附加判定详情|附加判定詳情|判定詳細を表示|판정 세부 정보 표시|Include judgement details",
 }
 VALUES = {
@@ -159,18 +151,17 @@ VALUES = {
     "goal": "s s+ ss ss+ sss sss+ fc fc+ ap ap+ fdx fdx+",
     "plate": "極=FC 将=SSS 神=AP 舞舞=FDX",
     "format": "json xml",
-    "choice": "support oppose",
     "region": "jp intl",
     "constant": "1.0–15.0",
 }
 NOTES = {
+    "help": "单独发送 help 打开命令指南。在命令后加 -help 查看用法。|單獨傳送 help 開啟指令指南。在指令後加 -help 查看用法。|help でガイドを開きます。コマンドの末尾に -help を付けると使い方を確認できます。|help로 안내를 열거나 명령어 뒤에 -help를 붙여 사용법을 확인하세요.|Send help to open the guide. Append -help to a command to see its usage.",
     "recent": "每页 5 条，页码 1–10|每頁 5 筆，頁碼 1–10|1 ページ 5 件、1–10 ページ|페이지당 5개, 1–10페이지|5 plays per page, pages 1–10",
     "prog": "14 sss -uc 包含低于 SSS 和未玩过的谱面。|14 sss -uc 包含低於 SSS 和未玩過的譜面。|14 sss -uc は SSS 未満と未プレイの譜面を表示。|14 sss -uc는 SSS 미만 및 미플레이 채보를 표시합니다.|14 sss -uc includes charts below SSS and unplayed charts.",
     "plate": "真極 -up 只列出尚未游玩的目标谱面。|真極 -up 只列出尚未遊玩的目標譜面。|真極 -up は対象の未プレイ譜面のみ表示。|真極 -up는 미플레이 대상 채보만 표시합니다.|真極 -up lists only unplayed charts for this plate.",
     "rcds": "查看个人成绩。查询全部谱面请用 lv。|查看個人成績。查詢全部譜面請用 lv。|個人スコアを表示。譜面一覧は lv。|개인 기록 조회. 전체 채보는 lv 사용.|Personal scores. Use lv for the chart list.",
     "rand": "省略等级时从当前区服随机选曲。|省略等級時從目前區服隨機選曲。|省略時は現在の地域からランダムに選曲。|생략 시 현재 지역에서 무작위 선택.|Omit the level to draw from all songs in this region.",
-    "ocr": "LINE、QQ 回复自己的成绩截图。Discord 使用 /ocr 并附图。|LINE、QQ 回覆自己的成績截圖。Discord 使用 /ocr 並附圖。|LINE・QQ は自分の画像に返信。Discord は /ocr に添付。|LINE·QQ는 본인 이미지에 답장, Discord는 /ocr에 첨부.|Reply to your own screenshot on LINE or QQ. Attach it to /ocr on Discord.",
-    "fix-ocr": "编辑识别结果中的模板，保留曲名、达成率和五行判定，整段发送。|編輯辨識結果的範本，保留曲名、達成率與五行判定，整段傳送。|認識結果のテンプレートを編集し、曲名・達成率・判定 5 行をまとめて送信。|인식 결과 양식의 곡명, 달성률, 판정 5줄을 함께 전송하세요.|Edit the recognition template. Send the title, achievement and five judgement lines together.",
+    "ocr": "先发成绩截图，30 秒内在同一会话发送 ocr。默认识别自己最近发的图，也可以直接回复截图或在 Discord 的 /ocr 中附图。|先傳成績截圖，30 秒內在同一對話傳送 ocr。預設辨識自己最近傳的圖，也可以直接回覆截圖或在 Discord 的 /ocr 中附圖。|リザルト画像を送信し、30 秒以内に同じチャットで ocr を送ると、自分の直近の画像を読み取ります。画像への返信や Discord の /ocr への添付も可能です。|결과 화면을 보낸 뒤 30초 안에 같은 채팅에서 ocr을 보내면 본인의 마지막 이미지를 인식합니다. 이미지에 답장하거나 Discord /ocr에 첨부할 수도 있습니다.|Send ocr in the same chat within 30 seconds of posting your screenshot. It uses your latest image. You can also reply to a screenshot or attach one to /ocr on Discord.",
     "bind": "LINE 请私聊。Discord 频道使用 /bind，回复仅本人可见。QQ 群内 @机器人发送 bind，点击本人专属按钮，按官网提示回到原群确认。|LINE 請使用私訊。Discord 頻道使用 /bind，回覆僅本人可見。在 QQ 群 @機器人傳送 bind，點選專屬按鈕，再依官網指示回到原群確認。|LINE は個別チャットで送信します。Discord の /bind の返信は本人だけに表示されます。QQ グループでは Bot をメンションして bind を送り、専用ボタンからサイトを開いて元のグループで認証します。|LINE은 개인 채팅을 이용하세요. Discord 채널의 /bind 응답은 본인만 볼 수 있습니다. QQ 그룹에서는 봇을 멘션해 bind를 보내고 전용 버튼으로 웹사이트를 연 후 같은 그룹에서 인증하세요.|Use a DM on LINE. In Discord channels, /bind replies privately. In a QQ group, mention the bot with bind, open your personal button and follow the site instructions to confirm in that group.",
     "settings": "打开账号设置，更换或解除游戏绑定。|開啟帳號設定，更換或解除遊戲綁定。|アカウント設定でゲーム連携を変更・解除。|계정 설정에서 게임 연동 변경 또는 해제.|Open account settings to change or remove the game link.",
     "calc": "音符数量须为非负整数。四个值时省略 TOUCH。|音符數量須為非負整數。四個值時省略 TOUCH。|各ノーツ数は非負整数。4 個の場合は TOUCH を省略。|노트 수는 음이 아닌 정수. 값이 4개면 TOUCH 생략.|Use nonnegative note counts. With four values, TOUCH is omitted.",

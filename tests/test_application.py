@@ -155,6 +155,16 @@ def test_signed_events_reach_the_correct_queue(app, message, lane, name):
         )
 
 
+def test_line_ocr_immediately_after_photo(app, monkeypatch):
+    monkeypatch.setattr(line, "_screenshots", line.RecentImages())
+    webhook(app, dict(type="message", message=dict(type="image", id="456")))
+    webhook(app, text_message("/ocr -details"))
+    _, args, _, _ = workers.image_queries.queue.get_nowait()
+    workers.image_queries.queue.task_done()
+    assert args[1:] == ("ocr", "456", True)
+    assert [call.args[0] for call in line.send.call_args_list] == ["chat/loading/start"] * 2
+
+
 def test_plugin_session_precedes_slash_commands(app, monkeypatch):
     monkeypatch.setattr(events, "smart_reply", Mock())
     events.dispatch_plugin_session.return_value = "plugin"
@@ -372,7 +382,7 @@ def test_line_location_limits_results_and_marks_read(app, monkeypatch):
             },
         },
     )
-    line.send.assert_called_once_with("chat/markAsRead", markAsReadToken="read")
+    line.send.assert_called_with("chat/markAsRead", markAsReadToken="read")
     events.nearby.assert_called_once_with("Ufixture", "nearby", list(range(35)))
     assert events.smart_reply.call_args.args[2] == "stores"
 
@@ -389,7 +399,7 @@ def test_follow_and_unfollow_keep_account_menu_in_sync(app, monkeypatch):
     webhook(app, {"type": "follow", "follow": {"isUnblocked": False}})
     channels.refresh_menu.assert_called_once_with("Ufixture", "line")
     channels.execute.assert_called_once_with("line", "Ufixture", "refreshmenu", True)
-    line.send.assert_called_once_with(
+    line.send.assert_called_with(
         "message/reply", replyToken="reply", messages=[{"type": "text", "text": "JiETNG へようこそ"}]
     )
     webhook(app, {"type": "unfollow"})
@@ -427,7 +437,7 @@ def test_default_handler_marks_other_messages_read(app):
             },
         },
     )
-    line.send.assert_called_once_with("chat/markAsRead", markAsReadToken="read")
+    line.send.assert_called_with("chat/markAsRead", markAsReadToken="read")
     assert not workers.task_tracking["queued"]
 
 

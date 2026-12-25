@@ -193,6 +193,7 @@ TEXTS["main"] = {
     'query_failed_title': '検索に失敗しました',
     'recognition_failed_body': 'スコアを読み取れませんでした。リザルト画面全体が鮮明に写った画像でお試しください。',
     'recognition_failed_title': '認識に失敗しました',
+    'ocr_image_required_body': 'リザルト画像を送信し、30 秒以内に {command_text} を送ってください。',
     'score_image_required_body': 'リザルト画像に返信して {command_text} を送信してください。',
     'score_image_required_title': 'リザルト画像が必要です',
     'sega_id_immutable': 'SEGA ID を変更することはできません。',

@@ -23,7 +23,7 @@ MORE = {
 }
 NOTES = {
     "account": "在账号设置中可更换或解除游戏绑定。|在帳號設定中可更換或解除遊戲綁定。|アカウント設定でゲーム連携の変更・解除ができます。|계정 설정에서 게임 연동을 변경하거나 해제할 수 있어요.|Change or remove your game link in account settings.",
-    "tools": "回复截图发送 ocr。需要校正时，编辑识别结果中的 fix-ocr 再发送。|回覆截圖傳送 ocr。需要校正時，編輯辨識結果中的 fix-ocr 再傳送。|画像に ocr と返信。修正するには認識結果の fix-ocr を編集して送信します。|스크린샷에 ocr로 답장하세요. 수정하려면 결과의 fix-ocr를 편집해 보내세요.|Reply to a screenshot with ocr. To correct a result, edit and send its fix-ocr command.",
+    "tools": "发送截图后 30 秒内发送 ocr，或回复截图发送 ocr。|傳送截圖後 30 秒內傳送 ocr，或回覆截圖傳送 ocr。|画像の送信後 30 秒以内に ocr を送るか、画像に ocr と返信してください。|이미지를 보낸 후 30초 안에 ocr을 보내거나 이미지에 ocr로 답장하세요.|Send ocr within 30 seconds of the screenshot, or reply to it with ocr.",
     "social": "点击好友即可填入 fr 和好友码。|點選好友即可填入 fr 和好友碼。|フレンドを選ぶと fr とフレンドコードが入力されます。|친구를 선택하면 fr과 친구 코드가 입력됩니다.|Select a friend to fill in fr and their friend code.",
 }
 INDEX = {topic: key for key, (_, items) in GROUPS.items() for topic, *_ in items}
@@ -161,7 +161,7 @@ def command_help_message(help_key, locale=None, policy=None):
         visible = []
         seen = set()
         for cmd, raw, desc in items:
-            if cmd in ("export", "scores") and key != cmd:
+            if cmd == "export" and key != cmd:
                 continue
             if key != group and cmd != key:
                 continue
@@ -209,7 +209,7 @@ def command_help_message(help_key, locale=None, policy=None):
             refs = {
                 "account": ("settings",),
                 "social": ("friend_rcd", "friend_list"),
-                "tools": ("score_recognition", "fix"),
+                "tools": ("score_recognition",),
                 "lists": ("level_rank_progress", "plate"),
             }
             if hint in NOTES and not any(policy.get(k) for k in refs.get(hint, ())):

@@ -5,14 +5,14 @@ import logging
 from modules.clients import Client
 from modules.clients.line.delivery import deliver
 from modules.clients.line.identity import recipient
-from modules.clients.line.profile import download_line_message_content, resolve_nickname, show_loading
+from modules.clients.line.profile import download_line_message_content, resolve_nickname
 from modules.i18n import get_user_language
 from modules.user_manager import can_open_settings
 
 
 class LineClient(Client):
     attachment = staticmethod(download_line_message_content)
-    loading = staticmethod(show_loading)
+    friend_page_size = 49  # Seven swipeable groups, below the carousel payload limit.
 
     def valid_attachment(self, attachment):
         return attachment.isdecimal() and len(attachment) <= 64

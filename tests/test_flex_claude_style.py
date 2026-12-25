@@ -313,3 +313,39 @@ def test_song_navigation_is_one_row_and_vote_actions_have_no_empty_footer():
     notice = notices.generate_notice_flex(dict(content="Test", voting_enabled=True, id="news"), "zh")
     assert "footer" not in notice["contents"]
     assert len(notice["contents"]["body"]["contents"][-1]["contents"]) == 2
+
+
+def test_original_result_and_friend_card_layouts():
+    from gateways.cards.render import render
+    from shared.catalog import language_codes
+
+    for lang in language_codes():
+        for success in (True, False):
+            result = render(dict(type="sync", update_time="12:34", elapsed_time=1.25,
+                                 func_status={"Best Records": success}, success=success, timezone=9,
+                                 tips=[dict(type="tip", text={lang: "Test tip"})]), lang)["contents"]
+            assert result["size"] == "mega" and result["body"]["paddingAll"] == "18px"
+            header, metrics, *rest = result["body"]["contents"]
+            assert header["paddingBottom"] == "11px" and header["contents"][0]["size"] == "lg"
+            update, divider, elapsed = metrics["contents"][0]["contents"]
+            assert "(UTC+9)" in update["contents"][0]["text"]
+            assert update["contents"][1]["text"] == "12:34" and divider["type"] == "separator"
+            assert elapsed["contents"][1]["text"] == "1.25s"
+            assert elapsed["contents"][1]["color"] == (layout.COLOR_SUCCESS if success else layout.COLOR_DANGER)
+            assert len(rest) == (1 if success else 3) and "Test tip" in str(rest[-1])
+
+        ocr = render(dict(type="recognition", items=[dict(parsed=dict(title="Demo", achievement=100))]), lang)
+        assert ocr["contents"]["body"]["paddingAll"] == "18px"
+        assert ocr["contents"]["body"]["contents"][0]["paddingBottom"] == "13px"
+
+        roster = [dict(name="Player", rating=15000, friend_id=f"{i:015}") for i in range(13)]
+        cards = render(dict(type="friends", items=roster, title="Friends"), lang)["contents"]
+        assert cards["type"] == "carousel"
+        assert [len(c["body"]["contents"][::2]) for c in cards["contents"]] == [7, 6]
+        for card in cards["contents"]:
+            assert card["size"] == "mega" and card["body"]["paddingAll"] == "16px"
+            assert card["header"]["contents"][-1]["width"] == "32px"
+            assert "Rating: 15000" in str(card)
+        assert [v["fillInText"] for v in walk(cards) if "fillInText" in v] == [
+            "fr " + row["friend_id"] for row in roster
+        ]

@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from flask import abort, jsonify, request
 
 from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT
+from .recent_images import OCR_WINDOW, is_ocr
 
 log = logging.getLogger(__name__)
 API = "https://api.sgroup.qq.com/v2/"
@@ -160,6 +161,7 @@ IMAGE_HOSTS = {
 }
 IMAGE_LIMIT = SCREENSHOT_LIMIT
 _recent_images = OrderedDict()
+_QUOTE_TTL = 180
 _IMAGE_COMMAND = re.compile(SCREENSHOT_COMMAND, re.I)
 
 
@@ -209,13 +211,22 @@ def attachment(d, identity, mid, command):
             if url.startswith("//"):
                 url = "https:" + url
             key = (*identity, mid)
-            _recent_images[key] = (now + 180, url)
+            if key in _recent_images:
+                return _recent_images[key][1] if not command or _IMAGE_COMMAND.fullmatch(command) else None
+            _recent_images[key] = (now + _QUOTE_TTL, url)
             _recent_images.move_to_end(key)
             if len(_recent_images) > 128:
                 _recent_images.popitem(last=False)
             return url if not command or _IMAGE_COMMAND.fullmatch(command) else None
         if isinstance(quoted, str) and _IMAGE_COMMAND.fullmatch(command):
             return _recent_images.get((*identity, quoted), (0, None))[1]
+        # Explicit replies retain their existing three-minute window.
+        if not ref and not files and is_ocr(command):
+            for key, (expiry, url) in reversed(_recent_images.items()):
+                if now - (expiry - _QUOTE_TTL) > OCR_WINDOW:
+                    break
+                if key[:-1] == identity:
+                    return url
     return None
 
 

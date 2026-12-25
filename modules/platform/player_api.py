@@ -384,7 +384,6 @@ def calculate(p, args):
 
 def recognize(p, args):
     from modules.application import SCORE_RECOGNITION_API_MAX_IMAGE_BYTES as maximum
-    from modules.commands.command_config import can_use_command
     from modules.commands.command_parsers import parse_fix_record_command
     from modules.images.recognition import generate_score_recognition_picture
     from modules.messages.results import recognition
@@ -393,11 +392,7 @@ def recognize(p, args):
     from modules.score_recognition.results import expand_score_recognition_calc_variants
 
     mode = args["mode"]
-    if mode == "ai" and not can_use_command(p.uid, "ai-rec"):
-        return jsonify(error="access_denied"), 403
     store.limit("ocr:" + p.id, 5, 60)
-    if mode == "ai":
-        store.limit("ai-rec:" + p.id, 2, 60)
     if mode == "manual":
         request.max_content_length = 8192
         body = request.get_json(silent=True)
@@ -436,9 +431,7 @@ def recognize(p, args):
                 return image_response(
                     recognizer.build_score_crop_preview_image(data, ver=p.region, **image_settings(p))
                 )
-            if mode == "ai":
-                result = recognizer.recognize_score_with_ai(data, ver=p.region)
-            elif mode == "title":
+            if mode == "title":
                 result = recognizer.recognize_score_image_bytes(data, fields=("main_title",), ver=p.region)
                 return jsonify(title=(result.get("parsed") or {}).get("title"))
             else:

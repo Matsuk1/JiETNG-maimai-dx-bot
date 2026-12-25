@@ -196,6 +196,7 @@ TEXTS["main"] = {
     'query_failed_title': '查詢失敗',
     'recognition_failed_body': '無法辨識成績。請使用清晰、完整的成績截圖再試。',
     'recognition_failed_title': '識別失敗',
+    'ocr_image_required_body': '請先傳送成績截圖，再於 30 秒內傳送 {command_text}。',
     'score_image_required_body': '請回復一張成績圖并發送 {command_text}。',
     'score_image_required_title': '缺少成績圖',
     'sega_id_immutable': '無法更改 SEGA ID。',

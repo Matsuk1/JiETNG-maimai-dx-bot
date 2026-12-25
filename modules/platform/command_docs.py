@@ -45,7 +45,7 @@ def reference(lang, spec):
                     name="filters",
                     kind=section,
                     title=label("filters", lang),
-                    syntax="help filters",
+                    syntax="filters -help",
                     filters=options,
                     examples=["b50 -lv 13+ -diff mas -scr 100", "b50 -ra 300 320 -pg 2"],
                     notes=[label("chart_mode", lang), label("exceptions", lang)],
@@ -73,15 +73,13 @@ def reference(lang, spec):
                 if arg == "options":
                     desc = label("filters", lang) + " · b50"
                 params.append((arg, desc, VALUES.get(arg, ""), start == "<"))
-            if name == "fix-ocr":
-                examples = []
 
             entries[name] = dict(
                 name=name,
                 kind=section,
                 title=tr(caption),
                 syntax=(name + " " + syntax).strip(),
-                private=name in {"fr", "friends", "export", "settings"},
+                private=name in {"fr", "friends", "export"},
                 group_title=tr(title) if section == "line" else "",
                 examples=examples,
                 notes=list(filter(None, notes)),

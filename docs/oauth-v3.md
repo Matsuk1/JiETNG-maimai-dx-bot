@@ -33,7 +33,7 @@
 | GET | /api/v3/songs/{song_id}/charts | catalog | 区服谱面与 NotesHub 元数据 |
 | GET | /api/v3/calculate | catalog | 判定和 Rating 计算 |
 | GET | /api/v3/ranking | profile | 玩家排名 |
-| POST | /api/v3/recognition | recognition | 上传 image 识别或裁剪，AI 模式另需 recognition.ai |
+| POST | /api/v3/recognition | recognition | 支持 ocr、title、crop 和 manual 四种模式 |
 | GET | /api/v3/notices | catalog | 查看已发布的公告 |
 | POST | /api/v3/notices/vote | notices.vote | 提交投票 |
 

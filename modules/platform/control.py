@@ -49,12 +49,11 @@ COMMANDS = {
     "vote": ("公告投票", ""),
     "song": ("曲库搜索", "song {arg}"),
     "recent": ("最近成绩", "recent {arg}"),
-    "scores": ("成绩摘要", "scores"),
     "refreshmenu": ("刷新菜单", "refreshmenu"),
     **{mode: (aliases[0].upper(), aliases[0] + " {arg}") for aliases, mode in RANK_COMMANDS.items()},
 }
 RANKS = {alias: mode for aliases, mode in RANK_COMMANDS.items() for alias in aliases}
-PLAYER = {"bind", "settings", "song", "recent", "scores", "help"}
+PLAYER = {"bind", "settings", "song", "recent", "help"}
 DEFAULT = dict(
     enabled=True,
     private=True,
@@ -261,8 +260,8 @@ def match(rules, data, language, *, player=False, provider="", preview=False):
         provider in {"discord", "qq"}
         and scope != "user"
         and name in {"settings", "bind", "export"}
-        # Only the player gateway can deliver a requester-scoped bind action.
-        and not (name == "bind" and (player or custom))
+        # Only the player gateway builds group-safe account actions.
+        and not (name in {"bind", "settings"} and (player or custom))
     ):
         from modules.platform.locale import translate
 
@@ -275,7 +274,7 @@ def help_policy(rules, private):
     """Expose only the effective public trigger, never the operator's full rule."""
     result = {}
     if not private:
-        for key in ("friend_rcd", "settings", "recent", "scores", "song", "refreshmenu",
+        for key in ("friend_rcd", "recent", "song", "refreshmenu",
                     "bind", "export"):
             result[key] = {"hidden": True}
     for key, rule in rules.items():

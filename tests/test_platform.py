@@ -172,7 +172,12 @@ def test_oauth_flow(app, monkeypatch):
             data=dict(client_id=client, grant_type="refresh_token", refresh_token=t["refresh_token"]),
         )
 
+    assert "recognition.ai" not in c.get("/.well-known/oauth-authorization-server").json["scopes_supported"]
+    assert c.get("/oauth/authorize", query_string=dict(q, scope="recognition.ai")).status_code == 400
+    store.change("UPDATE oauth_sessions SET scope=CONCAT(scope,' recognition.ai') WHERE client_id=%s", (client,))
     next_token = refresh(token).json
+    assert set(next_token["scope"].split()) == {"profile", "catalog"}
+    assert "recognition.ai" not in store.one("SELECT scope FROM oauth_sessions WHERE client_id=%s", (client,))[0]
     assert me(next_token).status_code == 200 and me(token).status_code == 401
     assert refresh(token).status_code == 400 and me(next_token).status_code == 401
     from modules.platform import review
@@ -1910,7 +1915,7 @@ def test_oauth_catalogue_and_modes(app,monkeypatch):
             assert [part["id"] for part in info["noteshub"]] == [side]
         assert get("calculate?song_id=000008").status_code == 200
     assert get("ranking").status_code==200
-    assert c.post("/api/v3/recognition?mode=ai%20",headers=headers).status_code==403
+    assert c.post("/api/v3/recognition?mode=ai%20",headers=headers).status_code==400
     assert c.post("/api/v3/recognition",headers=headers,data={"image":(BytesIO(b"bad"),"x.png")}).status_code==400
     monkeypatch.setattr(notice_manager,"get_all_notices",lambda:[dict(id="notice1",content="sample",voting_enabled=True,secret="no")])
     assert "secret" not in get("notices").text
@@ -2540,6 +2545,11 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
     assert len(CHAT_RANKS) == 11 and "unknown" not in CHAT_RANKS
     menus = []
     for provider, subject in subjects.items():
+        settings = channels.execute(provider, subject, "settings", private=False, conversation="chat")
+        path = "/account/discord?to=settings" if provider == "discord" else "/player/settings"
+        assert settings["url"] == settings["origin"] + path
+        assert subject not in settings["url"]
+        assert not control.match({}, dict(scope="group", text="settings"), "zh", player=True, provider=provider).reply
         menu = channels.execute(provider, subject, "help")["text"]
         menus.append(menu)
         assert not any(word in menu.split() for word in ("login", "link", "unbind", "rebind", "nearby"))
@@ -2600,6 +2610,7 @@ def test_discord_channel_binding_respects_group_policy(app, monkeypatch, dashboa
         assert run("bind")["suppressed"]
         assert run("!connect", "/commands")["player"]["discord_bind"]["url"].endswith("?to=bind")
         rules.clear()
+    assert run("settings")["url"].endswith("/account/discord?to=settings")
     for cmd in ("settings", "export json"):
         assert control.match({}, dict(payload, text=cmd), "zh", provider="discord").reply
     assert not control.match({}, dict(payload, text="bind"), "zh", provider="qq", player=True).reply

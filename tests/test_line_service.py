@@ -361,7 +361,9 @@ def test_line_sync_shortcuts_and_song_detail(client, monkeypatch):
     execute.assert_called_once_with(
         line.core, "line", operation="action", subject=UID, scope="user", action=dict(name="song", song_id="abc123")
     )
-    line.send.assert_called_once()
+    assert [c.args[0] for c in line.send.call_args_list] == [
+        "chat/loading/start", "chat/loading/start", "chat/loading/start", "message/reply"
+    ]
 
 
 @pytest.mark.parametrize("lang", ["zh", "zh-tw", "ja", "ko", "en"])
@@ -512,3 +514,61 @@ def test_line_rank_aliases_and_options_reach_core(client, monkeypatch):
                                   type="message", message=dict(type="text", text=text)))
                 assert core.call_args.args == ("channels/line/commands",)
                 assert core.call_args.kwargs["text"] == text
+
+
+def test_line_loading_fails_open_and_drafts_stay_silent(client, monkeypatch):
+    calls = []
+
+    def deliver(path, **payload):
+        calls.append(path)
+        if path == "chat/loading/start":
+            raise line.requests.Timeout()
+
+    def execute(*args, **payload):
+        calls.append("core")
+        return dict(messages=[dict(type="text", text="OK")])
+
+    monkeypatch.setattr(line, "send", deliver)
+    monkeypatch.setattr(line.commands, "execute", execute)
+    event = dict(source=dict(type="user", userId=UID), replyToken="test")
+    for value in ("draft:fr", "richmenu=input", "richmenu=extra"):
+        line.process(dict(event, type="postback", postback=dict(data=value)))
+    assert not calls
+    line.process(dict(event, type="message", message=dict(text="rand -help")))
+    assert calls == ["chat/loading/start", "core", "message/reply"]
+
+
+def test_line_ocr_context_and_unsend(client, monkeypatch):
+    monkeypatch.setattr(line, "_screenshots", line.RecentImages())
+    execute = Mock(return_value=dict(messages=[]))
+    monkeypatch.setattr(line.commands, "execute", execute)
+    event = dict(type="message", source=dict(type="group", groupId="A", userId=UID), replyToken="test")
+    line.process(dict(event, timestamp=5000, message=dict(type="image", id="100")))
+    line.process(dict(event, timestamp=6000, message=dict(type="image", id="200")))
+
+    def query(stamp=36000, uid=UID, chat="A", **kw):
+        line.process(dict(event, timestamp=stamp, source=dict(type="group", groupId=chat, userId=uid),
+                          message=dict(type="text", text="/ocr -details", **kw)))
+        return execute.call_args.kwargs["quote"]
+
+    assert query(uid=TARGET) is None and query(chat="B") is None
+    assert query(quotedMessageId="100") == "100"
+    assert query() == "200"
+    assert query(36001) is None
+    line.process(dict(event, type="unsend", unsend=dict(messageId="200")))
+    assert query() is None
+    line.send.assert_not_called()
+
+
+def test_line_group_settings_is_a_reusable_liff_action(client, monkeypatch):
+    monkeypatch.setenv("LIFF_ID", "test-id")
+    result = dict(command="settings", language="zh", origin="https://jietng.org",
+                  url="https://jietng.org/player/settings", text="Settings")
+    call = Mock(return_value=Mock(json=lambda: result))
+    monkeypatch.setattr(line, "core", call)
+    event = dict(type="message", source=dict(type="group", groupId="A", userId=UID),
+                 replyToken="test", message=dict(text="settings"))
+    line.process(event)
+    assert not call.call_args.kwargs["private"] and call.call_args.kwargs["conversation"] == "A"
+    result = str(line.send.call_args.kwargs["messages"])
+    assert "https://liff.line.me/test-id/?action=settings" in result and UID not in result

@@ -67,7 +67,7 @@
     <div class="stack">
       <p>{{t('offset 从 0 开始。每次加上 limit，达到 total 时停止。默认每页 100 条，最多 500 条。')}}</p>
       <p>{{t('每个应用对每份档案每 60 秒最多请求 120 次。以下限制按档案叠加计算。')}}</p>
-      {% for key,rate in [('PNG / Base64','5 / 30 s'),('sync','2 / 60 s'),('records.write','3 / 60 s'),('recognition','5 / 60 s'),('recognition.ai','2 / 60 s'),('notices.vote','5 / 60 s')] %}
+      {% for key,rate in [('PNG / Base64','5 / 30 s'),('sync','2 / 60 s'),('records.write','3 / 60 s'),('recognition','5 / 60 s'),('notices.vote','5 / 60 s')] %}
         <div class="row"><code>{{key}}</code><small>{{rate}}</small></div>
       {% endfor %}
     </div>

@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 
 from gateways import plain
+from gateways.recent_images import is_ocr
 from shared.catalog import select_text
 from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
 from shared.chat_guide import command_link, label
@@ -260,6 +261,8 @@ def install(tree, gateway):
         guild = ctx.guild or (gateway.get_guild(ctx.guild_id) if ctx.guild_id else None)
         event = envelope(ctx.user, ctx.channel, ctx.id, True, guild)
 
+        if attachment is None and is_ocr(command):
+            attachment = gateway.screenshots.latest(ctx.channel.id, ctx.user.id)
         await private_reply(ctx, gateway.channel, event, command, attachment)
 
     def description(name):
@@ -300,7 +303,7 @@ def install(tree, gateway):
         await respond(ctx, "help filters")
 
     @tree.command(name="ocr", description=description("ocr"))
-    async def recognize(ctx: discord.Interaction, image: discord.Attachment):
+    async def recognize(ctx: discord.Interaction, image: discord.Attachment | None = None):
         await respond(ctx, "ocr", image)
 
     @tree.command(name="jietng", description=description("jietng"))

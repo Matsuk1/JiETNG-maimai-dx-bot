@@ -23,7 +23,7 @@
 
 <a href="/player/api" target="_self">API ドキュメント</a>で各権限とパラメーターを確認できます。たとえば `records` で `GET /api/v3/me/records?kind=b50` を取得できます。個人用の Import Token は `POST /api/v2/import/records` 専用です。アプリでインポートする場合は `records.write` の許可を得て `POST /api/v3/me/import` に JSON を送ります。インポートモードのプレイヤー情報とベストスコアが置き換わります。
 
-ゲーム内フレンドには friends、画像認識には recognition が必要です。AI 処理には recognition.ai も必要です。お知らせは catalog で取得できます。チャット操作は各プラットフォーム専用です。
+ゲーム内フレンドには friends、画像認識には recognition が必要です。ocr・title・crop・manual を利用できます。お知らせは catalog で取得できます。チャット操作は各プラットフォーム専用です。
 
 ## スコアグループと絞り込み
 

@@ -51,8 +51,10 @@ def test_line_rejects_unverified_request_and_forwards_signed_batches(client, mon
         return base64.b64encode(hmac.digest(b"secret", b, "sha256")).decode()
 
     assert send(body, sig(body)).status_code == 200
-    assert post.call_args_list[0].kwargs["json"]["private"] is True
-    assert post.call_args_list[1].kwargs["json"]["replyToken"] == "test"
+    loading = "https://api.line.me/v2/bot/chat/loading/start"
+    assert post.call_args_list[0].args[0] == loading
+    assert post.call_args_list[1].kwargs["json"]["private"] is True
+    assert post.call_args_list[2].kwargs["json"]["replyToken"] == "test"
     mixed = json.loads(body)
     for cmd in ("ap50", "b50"):
         mixed["events"].append(dict(mixed["events"][0], message={"text": cmd}, replyToken=cmd))
@@ -60,12 +62,15 @@ def test_line_rejects_unverified_request_and_forwards_signed_batches(client, mon
     post.reset_mock()
     assert send(batch, sig(batch)).status_code == 200
     assert [c.args[0] for c in post.call_args_list] == [
+        loading,
         "http://core/internal/v3/channels/line",
         "https://api.line.me/v2/bot/message/reply",
+        loading,
         "http://core/internal/v3/channels/line/commands",
+        loading,
         "http://core/internal/v3/channels/line/commands",
     ]
-    for c in post.call_args_list[2:]:
+    for c in post.call_args_list[3:]:
         assert "replyToken" not in c.kwargs["json"]
         assert "events" not in c.kwargs["json"]
         assert "X-Line-Signature" not in c.kwargs["headers"]
@@ -167,7 +172,7 @@ def test_line_menu_command_and_help_stay_in_gateway(client, monkeypatch):
         core.reset_mock()
         line.process(dict(event, type="message", message={"text": command}))
         core.assert_called_once_with("channels/line", subject=uid, text="refreshmenu", private=True, refresh_menu=True)
-    line.send.assert_not_called()
+    assert [c.args[0] for c in line.send.call_args_list] == ["chat/loading/start"] * 3
     line.process(dict(event, type="postback", postback={"data": "help refreshmenu"}))
     assert core.call_args.args == ("channels/line",)
     assert core.call_args.kwargs["text"] == "refreshmenu"

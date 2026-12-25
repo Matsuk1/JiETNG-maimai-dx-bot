@@ -26,16 +26,21 @@ def test_account_buttons_are_liff_uri_actions():
     }
     assert start[1]["data"] == "notice"
     assert profile[0]["uri"].endswith("?action=settings")
-    assert [a.get("data") for a in profile] == [None, "friends", "player:help", "notice"]
+    assert [a.get("data") for a in profile] == [None, "friends", None, "notice"]
+    from shared.chat_guide import command_link
+    for lang in setup.LANGUAGES:
+        for page in ("start", "profile"):
+            action = setup.page_actions(lang, page, liff_id)[2]
+            assert action["type"] == "uri" and action["uri"] == command_link(lang)[1]
+            assert "data" not in action
 
 
 def test_query_actions_prefill_only_the_prefix():
     actions = _setup_module().page_actions("zh", "extra", "sample")
-    assert [a.get("fillInText") for a in actions] == ["song ", "rcd ", None, "prog ", "plate ", "ocr"]
+    assert [a.get("fillInText") for a in actions] == ["song ", "rcd ", "rand ", "prog ", "plate ", "ocr"]
     for action in actions:
-        if action["data"] != "rand":
-            assert action["data"] == "richmenu=input"
-            assert action["inputOption"] == "openKeyboard"
+        assert action["data"] == "richmenu=input"
+        assert action["inputOption"] == "openKeyboard"
 
 
 def test_score_menu_buttons_run_directly_without_chat_commands():

@@ -61,7 +61,7 @@ def describe(m, lang):
         if m["topic"] in ("best", "b_records"):
             return label("charts", lang) + "\n" + " · ".join(CHAT_RANKS) + "\n\n" + filter_text(lang)
         if m["topic"] == "score_recognition":
-            return "ocr [-details]"
+            return "ocr [-details]\n" + localized(NOTES["ocr"])
         return tr(language_catalog("command_help." + m["topic"])) or HELP
     if kind == "status":
         return m["title"] + "\n" + m["text"]

@@ -41,13 +41,12 @@ class Channel:
         head = query.partition(" ")[0].lower()
         if head == "nearby":
             return HELP, None
-        if not image and (
+        if not image and not query.lower().endswith("-help") and (
             head
             in {
                 "settings",
                 "bind",
                 "song",
-                "scores",
                 "recent",
             }
             or query.lower() == "help"

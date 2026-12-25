@@ -148,7 +148,7 @@ NOTES = {
     "me/friends": "用 friends[].key 获取好友成绩。timestamp 是缓存时间，单位为 Unix 秒。",
     "calculate": "song_id、constant、notes 三选一。定数返回 [达成率, Rating]，其余返回判定分值。",
     "ranking": "leaders 为榜首玩家，nearby 为当前玩家附近的排名。is_user 标记本人。",
-    "recognition": "上传 image 文件。needs_correction 表示需要校正。title 只返回曲名，crop 返回图片，ai 还需 recognition.ai。",
+    "recognition": "上传 image 文件。needs_correction 表示需要校正。title 只返回曲名，crop 返回图片，manual 接受 JSON 校正数据。",
     "notices": "仅 voting_enabled 为 true 时可以使用该公告的 id 投票。",
     "notices/vote": "用公告列表中的 id 替换 notice_id。support 表示支持，oppose 表示反对。",
 }

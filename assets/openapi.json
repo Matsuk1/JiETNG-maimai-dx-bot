@@ -19,7 +19,6 @@
               "records": "查询成绩和达成进度",
               "friends": "读取游戏好友列表和好友成绩",
               "recognition": "识别应用上传的成绩图片",
-              "recognition.ai": "将上传的成绩图片交给 AI 服务识别",
               "notices.vote": "代表你参与公告投票",
               "sync": "发起成绩同步",
               "catalog": "查询曲库和 NotesHub 谱面",
@@ -2883,7 +2882,6 @@
               "type": "string",
               "enum": [
                 "ocr",
-                "ai",
                 "title",
                 "crop",
                 "manual"
@@ -3086,7 +3084,7 @@
         },
         "requestBody": {
           "required": true,
-          "description": "multipart 的 image 或手动 JSON correction。AI 另需 recognition.ai。",
+          "description": "multipart 的 image 或手动 JSON correction。",
           "content": {
             "multipart/form-data": {
               "schema": {
@@ -3120,7 +3118,7 @@
             }
           }
         },
-        "x-usage": "上传 image 文件。needs_correction 表示需要校正。title 只返回曲名，crop 返回图片，ai 还需 recognition.ai。",
+        "x-usage": "上传 image 文件。needs_correction 表示需要校正。title 只返回曲名，crop 返回图片，manual 接受 JSON 校正数据。",
         "x-requests": [
           {
             "url": "/api/v3/recognition?mode=ocr&format=json",

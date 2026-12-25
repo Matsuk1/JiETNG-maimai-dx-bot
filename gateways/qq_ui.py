@@ -71,6 +71,12 @@ def player(data, private, subject=None):
                      or url.startswith(origin + "/account/qq/link?lang=") and "&group=1#" in url)):
             reply["buttons"] = [[button(binding["label"], url, url=True, owner=subject)]]
             reply["heading"] = data.get("prompt") or hint
+    elif (not private and subject and command == "settings"
+          and data.get("origin", "").startswith("https://")
+          and data.get("url") == data["origin"] + "/player/settings"):
+        reply["buttons"] = [[button(labels[0], data["url"], url=True, owner=subject)]]
+        reply["heading"] = hint
+        reply["text"] = labels[0] + "\n" + data["url"]
     elif data.get("url"):
         if not private:
             return {"text": "", "images": []}

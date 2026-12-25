@@ -51,6 +51,7 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
         and image is None and not target
         and not (provider == "qq" and cmd == "b50" and not re.fullmatch(r"b50 [0-9]{1,2}", text, re.I))
         and len(text) <= 512
+        and not text.lower().endswith("-help")
         and not (cmd == "help" and " " in text)
     ):
         response = core(

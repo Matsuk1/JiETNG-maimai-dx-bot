@@ -148,7 +148,7 @@ def help_docs_footer(locale=None, *, commands=False):
     }
 
 
-def standard_bubble(contents, size="mega"):
+def standard_bubble(contents, size="mega", *, padding=None):
     return {
         "type": "bubble",
         "size": size,
@@ -156,7 +156,7 @@ def standard_bubble(contents, size="mega"):
             "type": "box",
             "layout": "vertical",
             "spacing": "none",
-            "paddingAll": "12px" if size == "kilo" else "14px",
+            "paddingAll": padding or ("12px" if size == "kilo" else "14px"),
             "backgroundColor": COLOR_SURFACE,
             "contents": contents,
         },
@@ -202,7 +202,7 @@ def standard_header_box(title, subtitle=None, accent=COLOR_BRAND, title_color=CO
     }
 
 
-def standard_product_header(title, subtitle=None, accent=COLOR_BRAND):
+def standard_product_header(title, subtitle=None, accent=COLOR_BRAND, *, padding_bottom="6px"):
     """Sparse editorial header shared by user-facing command and help cards."""
     heading = {
         "type": "box",
@@ -211,7 +211,7 @@ def standard_product_header(title, subtitle=None, accent=COLOR_BRAND):
         "paddingStart": "2px",
         "paddingEnd": "2px",
         "paddingTop": "2px",
-        "paddingBottom": "6px",
+        "paddingBottom": padding_bottom,
         "contents": [
             flex_text(title, size="lg", color=COLOR_TEXT_PRIMARY, weight="bold"),
         ],

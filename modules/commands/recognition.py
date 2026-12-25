@@ -227,7 +227,7 @@ def handle_recognize_command(event, cleaned_text: str) -> bool:
             status(
                 language_catalog("main.score_image_required_title"),
                 format_catalog(
-                    "main.score_image_required_body",
+                    "main.ocr_image_required_body" if command == "ocr" else "main.score_image_required_body",
                     command_text=command_text,
                 ),
                 user_id,

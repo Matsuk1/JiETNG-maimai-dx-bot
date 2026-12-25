@@ -7,6 +7,7 @@ import re
 import discord
 from discord import app_commands
 
+from ..recent_images import RecentImages, is_ocr
 from .interactions import Translator, deliver, envelope, install
 from .transport import Channel
 
@@ -18,6 +19,7 @@ class Gateway(discord.Client):
         intents = discord.Intents.none()
         intents.guilds = intents.guild_messages = intents.dm_messages = True
         super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none(), max_messages=None)
+        self.screenshots = RecentImages()
         self.routes = app_commands.CommandTree(self)
         install(self.routes, self)
         self.channel = None
@@ -72,8 +74,10 @@ class Gateway(discord.Client):
             return
         event = envelope(message.author, message.channel, message.id, bool(count), message.guild)
         command = text.strip()
+        attachment = next(iter(message.attachments), None)
+        if attachment and attachment.content_type in {"image/jpeg", "image/png", "image/webp"}:
+            self.screenshots.remember(message.channel.id, message.author.id, message.id, attachment)
         if not command and (message.attachments or message.stickers):
-            attachment = next(iter(message.attachments), None)
             kind = "sticker" if message.stickers else "file"
             image = None
             if attachment:
@@ -89,16 +93,25 @@ class Gateway(discord.Client):
                             pass
             await self.channel.post("/event", dict(event, text=f"[{kind}]"), image)
             return
+        if not attachment and is_ocr(command):
+            if message.reference:
+                source = message.reference.resolved
+                if (isinstance(source, discord.Message) and source.author.id == message.author.id
+                        and source.channel.id == message.channel.id):
+                    attachment = next(iter(source.attachments), None)
+            else:
+                attachment = self.screenshots.latest(message.channel.id, message.author.id)
         async with message.channel.typing():
             await deliver(
                 self.channel,
                 event,
                 command or "help",
-                next(iter(message.attachments), None),
+                attachment,
                 message.channel.send,
             )
 
     async def on_raw_message_delete(self, event):
+        self.screenshots.forget(event.channel_id, event.message_id)
         if self.user:
             await self.channel.post(
                 "/event",

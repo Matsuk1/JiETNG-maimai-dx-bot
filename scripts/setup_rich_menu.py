@@ -120,18 +120,20 @@ def liff_uri_action(label: str, liff_id: str, action: str) -> dict:
 
 def page_actions(lang: str, page: str, liff_id: str) -> list[dict]:
     commands = {
-        "recent": "player:recent", "help": "player:help",
-        "best": "help best", "random": "rand",
+        "recent": "player:recent",
+        "best": "help best",
     }
     actions = []
     for key in PAGE_ITEMS[page]:
         label = LABELS[lang].get(key, key.upper())
         if key in ("settings", "bind"):
             action = liff_uri_action(label, liff_id, key)
-        elif key in ("song", "record", "prog", "plate", "ocr"):
+        elif key == "help":
+            action = {"type": "uri", "label": label, "uri": f"https://jietng.org/{lang}/guide/commands"}
+        elif key in ("song", "record", "random", "prog", "plate", "ocr"):
             # Keyboard-only postbacks use the same silent channel as tab switches.
             action = command_action(label, "richmenu=input")
-            prefix = {"record": "rcd ", "ocr": "ocr"}.get(key, key + " ")
+            prefix = {"record": "rcd ", "random": "rand ", "ocr": "ocr"}.get(key, key + " ")
             action.update(inputOption="openKeyboard", fillInText=prefix)
         else:
             action = command_action(label, commands.get(key, key))

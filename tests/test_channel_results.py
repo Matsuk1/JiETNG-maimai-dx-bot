@@ -250,3 +250,22 @@ def test_unbound_sega_action_is_not_an_authentication_failure(monkeypatch, lang)
     action = reply["contents"]["body"]["contents"][-1]["action"]
     assert action["type"] == "uri" and action["uri"] == "https://liff.line.me/fixture/?action=bind"
     assert "prompt" not in text.sega_auth_error()
+
+
+@pytest.mark.parametrize("lang", ["zh", "zh-tw", "ja", "ko", "en"])
+def test_command_guide_matches_public_actions(lang):
+    import json
+    from pathlib import Path
+    from modules.platform.command_docs import reference
+    from modules.platform.control import COMMANDS, identify
+    from shared.channel_protocol import PLAYER_COMMANDS
+
+    spec = json.loads(Path("assets/openapi.json").read_text(encoding="utf-8"))
+    entries = {item["name"]: item for item in reference(lang, spec)}
+    assert not {"scores", "vote", "fix-ocr", "unknown", "crop"} & entries.keys()
+    assert "scores" not in PLAYER_COMMANDS and "scores" not in COMMANDS
+    assert "30" in entries["ocr"]["notes"][0]
+    assert not entries["settings"]["private"]
+    assert "rand -help" in entries["help"]["examples"]
+    assert identify("rand -help") == ("random_song", True)
+    assert identify("filters -help") == ("filters", True)

@@ -31,7 +31,7 @@ COPY = {
     "more": ("更多命令", "更多指令", "コマンドを見る", "더 보기", "All commands"),
     "error": ("操作未完成", "操作未完成", "処理できません", "작업 실패", "Action incomplete"),
 }
-ACTIONS = {**ACCOUNT_ALIASES, "scores": "b50", "maimai update": "sync"}
+ACTIONS = {**ACCOUNT_ALIASES, "maimai update": "sync"}
 
 
 def command(event):
@@ -46,6 +46,8 @@ def command(event):
     else:
         return None
     text = raw.strip().lstrip("/").lower()
+    if text.endswith("-help"):
+        return None  # Let the common command dispatcher resolve the topic.
     if text in ACTIONS:
         return ACTIONS[text]
     if re.fullmatch(

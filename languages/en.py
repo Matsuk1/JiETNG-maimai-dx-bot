@@ -221,6 +221,7 @@ TEXTS["main"] = {
     'query_failed_title': 'Query Failed',
     'recognition_failed_body': 'Couldn’t read the score. Try again with a clear screenshot of the full results screen.',
     'recognition_failed_title': 'Recognition Failed',
+    'ocr_image_required_body': 'Send a score screenshot, then send {command_text} within 30 seconds.',
     'score_image_required_body': 'Reply to a score image with {command_text}.',
     'score_image_required_title': 'Score Image Required',
     'sega_id_immutable': 'You cannot change the SEGA ID.',

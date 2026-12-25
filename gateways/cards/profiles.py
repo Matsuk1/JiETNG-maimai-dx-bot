@@ -24,6 +24,7 @@ from .layout import (
     help_filter_row,
     metric_card,
     metric_grid,
+    round_icon_action,
     section_title,
     standard_bubble,
     standard_header_box,
@@ -269,10 +270,31 @@ def generate_update_result_flex(
     failed_statuses = {func_name: status for func_name, status in func_status.items() if not status}
     tz_str = format_timezone_string(timezone)
     accent = COLOR_SUCCESS if success else COLOR_DANGER
-    title = select_text(texts['title_success'] if success else texts['title_error'], language=lang)
     body_contents = [
-        flex_text(title, size="md", color=accent, weight="bold"),
-        flex_text(f"{update_time} {tz_str} · {elapsed_str}", size="xs", color=COLOR_TEXT_SECONDARY, margin="sm"),
+        standard_product_header(
+            select_text(texts['title_success'] if success else texts['title_error'], language=lang),
+            "JiETNG",
+            accent=accent,
+            padding_bottom="11px",
+        ),
+        {
+            "type": "box",
+            "layout": "vertical",
+            "spacing": "sm",
+            "contents": metric_grid(
+                [
+                    metric_card(
+                        f"{select_text(texts['update_time_label'], language=lang)} {tz_str}",
+                        update_time,
+                    ),
+                    metric_card(
+                        select_text(texts['elapsed_time_label'], language=lang),
+                        elapsed_str,
+                        value_color=accent,
+                    ),
+                ]
+            ),
+        },
     ]
     if failed_statuses:
         failed_rows = []
@@ -295,7 +317,7 @@ def generate_update_result_flex(
     body_contents.extend(tip_ad_boxes(lang, tips))
 
     alt_text = texts['alt_text_success'] if success else texts['alt_text_error']
-    bubble = standard_bubble(body_contents, "mega" if failed_statuses or tips else "kilo")
+    bubble = standard_bubble(body_contents, padding="18px")
     return flex_message(
         alt_text=select_text(alt_text, language=lang),
         contents=bubble,
@@ -420,20 +442,38 @@ def generate_ranking_flex(locale, top5, nearby_entries=None, ver="jp"):
 def generate_friend_buttons(locale, alt_text, friend_list, *, page=1, pages=1):
     if not friend_list:
         return friend_error(locale)
-    title = f"{alt_text} · {page}/{pages}" if pages > 1 else alt_text
-    rows = [flex_text(title, size="md", weight="bold")]
-    for friend in friend_list:
-        draft = f'fr {friend["friend_id"]}'
-        rows.append(dict(
-            type="box", layout="horizontal", alignItems="center", spacing="sm", paddingAll="10px",
-            backgroundColor="#F5F6F7", cornerRadius="8px", margin="sm",
-            action=dict(type="postback", data="draft:fr", inputOption="openKeyboard", fillInText=draft),
-            contents=[
-                dict(flex_text(friend["name"], weight="bold"), flex=1),
-                dict(flex_text(str(friend["rating"]), color=COLOR_BRAND_STRONG), flex=0),
-                dict(flex_text("›", color=COLOR_TEXT_MUTED), flex=0),
-            ],
+    count = len(friend_list)
+    size = 10 if count <= 10 else 8 if 14 < count <= 16 else 9 if 17 <= count <= 18 else 7
+    bubbles = []
+    for offset in range(0, count, size):
+        group = friend_list[offset:offset + size]
+        rows = []
+        for friend in group:
+            if rows:
+                rows.append(dict(type="separator", margin="sm"))
+            draft = dict(type="postback", data="draft:fr", inputOption="openKeyboard",
+                         fillInText=f'fr {friend["friend_id"]}')
+            rows.append(dict(
+                type="box", layout="horizontal", spacing="md", margin="md" if rows else "none",
+                contents=[
+                    dict(type="box", layout="vertical", flex=3, contents=[
+                        dict(type="text", text=friend["name"], size="sm", weight="bold",
+                             wrap=True, maxLines=2),
+                        dict(type="text", text=f'Rating: {friend["rating"]}', size="xs",
+                             color=COLOR_TEXT_MUTED, margin="xs"),
+                    ]),
+                    round_icon_action("→", draft),
+                ],
+            ))
+        subtitle = f"Page {len(bubbles)+1}/{(count + size - 1)//size} · {len(group)} friends"
+        header = standard_header_box(alt_text, subtitle)
+        header.update(paddingStart="20px", paddingEnd="20px", paddingTop="18px")
+        header["contents"].append(dict(
+            type="box", layout="vertical", width="32px", height="3px", margin="md",
+            cornerRadius="2px", backgroundColor=COLOR_BRAND, contents=[dict(type="filler")],
         ))
+        bubbles.append(dict(type="bubble", size="mega", header=header,
+                            body=dict(type="box", layout="vertical", contents=rows, paddingAll="16px")))
     if pages > 1:
         rows.append(dict(type="box", layout="horizontal", spacing="sm", margin="sm", contents=[
             dict(type="button", style="secondary", height="sm",
@@ -441,7 +481,8 @@ def generate_friend_buttons(locale, alt_text, friend_list, *, page=1, pages=1):
             for target, label in ((page - 1, f"← {page-1}"), (page + 1, f"{page+1} →"))
             if 1 <= target <= pages
         ]))
-    return flex_message(alt_text=title, contents=standard_bubble(rows, "kilo"))
+    content = bubbles[0] if len(bubbles) == 1 else dict(type="carousel", contents=bubbles)
+    return flex_message(alt_text=alt_text, contents=content)
 
 
 def generate_bot_status_flex(

@@ -229,6 +229,11 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
                 url = service.base_url() + "/account/qq/link?lang=" + lang + "&group=1#" + ticket
             label = t("账号设置" if has_game else "绑定账号")
             return output(t("当前会话不支持按钮，请在私聊中发送 bind。"), qq_bind=dict(label=label, url=url))
+        if not private and cmd == "settings" and provider in {"line", "qq"}:
+            # Public destination only. The browser authenticates whoever opens it.
+            url = service.base_url() + "/player/settings"
+            note = t("账号设置")
+            return output(note + "\n" + url, url=url, note=note)
         if not private:
             return output(t("请在私聊中操作"), restricted=True)
         if cmd == "bind" and not account:
@@ -263,7 +268,7 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         if info["label"] == "主档案":
             info["label"] = t("主档案")
         summary = f'{info["name"]} · {p.region.upper()}  /  Rating {info["rating"] or "—"}'
-        if cmd in ("b50", "recent", "scores"):
+        if cmd in ("b50", "recent"):
             rows = service.records(p, "recent" if cmd == "recent" else "b50")[:50]
             lines = [
                 f'{i}. {r["name"][:42]} [{r["difficulty"][:3]}] {r["score"]} +{r["ra"]}'

@@ -185,3 +185,26 @@ def test_discord_result_selection_is_private_and_owner_only():
         assert ctx.followup.send.await_args.kwargs["ephemeral"]
 
     asyncio.run(scenario())
+
+
+def test_ocr_slash_can_use_sender_screenshot_or_explicit_upload(monkeypatch):
+    async def scenario():
+        client = Gateway()
+        handler = client.routes.get_command("ocr")
+        assert not handler.parameters[0].required
+        user = NS(id=12, display_name="sender", display_avatar="")
+        room = NS(id=13, type=discord.ChannelType.private)
+        ctx = NS(user=user, guild=None, guild_id=None, channel=room, id=1, response=AsyncMock())
+        reply = AsyncMock()
+        monkeypatch.setattr("gateways.discord_client.interactions.private_reply", reply)
+        client.screenshots.remember(room.id, user.id, 1, "mine")
+        client.screenshots.remember(room.id, 22, 2, "other")
+        await handler.callback(ctx)
+        assert reply.await_args.args[-1] == "mine"
+        await handler.callback(ctx, "explicit")
+        assert reply.await_args.args[-1] == "explicit"
+        client.screenshots.forget(room.id, 1)
+        await handler.callback(ctx)
+        assert reply.await_args.args[-1] is None
+
+    asyncio.run(scenario())

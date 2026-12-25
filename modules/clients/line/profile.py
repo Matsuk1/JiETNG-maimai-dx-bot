@@ -23,15 +23,6 @@ def download_line_message_content(message_id: str) -> bytes:
             raise InvalidScoreImageError("LINE image exceeds the 20 MiB limit") from exc
 
 
-def show_loading(user_id):
-    try:
-        subject = recipient(user_id)
-        if subject:
-            deliver("loading", subject=subject)
-    except Exception as exc:
-        logger.debug("Unable to show loading indicator: %s", exc)
-
-
 def resolve_nickname(user_id, use_cache=True):
     stored_nick = get_user_field(user_id, 'nickname')
     if use_cache and stored_nick:
