@@ -26,7 +26,7 @@ RANK_COMMANDS = {
 # Short public spellings for menus. All API and chat aliases remain accepted.
 CHAT_RANKS = {
     min((word for word in words if word.isascii()), key=len): mode
-    for words, mode in RANK_COMMANDS.items()
+    for words, mode in RANK_COMMANDS.items() if mode != "unknown"
 }
 
 # Public name, core policy key, example argument, localized label key.
@@ -48,7 +48,7 @@ CHAT_COMMANDS = (
     ("plate", "plate", "真極", "姓名框进度"),
     ("rank", "ranking", "", "排名"),
     ("friends", "friend_list", "", "游戏好友"),
-    ("fr", "friend_rcd", "1 b50", "好友成绩"),
+    ("fr", "friend_rcd", "12345654321", "好友成绩"),
     ("ocr", "score_recognition", "", "截图识别"),
     ("notice", "notice", "", "公告"),
     ("help", "help", "", "帮助"),

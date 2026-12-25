@@ -206,7 +206,7 @@ def test_representative_flex_families_build_with_the_warm_contract():
                 "user", [{"rank": 1, "name": "Player", "rating": 15000, "is_user": True}]
             ),
             profiles.generate_friend_buttons(
-                "user", "Friends", [{"name": "Friend", "rating": 14000, "friend_id": "friend"}], 6
+                "user", "Friends", [{"name": "Friend", "rating": 14000, "friend_id": "123456789012345"}]
             ),
             songs.generate_rc_flex(14.0, [(100.5, 300)]),
             profiles.generate_bot_status_flex("1h", 0, 0, 10, 1000, "2026-10-27"),
@@ -258,8 +258,12 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
     for lang in line_ui.CODES:
         menu = generate_help_index_flex(lang)
         assert line_ui.view(dict(command="help", language=lang, origin="",text="old")) == [menu]
-        assert menu["contents"]["type"] == "carousel"
-        for key in ("help_index", "best", "filters"):
+        assert menu["contents"]["type"] == "bubble"
+        [action] = [node["action"] for node in walk(menu) if "action" in node]
+        assert action["type"] == "uri"
+        assert action["uri"] == f"https://jietng.org/{lang}/guide/commands"
+        assert "quickReply" not in menu
+        for key in ("best", "filters"):
             card = command_help_message(key, lang)
             assert len(json.dumps(card["contents"], ensure_ascii=False).encode()) < 50000
             pages = card["contents"]["contents"]
@@ -276,16 +280,10 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
                 assert link["action"]["uri"] == f"https://jietng.org/{lang}/guide/commands"
             assert not any(n.get("type") == "message" or n.get("data","").startswith("help ") for n in walk(card))
             assert any(n.get("clipboardText") for n in walk(card))
-        codes = {n["clipboardText"] for n in walk(menu) if "clipboardText" in n}
-        assert "menu" in {n.get("clipboardText") for n in walk(menu["contents"]["contents"][-1])}
-        assert menu["quickReply"]["items"][0]["action"]["type"] == "location"
-        assert not {"ai-rec", "ai-ocr", "lang", "login", "profile", "crop"} & {c.split()[0] for c in codes}
-        assert {"sync", "rank", "rcd Last Samurai", "rcds 14+ 2", "rand 14+", "fr 1 b50"} <= codes
-        assert not {"record", "records", "random", "friend-rcd", "update"} & {c.split()[0] for c in codes}
-        assert {f"prog 14 sss {flag}" for flag in ("-uc", "-up", "-c")} <= codes
         assert parse_action("help filters")["topic"] in HELP_TOPICS
     from shared.channel_protocol import CHAT_RANKS
     all_scores = command_help_message("best", "zh")
+    assert "unknown" not in str(all_scores)
     assert set(CHAT_RANKS) <= {n.get("data") for n in walk(all_scores)}
     policy = {"best50":{"prefix":"!"},"best40":{"hidden":True}}
     card = command_help_message("best","zh",policy)

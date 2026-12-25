@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from shared.chat_guide import label as guide_label
+from shared.chat_guide import command_link, label as guide_label
 from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 from . import plain
@@ -22,11 +22,11 @@ COPY = {
 }
 
 
-def button(label, data, *, url=False, owner=None):
+def button(label, data, *, url=False, owner=None, draft=False):
     return {
         "render_data": {"label": label[:20], "visited_label": label[:20], "style": 1 if url else 0},
         "action": dict(
-            type=0 if url else 2, data=data, enter=not url, unsupport_tips="QQ",
+            type=0 if url else 2, data=data, enter=not (url or draft), unsupport_tips="QQ",
             permission={"type": 0, "specify_user_ids": [owner]} if owner else {"type": 2},
         ),
     }
@@ -40,18 +40,28 @@ def link(reply, url, label, private):
         return
     if not private:
         return
-    reply.update(buttons=[[button(label, url, url=True)]], heading="JiETNG · " + label)
+    reply.update(buttons=[[button(label, url, url=True)]], heading="JiETNG")
+
+
+def command_guide(lang):
+    title, url = command_link(lang)
+    return dict(text=f"{title}\n{url}", heading="JiETNG", images=[],
+                buttons=[[button(title, url, url=True)]])
 
 
 def player(data, private, subject=None):
-    text = data.get("text", "")
-    reply = {"text": text, "images": []}
     if data.get("suppressed"):
         return {"text": "", "images": []}
+    if data.get("command") == "help":
+        return command_guide(data["language"])
+    text = data.get("text", "")
+    reply = {"text": text, "images": []}
     if not text or data.get("failed"):
         return reply
     labels = COPY.get(data.get("language"), COPY["zh"])
     command = data.get("command")
+    hint = guide_label("settings_hint" if command == "settings" or data.get("linked") else "qq_bind",
+                       data.get("language", "zh"))
     if binding := data.get("qq_bind"):
         # Never copy a group action URL into the markdown body or plain fallback.
         url = binding["url"]
@@ -60,33 +70,16 @@ def player(data, private, subject=None):
                 and (url in (origin + "/player/settings", origin + "/player/bind")
                      or url.startswith(origin + "/account/qq/link?lang=") and "&group=1#" in url)):
             reply["buttons"] = [[button(binding["label"], url, url=True, owner=subject)]]
-            reply["heading"] = guide_label("bind_hint", data.get("language", "zh"))
+            reply["heading"] = data.get("prompt") or hint
     elif data.get("url"):
         if not private:
             return {"text": "", "images": []}
         label = data.get("label") or labels[0 if command == "settings" else 1]
         link(reply, data["url"], label, private)
         reply["heading"] = data.get("prompt") or (
-            guide_label(command + "_hint", data.get("language", "zh")) if command in {"bind", "settings"}
+            hint if command in {"bind", "settings"}
             else data.get("note") or label
         )
-    elif command == "help":
-        rows = []
-        for item in data.get("shortcuts", [])[:9]:
-            if not rows or len(rows[-1]) == 3:
-                rows.append([])
-            rows[-1].append(button(item["label"], item["name"]))
-        if any(g["key"] == "charts" for g in data.get("groups", ())):
-            lang = data.get("language", "zh")
-            rows.append([button(guide_label("filters", lang), "help filters"),
-                         button(guide_label("manual", lang), f"https://jietng.org/{lang}/guide/commands", url=True)])
-        if rows:
-            reply["buttons"] = rows
-            if data.get("groups"):
-                reply["heading"] = "\n".join(
-                    group["title"] + " · " + "  ".join(item["name"] for item in group["items"])
-                    for group in data["groups"]
-                )
     elif data.get("songs"):
         reply["heading"] = guide_label("songs", data.get("language", "zh"))
         reply["buttons"] = [[button(s["title"], "search-song " + s["id"])] for s in data["songs"][:5]]
@@ -156,8 +149,13 @@ def shortcuts(item, lang="zh"):
             yield [button(title, f"search-{mode} {song['id']}{suffix}")]
     elif kind == "friends":
         for friend in item["items"]:
-            title = f'{friend["rating"]} · {friend["name"]}'
-            yield [button(title, f"friend-rcd {friend['friend_id']} b50")]
+            title = f'{friend["name"][:12]} · {friend["rating"]}'
+            yield [button(title, f'fr {friend["friend_id"]}', draft=True)]
+        page, pages = item.get("page", 1), item.get("pages", 1)
+        labels = COPY.get(lang, COPY["en"])
+        nav = [button(labels[k], f"friends {p}") for k, p in ((3, page-1), (2, page+1)) if 1 <= p <= pages]
+        if nav:
+            yield nav
     elif kind == "image" and item.get("song_id"):
         sid = item["song_id"]
         action = item["action"]["name"]
@@ -185,6 +183,15 @@ def results(data, private, subject=None):
     ):
         return {"text": PRIVATE_ONLY.get(data.get("language"), PRIVATE_ONLY["zh"]), "images": []}
     messages = data["messages"]
+    # A notice must never displace a friend button or expose the fallback list.
+    friend_page = next((m for m in messages if m["type"] == "friends"), None)
+    if friend_page and len(messages) > 1:
+        rest = [m for m in messages if m is not friend_page]
+        page = results(dict(data, messages=[friend_page]), private, subject)
+        page["following"] = results(dict(data, messages=rest), private, subject)
+        return page
+    if len(messages) == 1 and messages[0].get("topic") == "help_index":
+        return command_guide(data["language"])
     reply = {
         "images": [m["url"] for m in messages if m["type"] == "image"],
         "text": "\n\n".join(
@@ -208,6 +215,8 @@ def results(data, private, subject=None):
             item["type"] == "songs" and item["page"] * 15 < item["total"]
         ):
             reply["heading"] = item.get("title") or guide_label("songs", data["language"])
+            if item.get("pages", 1) > 1:
+                reply["heading"] += f' · {item["page"]}/{item["pages"]}'
     if len(messages) == 1 and item["type"] == "notice" and rows:
         notice = item["notice"]
         if not notice.get("button") or len(rows[0]) > (2 if notice.get("voting_enabled") else 0):

@@ -225,7 +225,7 @@ TEXTS["command_help"] = {
     'friend_list': '命令: friends\n'
     '说明: maimai NET から登録済みフレンド一覧を表示します。\n'
     '参数: 引数なし: friends をそのまま送信します。\n'
-    '関連: fr <フレンド番号または名前> [成績画像タイプ] [フィルター] でフレンド成績画像を表示できます。\n'
+    '関連: fr <フレンドコード> [成績画像タイプ] [フィルター] でフレンド成績画像を表示できます。\n'
     '示例: friends',
     'level_rank_list': 'レベル・カテゴリ別の譜面一覧\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
     'level_rank_progress': '命令: prog <レベルまたはカテゴリ> <評価> [-uc|-up|-c]\n'
@@ -319,7 +319,7 @@ TEXTS["command_help"] = {
     '示例: rcd ヒバナ',
     'recent': 'recent\nプレイ履歴',
     'song': 'song L9\n曲名で検索',
-    'friend_rcd': 'fr 1 b50\nフレンドのスコア',
+    'friend_rcd': 'fr 12345654321\nフレンドのスコア',
     'notice': 'notice\n最新のお知らせ',
     'status': '命令: status\n'
     '说明: 稼働時間、キュー、システムリソースなど Bot の状態を表示します。\n'

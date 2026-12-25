@@ -262,11 +262,12 @@ def test_typed_shortcuts_and_ocr_details():
         dict(type="friends", title="Friends", items=[dict(name="Alice", friend_id="f", rating=100)]),
     ]
     reply = qq_ui.results(dict(language="zh", messages=items), True)
-    buttons = [[b["action"]["data"] for b in row] for row in reply["buttons"]]
+    assert reply["buttons"][0][0]["action"]["data"] == "fr f"
+    assert not reply["buttons"][0][0]["action"]["enter"]
+    buttons = [[b["action"]["data"] for b in row] for row in reply["following"]["buttons"]]
     assert commands.parse_action(buttons[0][0]) == dict(name="record", song_id="000008")
     assert commands.parse_action(buttons[1][1]) == dict(name="calculate", song_id="000009")
     assert commands.parse_action(buttons[2][1]) == dict(name="vote", notice_id="a", vote="oppose")
-    assert buttons[3] == ["friend-rcd f b50"]
     row = dict(
         parsed=dict(title="Bad result"),
         raw_parsed=dict(title="Test", achievement=99.1234, sub_judgement={"tap": {"great": 3}}),
@@ -453,10 +454,10 @@ def test_qq_signed_bind_through_core(bot, monkeypatch, private):
     assert action["type"] == 0
     assert "private-ticket" not in message["markdown"]["content"]
     if private:
-        issue.assert_called_once_with("qq-link", {"subject": "ignored"}, 900)
+        issue.assert_called_once_with("qq-link", {"subject": "ignored"}, None)
         assert action["data"] == "https://jietng.org/account/qq/link?lang=ja#private-ticket"
     else:
-        issue.assert_called_once_with("qq-group", {"subject": "user", "chat": "room"}, 900)
+        issue.assert_called_once_with("qq-group", {"subject": "user", "chat": "room"}, None)
         assert action["permission"] == {"type": 0, "specify_user_ids": ["user"]}
         assert action["data"] == "https://jietng.org/account/qq/link?lang=ja&group=1#private-ticket"
 
@@ -484,3 +485,41 @@ def test_rich_results_keep_command_syntax_in_text_fallback_only():
     assert reply["heading"] == "Songs"
     assert reply["buttons"][0][0]["render_data"]["label"] == "DX · Song"
     assert "/search-song 000008" in reply["text"]
+
+@pytest.mark.parametrize("lang", ["zh", "zh-tw", "en", "ja", "ko"])
+def test_qq_help_one_public_link_and_friends_drafts(monkeypatch, lang):
+    from gateways import qq_ui
+    from gateways.cards.render import render
+    from modules.messages.results import friends
+    for private in (True, False):
+        reply = qq_ui.player(dict(command="help", language=lang), private)
+        [[action]] = reply["buttons"]
+        assert action["action"]["data"] == f"https://jietng.org/{lang}/guide/commands"
+        assert action["action"]["type"] == 0 and "unknown" not in str(reply)
+
+    roster = [dict(name=f"Player {n}", rating=15000+n, friend_id=f"{n:015}") for n in range(1, 14)]
+    seen = []
+    for page in range(1, 5):
+        item = friends("u", "Friends", roster, page)
+        reply = qq_ui.results(dict(language=lang, messages=[item, dict(type="text",text="News")]), True)
+        post = Mock()
+        monkeypatch.setattr(qq, "post", post)
+        qq.send("users/u", "mid", reply)
+        first, second = post.call_args_list
+        assert first.kwargs["msg_seq"] == 1 and second.kwargs["msg_seq"] == 2
+        assert first.kwargs["markdown"]["content"] == f"Friends · {page}/4"
+        rows = first.kwargs["keyboard"]["content"]["rows"]
+        assert len(rows) <= 5 and len(rows) == len(item["items"]) + 1
+        bubble = render(item, lang)["contents"]
+        for row, target, line_row in zip(rows, item["items"], bubble["body"]["contents"][1:]):
+            [control] = row["buttons"]
+            draft = "fr " + target["friend_id"]
+            assert control["action"]["data"] == draft
+            assert not control["action"]["enter"]
+            assert target["friend_id"] not in control["render_data"]["label"]
+            assert line_row["action"]["fillInText"] == draft
+            assert line_row["action"]["inputOption"] == "openKeyboard"
+            seen.append(target["friend_id"])
+        assert [b["action"]["data"] for b in rows[-1]["buttons"]] == [
+            f"friends {p}" for p in (page-1,page+1) if 1 <= p <= 4]
+    assert seen == [f["friend_id"] for f in roster]

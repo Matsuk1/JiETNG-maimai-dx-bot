@@ -15,7 +15,8 @@ from modules.i18n import language_catalog, normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
-from shared.channel_protocol import ACCOUNT_ALIASES, CHAT_COMMANDS, PLAYER_COMMANDS as COMMANDS, short_name
+from shared.channel_protocol import ACCOUNT_ALIASES, PLAYER_COMMANDS as COMMANDS
+from shared.chat_guide import command_link
 
 channels = Blueprint("channels", __name__)
 PROVIDERS = {"line": "LINE", "wechat": "WeChat", "discord": "Discord", "qq": "QQ"}
@@ -59,11 +60,24 @@ def enter(code):
     return account.account_id, epoch
 
 
+def _finish_qq_binding(cur, subject):
+    # Revoke every invitation and pending confirmation inside the same transaction.
+    # Unlinking later must never reactivate a previously shared button.
+    cur.execute("""
+        DELETE FROM player_tickets
+        WHERE (purpose IN ('qq-group', 'qq-link', 'qq-group-connect', 'qq-confirm')
+               OR (purpose='connect' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.provider'))='qq'))
+          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload,'$.subject'))=%s
+    """, (subject,))
+
+
 def link(aid, code, *, purpose="link"):
     with database_cursor(write=True) as (_, cur):
         data = store.consume(cur, purpose, code.strip())
         try:
             accounts._link(cur, aid, data["provider"], data["subject"])
+            if data["provider"] == "qq":
+                _finish_qq_binding(cur, data["subject"])
         except IntegrityError as exc:
             raise Invalid("该平台已关联账号，不会覆盖已有绑定") from exc
 
@@ -108,31 +122,6 @@ def respond(provider, subject, text, private=True):
     return execute(provider, subject, text, private)["text"]
 
 
-def chat_help(private, rules, t, lang, *, provider=None):
-    policy = control.help_policy(rules, private)
-    if not private:
-        public = ("song", "bind") if provider in ("discord", "qq") else ("song",)
-        for name in public:
-            rule = rules.get(name, control.DEFAULT)
-            if rule["enabled"] and rule["group"]:
-                policy[name] = control.help_policy({name: dict(rule, private=True)}, True).get(name, {})
-    from shared.chat_guide import group_commands, guide_text
-
-    entries = {}
-    for name, key, argument, label in CHAT_COMMANDS:
-        rule = policy.get(key, {})
-        if rule.get("hidden") or key == "help":
-            continue
-        pattern = rule.get("alias", short_name(name) + " {arg}")
-        trigger = rule.get("prefix", "") + pattern.replace("{arg}", argument).strip()
-        entries[name] = dict(name=trigger, label=t(label), command=name,
-                             custom=bool(rule.get("alias") or rule.get("prefix")))
-    groups = group_commands(entries, lang)
-    order = ("update", "b50", "recent", "bind", "settings", "notice")
-    shortcuts = [entries[k] for k in order if k in entries]
-    return guide_text(groups, lang), shortcuts, groups
-
-
 def qq_confirmation_key(subject, chat, code):
     return "qq-confirm:" + json.dumps([subject, chat, code.lower()])
 
@@ -147,7 +136,7 @@ def prepare_qq_confirmation(aid, ticket):
         epoch = cur.fetchone()[0]
         cur.execute(
             "INSERT INTO player_tickets VALUES (%s,'qq-confirm',%s,UNIX_TIMESTAMP()+300)",
-            (store.digest(key), json.dumps(dict(aid=aid, epoch=epoch))),
+            (store.digest(key), json.dumps(dict(aid=aid, epoch=epoch, subject=data["subject"]))),
         )
     return "bind " + code
 
@@ -160,6 +149,7 @@ def confirm_qq_link(subject, chat, code):
             raise Invalid("账号关联已改变，请重新登录")
         try:
             accounts._link(cur, data["aid"], "qq", subject)
+            _finish_qq_binding(cur, subject)
         except IntegrityError as exc:
             raise Invalid("该平台已关联账号，不会覆盖已有绑定") from exc
 
@@ -206,8 +196,8 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         if cmd == "refreshmenu":
             return output("")
         if cmd == "help":
-            message, shortcuts, groups = chat_help(private, rules or {}, t, lang, provider=provider)
-            return output(message, shortcuts=shortcuts, groups=groups)
+            title, url = command_link(lang)
+            return output(f"{title}\n{url}")
         if cmd == "song":
             if not arg.strip():
                 return output(t("请输入 song 和歌名"))
@@ -235,7 +225,7 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
             has_game = account and get_user_field(account.user_id, "sega_id")
             url = service.base_url() + ("/player/settings" if has_game else "/player/bind")
             if not account:
-                ticket = store.ticket("qq-group", dict(subject=subject, chat=conversation), 900)
+                ticket = store.ticket("qq-group", dict(subject=subject, chat=conversation), None)
                 url = service.base_url() + "/account/qq/link?lang=" + lang + "&group=1#" + ticket
             label = t("账号设置" if has_game else "绑定账号")
             return output(t("当前会话不支持按钮，请在私聊中发送 bind。"), qq_bind=dict(label=label, url=url))
@@ -244,7 +234,7 @@ def execute(provider, subject, text, private=True, *, rules=None, conversation=N
         if cmd == "bind" and not account:
             store.limit("ticket:" + provider + ":" + subject, 5, 120)
         if cmd == "bind" and provider == "qq" and not account:
-            ticket = store.ticket("qq-link", {"subject": subject}, 900)
+            ticket = store.ticket("qq-link", {"subject": subject}, None)
             url = service.base_url() + "/account/qq/link?lang=" + lang + "#" + ticket
             note = t("仅限本人打开，请勿转发。")
             label = t("绑定账号")
@@ -348,8 +338,6 @@ def message(provider):
             options["conversation"] = body.get("conversation")
         reply = execute(provider, body["subject"], text, body.get("private") is True, **options)
         if dashboard:
-            if provider == "line" and reply.get("command") == "help":
-                reply["help_policy"] = control.help_policy(rules, body.get("private") is True)
             control.record(provider, dict(body, text=reply["text"]), decision.name, out=True)
         if body.get("private") is True:
             from modules.event_tracker import track_event

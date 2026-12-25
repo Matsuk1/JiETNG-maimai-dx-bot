@@ -8,7 +8,7 @@ from shared.catalog import (
     select_text,
 )
 
-from .base import LINE_ACCOUNT_ID, MESSAGE_TEXTS, flex_message, friend_error
+from .base import MESSAGE_TEXTS, flex_message, friend_error
 from .layout import (
     COLOR_BORDER,
     COLOR_BRAND,
@@ -24,7 +24,6 @@ from .layout import (
     help_filter_row,
     metric_card,
     metric_grid,
-    round_icon_action,
     section_title,
     standard_bubble,
     standard_header_box,
@@ -418,110 +417,31 @@ def generate_ranking_flex(locale, top5, nearby_entries=None, ver="jp"):
     return flex_message(alt_text=alt_text, contents=bubble)
 
 
-def generate_friend_buttons(locale, alt_text, friend_list, group_size=None):
-    if not group_size:
-        n = len(friend_list)
-        group_size = 10 if n <= 10 else 8 if 14 < n <= 16 else 9 if 17 <= n <= 18 else 7
-    """
-    生成好友列表 Flex Message（极简黑白风格）
-
-    Args:
-        alt_text: 替代文本
-        friend_list: 好友列表 [{"name": "text", "rating": "text", "friend_id": "text"}]
-        group_size: 每页显示的好友数（默认6个）
-
-    Returns:
-        FlexMessage
-    """
+def generate_friend_buttons(locale, alt_text, friend_list, *, page=1, pages=1):
     if not friend_list:
         return friend_error(locale)
-
-    bubbles = []
-    total_pages = (len(friend_list) + group_size - 1) // group_size
-
-    for page_idx in range(0, len(friend_list), group_size):
-        group = friend_list[page_idx : page_idx + group_size]
-        page_num = page_idx // group_size + 1
-
-        # 创建好友行
-        friend_rows = []
-        for idx, friend in enumerate(group):
-            # 解析信息
-            name = friend["name"]
-            rating = friend["rating"]
-            friend_id = friend["friend_id"]
-
-            # 创建单行（第一个不需要上边距）
-            row = {
-                "type": "box",
-                "layout": "horizontal",
-                "spacing": "md",
-                "margin": "md" if idx > 0 else "none",
-                "contents": [
-                    # 左侧：名字和Rating
-                    {
-                        "type": "box",
-                        "layout": "vertical",
-                        "flex": 3,
-                        "contents": [
-                            {
-                                "type": "text",
-                                "text": name,
-                                "size": "sm",
-                                "weight": "bold",
-                                "wrap": True,
-                                "maxLines": 2,
-                            },
-                            {
-                                "type": "text",
-                                "text": f"Rating: {rating}",
-                                "size": "xs",
-                                "color": COLOR_TEXT_MUTED,
-                                "margin": "xs",
-                            },
-                        ],
-                    },
-                    # 右侧：按钮（只显示符号）
-                    round_icon_action(
-                        "→",
-                        {
-                            "type": "uri",
-                            "label": "→",
-                            "uri": f"https://line.me/R/oaMessage/{LINE_ACCOUNT_ID}/?friend-rcd%20{friend_id}%20",
-                        },
-                    ),
-                ],
-            }
-
-            # 添加分隔线（除了最后一个）
-            if idx < len(group) - 1:
-                friend_rows.append(row)
-                friend_rows.append({"type": "separator", "margin": "sm"})
-            else:
-                friend_rows.append(row)
-
-        # 创建 bubble
-        bubble = {
-            "type": "bubble",
-            "size": "mega",
-            "header": standard_header_box(
-                alt_text,
-                f"{page_num} / {total_pages}" if total_pages > 1 else None,
-            ),
-            "body": {"type": "box", "layout": "vertical", "contents": friend_rows, "paddingAll": "14px"},
-        }
-
-        bubbles.append(bubble)
-
-    # 创建 carousel
-    if len(bubbles) == 1:
-        # 只有一页，直接返回 bubble
-        flex_dict = bubbles[0]
-    else:
-        # 多页，使用 carousel
-        flex_dict = {"type": "carousel", "contents": bubbles}
-
-    return flex_message(alt_text=alt_text, contents=flex_dict)
+    title = f"{alt_text} · {page}/{pages}" if pages > 1 else alt_text
+    rows = [flex_text(title, size="md", weight="bold")]
+    for friend in friend_list:
+        draft = f'fr {friend["friend_id"]}'
+        rows.append(dict(
+            type="box", layout="horizontal", alignItems="center", spacing="sm", paddingAll="10px",
+            backgroundColor="#F5F6F7", cornerRadius="8px", margin="sm",
+            action=dict(type="postback", data="draft:fr", inputOption="openKeyboard", fillInText=draft),
+            contents=[
+                dict(flex_text(friend["name"], weight="bold"), flex=1),
+                dict(flex_text(str(friend["rating"]), color=COLOR_BRAND_STRONG), flex=0),
+                dict(flex_text("›", color=COLOR_TEXT_MUTED), flex=0),
+            ],
+        ))
+    if pages > 1:
+        rows.append(dict(type="box", layout="horizontal", spacing="sm", margin="sm", contents=[
+            dict(type="button", style="secondary", height="sm",
+                 action=dict(type="postback", label=label, data=f"friends {target}"))
+            for target, label in ((page - 1, f"← {page-1}"), (page + 1, f"{page+1} →"))
+            if 1 <= target <= pages
+        ]))
+    return flex_message(alt_text=title, contents=standard_bubble(rows, "kilo"))
 
 
 def generate_bot_status_flex(

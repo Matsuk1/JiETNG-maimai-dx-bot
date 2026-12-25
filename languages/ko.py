@@ -395,7 +395,7 @@ TEXTS = {
         'song_record': '명령어 record [<song>]\n한 곡의 플레이 기록을 조회합니다.',
         'recent': 'recent\n최근 플레이',
         'song': 'song L9\n제목 검색',
-        'friend_rcd': 'friend-rcd 1 b50\n친구 기록',
+        'friend_rcd': 'fr 12345654321\n친구 기록',
         'notice': 'notice\n최신 공지',
         'status': '명령어 status\n봇의 서비스 상태를 확인합니다.',
         'version_songs': '명령어 ver <version>\n버전별 수록곡을 확인합니다.',

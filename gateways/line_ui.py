@@ -149,9 +149,9 @@ def view(data):
                 )
             )
     elif cmd == "help":
-        from .cards.help import command_help_message
+        from .cards.help import generate_help_index_flex
 
-        return [command_help_message("help_index", data["language"], data.get("help_policy"))]
+        return [generate_help_index_flex(data["language"])]
     elif cmd == "song":
         title = tr(cmd)
         body = [text(data["text"], wrap=True)]

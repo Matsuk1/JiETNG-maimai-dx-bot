@@ -58,7 +58,7 @@ def _render(m, lang):
     if kind == "ranking":
         return profiles.generate_ranking_flex(lang, m["leaders"], m["nearby"], m["region"])
     if kind == "friends":
-        return profiles.generate_friend_buttons(lang, m["title"], m["items"])
+        return profiles.generate_friend_buttons(lang, m["title"], m["items"], page=m.get("page", 1), pages=m.get("pages", 1))
     if kind == "nearby":
         return stores.generate_store_buttons(lang, m["title"], m["items"])
     if kind == "search":

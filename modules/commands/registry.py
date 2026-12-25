@@ -50,7 +50,7 @@ CORE_COMMANDS = (
         name="maimai_update",
     ),
     Command(
-        Exact("friend list", "friends"),
+        Regex(r"^(?:friend list|friends)(?:\s+[1-9][0-9]{0,3})?$", re.IGNORECASE),
         async_get_friend_list_task,
         queue=QUEUE_WEB,
         rate_limit_key="async_get_friend_list_task",

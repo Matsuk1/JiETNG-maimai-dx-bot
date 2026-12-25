@@ -539,3 +539,28 @@ dialog.board-sheet .rec-sheet-actions .rec-button { padding: 8px; }
   border-bottom: 1px solid var(--line);
 }
 .line-command-heading:not(:has(~ [data-kind="line"]:not([hidden]))) { display:none }
+
+/* QQ connection: identify the destination before confirming. */
+.qq-step { display:grid; gap:16px; min-width:0 }
+.qq-step p { margin:0; color:var(--muted); font-size:14px; line-height:1.65 }
+.qq-source { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--orange-dark);
+  border-top:1px solid var(--line); padding-top:14px }
+.qq-source svg { width:18px; height:18px }
+.qq-step strong { display:block; font-size:18px; line-height:1.4; overflow-wrap:anywhere }
+.qq-target { display:flex; gap:12px; align-items:center }
+.qq-target > svg { box-sizing:border-box; flex:none; width:44px; height:44px; padding:11px;
+  border-radius:50%; color:var(--orange-dark); background:var(--tint) }
+.qq-target small { display:block; font-size:13px; color:var(--muted); margin-bottom:2px }
+.shell .dialog .qq-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.65fr); gap:10px }
+.shell .dialog .qq-actions button { padding:10px 8px; min-height:44px; white-space:normal }
+.shell .dialog .qq-actions .line-login { grid-area:1 / 1; background:var(--panel); color:var(--ink); border-color:var(--line) }
+.shell .qq-step .share-id { gap:8px; padding:8px 8px 8px 12px; background:var(--paper-2); flex-wrap:wrap }
+.shell .qq-step .share-id code { margin:0; font:600 15px/1.4 ui-monospace,monospace; letter-spacing:0 }
+.shell .qq-step .share-id button { width:auto; min-height:38px; padding:0 10px; gap:5px;
+  color:var(--orange-dark); background:var(--panel); border:1px solid var(--line); font-size:13px }
+.qq-wait { margin:auto; width:96px; height:3px; border-radius:4px; overflow:hidden; background:var(--tint) }
+.qq-wait::after { content:""; display:block; height:100%; width:45%; background:var(--orange) }
+@media (prefers-reduced-motion:no-preference) {
+  .qq-wait::after { animation:qq-wait .7s ease-in-out infinite alternate }
+}
+@keyframes qq-wait { to { transform:translateX(122%) } }

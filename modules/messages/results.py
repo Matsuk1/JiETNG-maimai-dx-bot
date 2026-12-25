@@ -91,11 +91,15 @@ def ranking(user_id, top5, nearby_entries=None, ver="jp"):
     return dict(type="ranking", region=ver, leaders=public(top5), nearby=public(nearby_entries or []))
 
 
-def friends(user_id, alt_text, friend_list):
+def friends(user_id, alt_text, friend_list, page=1):
+    # Leave one QQ keyboard row for navigation. Use the game code unchanged for every action.
+    size = 4
+    pages = max(1, (len(friend_list) + size - 1) // size)
+    page = max(1, min(page, pages))
+    offset = (page - 1) * size
     return dict(
-        type="friends",
-        title=alt_text,
-        items=[fields(row, "name", "rating", "friend_id") for row in friend_list],
+        type="friends", title=alt_text, page=page, pages=pages,
+        items=[fields(row, "name", "rating", "friend_id") for row in friend_list[offset:offset + size]],
     )
 
 

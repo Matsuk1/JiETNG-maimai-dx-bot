@@ -303,7 +303,7 @@ def process(event):
         payload.update(latitude=lat, longitude=lng)
     elif kind == "postback":
         value = event["postback"]["data"]
-        if value.startswith("richmenu="):
+        if value == "draft:fr" or value.startswith("richmenu="):
             return
         if value.startswith("player:"):
             if scope != "user":

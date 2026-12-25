@@ -9,7 +9,7 @@ from discord import app_commands
 from gateways import plain
 from shared.catalog import select_text
 from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
-from shared.chat_guide import label, lines
+from shared.chat_guide import command_link, label
 
 log = logging.getLogger("jietng.gateway")
 LABELS = {
@@ -76,16 +76,6 @@ async def send_text(send, body):
         await send(body[start:start+1900])
 
 
-def guide_embed(groups, lang):
-    embed = discord.Embed(title=label("title", lang), colour=0xB76B4B,
-                          url=f"https://jietng.org/{lang}/guide/commands")
-    for group in groups:
-        commands = lines(group, lang, discord=True)
-        embed.add_field(name=group["title"], value="\n".join(commands), inline=group["key"] != "progress")
-    embed.set_footer(text=label("discord", lang))
-    return embed
-
-
 def notice_view(channel, notice, lang):
     actions = discord.ui.View(timeout=900)
     if (action := plain.notice_action(notice, lang)) and notice["button"]["type"] == "uri":
@@ -104,15 +94,34 @@ def notice_view(channel, notice, lang):
     return actions
 
 
+class FriendDraft(discord.ui.Modal):
+    def __init__(self, channel, subject, lang, draft):
+        title = LABELS["fr"][("en", "zh", "zh-tw", "ja", "ko").index(lang)]
+        super().__init__(title=title, timeout=300)
+        self.channel, self.subject, self.lang = channel, subject, lang
+        self.command = discord.ui.TextInput(label="fr", default=draft, max_length=512)
+        self.add_item(self.command)
+
+    async def on_submit(self, ctx):
+        if str(ctx.user.id) != self.subject:
+            return await ctx.response.send_message(label("owner_hint", self.lang), ephemeral=True)
+        await ctx.response.defer(ephemeral=True, thinking=True)
+        event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
+        await private_reply(ctx, self.channel, event, self.command.value.strip())
+
+
 def results_view(channel, subject, item, lang):
     """Keep identifiers server-side. Only the requester can open a personal result."""
     friends = item["type"] == "friends"
     title = item.get("title") or label("play" if friends else "songs", lang)
+    page, pages = item.get("page", 1), item.get("pages", 1)
+    if pages > 1:
+        title += f" · {page}/{pages}"
     options, commands = [], []
     for index, row in enumerate(item["items"]):
         if friends:
             name, detail = row["name"], f'Rating {row["rating"]}'
-            command = f'friend-rcd {row["friend_id"]} b50'
+            command = f'fr {row["friend_id"]}'
         else:
             name, detail = row["title"], f'{row["type"].upper()} · #{row["id"]}'
             command = "search-" + ("record" if item.get("mode") == "record" else "song") + " " + row["id"]
@@ -128,26 +137,37 @@ def results_view(channel, subject, item, lang):
             await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
             return
         command = commands[int(select.values[0])]
+        if friends:
+            return await ctx.response.send_modal(FriendDraft(channel, subject, lang, command))
         await ctx.response.defer(ephemeral=True, thinking=True)
         event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
         await private_reply(ctx, channel, event, command)
 
     select.callback = select_result
-    return discord.ui.View(timeout=900).add_item(select)
+    view = discord.ui.View(timeout=900).add_item(select)
+    for target, caption in ((page - 1, f"← {page-1}"), (page + 1, f"{page+1} →")):
+        if not 1 <= target <= pages:
+            continue
+        button = discord.ui.Button(label=caption, style=discord.ButtonStyle.secondary)
+
+        async def navigate(ctx, target=target):
+            if str(ctx.user.id) != subject:
+                return await ctx.response.send_message(label("owner_hint", lang), ephemeral=True)
+            await ctx.response.defer(ephemeral=True, thinking=True)
+            event = envelope(ctx.user, ctx.channel, ctx.id, True, ctx.guild)
+            await private_reply(ctx, channel, event, f"friends {target}")
+
+        button.callback = navigate
+        view.add_item(button)
+    return view
 
 
 async def send_cards(send, channel, data, subject):
     lang = data["language"]
-    if data.get("groups"):
-        embed = guide_embed(data["groups"], lang)
-        if len(embed) <= 6000 and all(len(field.value) <= 1024 for field in embed.fields):
-            try:
-                await send(None, embed=embed)
-                return
-            except discord.Forbidden:
-                pass
-        return await send_text(send, data["text"])
     for item in data["messages"]:
+        if item.get("topic") == "help_index":
+            await send(None, view=link_view(*command_link(lang)))
+            continue
         if item["type"] in ("friends", "search") and 0 < len(item["items"]) <= 25:
             await send(None, view=results_view(channel, subject, item, lang))
             continue

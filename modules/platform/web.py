@@ -212,7 +212,7 @@ def qq_link():
         return render_template("player/auth.html", mode="qq-link", title="关联 QQ 机器人", group=group)
     store.limit("qq-link:" + str(request.remote_addr), 30, 120)
     with database_cursor(write=True) as (_, cur):
-        data = store.consume(cur, "qq-group" if group else "qq-link", request.form.get("code", ""))
+        data = store.read_ticket(cur, "qq-group" if group else "qq-link", request.form.get("code", ""))
         subject = data["subject"]
     if accounts.by_identity("qq", subject):
         raise Invalid("该平台已关联账号，不会覆盖已有绑定")
@@ -288,7 +288,7 @@ def connect():
     if not aid:
         return redirect("/login", 303)
     handle = store.one("SELECT handle FROM player_logins WHERE account_id=%s", (aid,))[0]
-    return render_template("player/auth.html", mode="connect", title="确认关联",
+    return render_template("player/auth.html", mode="connect", title="关联 QQ 机器人" if pending["provider"] == "qq" else "确认关联",
                            pending=pending, revision=store.digest(pending["ticket"]),
                            handle=handle or service.summary(store.profile(aid))["name"])
 

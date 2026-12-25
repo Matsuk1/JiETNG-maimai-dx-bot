@@ -20,6 +20,7 @@ from modules.maimai_sync import sync_maimai_user_data
 from modules.messages.replies import smart_reply
 from modules.messages.results import friends, status, sync_result
 from modules.messages.text import friend_error, get_friend_list_alt_text, maintenance_error, sega_auth_error, segaid_error
+from modules.platform.game_friends import GameFriends
 from modules.user_db import get_user
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,11 @@ def async_get_friend_list_task(ctx):
     aime = _udata.get('aime', 0)
 
     try:
+        roster = GameFriends.for_chat(user_id)
+        page = ctx.text.split()[-1]
+        if page.isdecimal() and (cached := roster.chat_roster()):
+            reply = friends(user_id, get_friend_list_alt_text(user_id), cached, int(page))
+            return smart_reply(user_id, reply_token, reply, source_type=source_type)
         cookies = asyncio.run(login_to_maimai(sega_id, sega_pwd, ver=ver, aime=aime))
         if cookies == "RATE_LIMITED":
             smart_reply(
@@ -141,7 +147,9 @@ def async_get_friend_list_task(ctx):
             smart_reply(user_id, reply_token, friend_error(user_id), source_type=source_type)
             return
 
-        reply_msg = friends(user_id, get_friend_list_alt_text(user_id), friend_list)
+        roster.chat_roster(friend_list)
+        reply_msg = friends(user_id, get_friend_list_alt_text(user_id), friend_list,
+                            int(page) if page.isdecimal() else 1)
         smart_reply(user_id, reply_token, reply_msg, source_type=source_type)
 
     except Exception as e:

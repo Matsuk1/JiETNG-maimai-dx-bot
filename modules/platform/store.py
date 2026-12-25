@@ -158,15 +158,18 @@ def limit(key, count=10, seconds=300):
 
 
 def ticket(purpose, data, ttl=180):
+    if ttl is None and purpose not in ("qq-link", "qq-group"):
+        raise ValueError("Only bot invitations may omit a deadline")
     code = secrets.token_urlsafe(32)
+    # 9999-12-31 is reserved for invitations revoked by a successful QQ link.
     change(
-        "INSERT INTO player_tickets VALUES (%s,%s,%s,UNIX_TIMESTAMP()+%s)",
+        "INSERT INTO player_tickets VALUES (%s,%s,%s,COALESCE(UNIX_TIMESTAMP()+%s,253402300799))",
         (digest(code), purpose, json.dumps(data), ttl),
     )
     return code
 
 
-def consume(cur, purpose, code):
+def read_ticket(cur, purpose, code):
     fp = digest(code)
     cur.execute(
         """SELECT payload FROM player_tickets WHERE fingerprint=%s AND purpose=%s
@@ -176,8 +179,13 @@ def consume(cur, purpose, code):
     row = cur.fetchone()
     if not row:
         raise Invalid("链接已使用或已过期，请重新获取")
-    cur.execute("DELETE FROM player_tickets WHERE fingerprint=%s", (fp,))
     return json.loads(row[0])
+
+
+def consume(cur, purpose, code):
+    data = read_ticket(cur, purpose, code)
+    cur.execute("DELETE FROM player_tickets WHERE fingerprint=%s", (digest(code),))
+    return data
 
 
 def cleanup():

@@ -40,6 +40,22 @@ class GameFriends:
             (self.player.id, self.binding, member, json.dumps(payload, ensure_ascii=False), CACHE_SECONDS),
         )
 
+    @classmethod
+    def for_chat(cls, uid):
+        from modules.accounts import account_id_for
+
+        return cls(store.profile(account_id_for(uid)))
+
+    def chat_roster(self, rows=None):
+        # Keep chat pagination stable across independent website refreshes.
+        if not self.available:
+            return []
+        if rows is not None:
+            snapshot = [{k: row[k] for k in ("friend_id", "name", "rating")} for row in rows]
+            self._save("chat", snapshot)
+            return snapshot
+        return self._load("chat")[0] or []
+
     def lookup(self, member):
         return next((r for r in self.roster or [] if r["key"] == member), None)
 

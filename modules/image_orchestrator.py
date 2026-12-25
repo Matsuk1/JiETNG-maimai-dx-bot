@@ -444,7 +444,7 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
     sega_pwd = _udata['sega_pwd']
 
     async def fetch_friend_data():
-        cookies = await login_to_maimai(sega_id, sega_pwd, ver)
+        cookies = await login_to_maimai(sega_id, sega_pwd, ver, aime=_udata.get("aime", 0))
         if cookies is None or cookies in ("MAINTENANCE", "RATE_LIMITED"):
             return cookies, None, None
         tasks = [get_friend_info(cookies, friend_code, ver), get_friend_records(cookies, friend_code, ver)]

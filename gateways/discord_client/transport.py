@@ -9,6 +9,7 @@ import aiohttp
 from gateways.commands import parse_action
 from gateways.plain import HELP, view
 from shared.channel_protocol import ACCOUNT_ALIASES
+from shared.chat_guide import command_link, label
 
 
 class Channel:
@@ -49,7 +50,7 @@ class Channel:
                 "scores",
                 "recent",
             }
-            or query == "help"
+            or query.lower() == "help"
         ):
             result = await self.post("", dict(event, text=query, private=event["scope"] == "user"))
             if result.get("suppressed"):
@@ -58,11 +59,10 @@ class Channel:
                 return result, None
             if result.get("url"):
                 if result.get("command") in ("bind", "settings"):
-                    from shared.chat_guide import label
                     return dict(result, prompt=label(result["command"] + "_hint", result["language"])), None
                 return result["note"], result["url"]
-            if result.get("groups"):
-                return result, None
+            if result.get("command") == "help":
+                return command_link(result["language"])
             return result.get("text", ""), None
 
         operation = parse_action(query) if not image else None
@@ -83,6 +83,7 @@ class Channel:
             action = await self.post("", dict(event, text="bind", private=event["scope"] == "user"))
             if action.get("url") or action.get("discord_bind"):
                 return dict(action, prompt=view(result)["text"]), None
-        if any(m["type"] in ("notice", "friends", "search") for m in result["messages"]):
+        if any(m["type"] in ("notice", "friends", "search") or m.get("topic") == "help_index"
+               for m in result["messages"]):
             return result, None
         return view(result)["text"], None

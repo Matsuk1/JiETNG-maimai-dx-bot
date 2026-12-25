@@ -255,7 +255,7 @@ TEXTS["command_help"] = {
     'friend_list': '命令: friends\n'
     '说明: Show your saved friend list from maimai NET.\n'
     '参数: No arguments: send friends as-is.\n'
-    'Related: use fr <friend number or name> [score image type] [filters] for friend score images.\n'
+    'Related: use fr <friend code> [score image type] [filters] for friend score images.\n'
     '示例: friends',
     'level_rank_list': 'List charts by level or category\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
     'level_rank_progress': '命令: prog <level or category> <rank> [-uc|-up|-c]\n'
@@ -358,7 +358,7 @@ TEXTS["command_help"] = {
     '示例: rcd ヒバナ',
     'recent': 'recent\nRecent plays',
     'song': 'song L9\nSearch by title',
-    'friend_rcd': 'fr 1 b50\nFriend scores',
+    'friend_rcd': 'fr 12345654321\nFriend scores',
     'notice': 'notice\nLatest notice',
     'status': '命令: status\n'
     '说明: Show bot service status, including uptime, task queues, and system resources.\n'

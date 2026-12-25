@@ -18,7 +18,7 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | `friends` | 查游戏好友 |
 | `ocr` | 识别成绩截图。LINE、QQ 回复自己的截图，Discord 使用 `/ocr` 附图 |
 | `notice` | 查看最新公告。开启投票时可通过按钮或输入 `vote 公告ID support`、`vote 公告ID oppose` 投票 |
-| `help` | 查看帮助和可用命令 |
+| `help` | 打开官网命令列表 |
 
 在 QQ 群里 @机器人发送 `bind`，点绑定按钮，在官网确认后，5 分钟内回到原群 @机器人发送页面生成的验证命令。请勿发送他人提供的命令。如果 QQ 无法显示按钮，可改用私聊。
 
@@ -42,7 +42,6 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | `r50` | `rct50` | 最近 50 次游玩 |
 | `idlb50` | `idealb50` | 理想 B50 |
 | `s50` | `sun50`、`寸止め`、`寸50` | 接近 100% 或 100.5% 的成绩 |
-| `unknown` | — | 版本未知的谱面成绩 |
 
 示例 `b50 -diff mas -lv 13+ -pg 2` 按难度和等级筛选并取第 2 页。Discord 把筛选条件填进 options。
 
@@ -54,7 +53,7 @@ LINE、QQ 官方机器人、Discord 共用以下命令。Discord 频道可使用
 | 谱面详情、等级列表、版本 | `info Last Samurai`、`lv 13+`、`ver PRiSM` |
 | 按曲师、谱师、BPM 查歌 | `artist Nanahira`、`designer Jack`、`bpm 120-180` |
 | 进度筛选 | `prog 14 sss -uc`、`plate 真極 -up`。在末尾三选一，省略显示全部。`-uc` 未达成（含未游玩）、`-up` 未游玩、`-c` 已完成 |
-| 好友成绩和排名 | `fr 1 b50`、`rank`、`rank jp`、`rank intl` |
+| 好友成绩和排名 | `fr 12345654321`、`rank`、`rank jp`、`rank intl` |
 | Rating 和判定分值 | `rc 13.6`、`calc 500 50 80 20 30`，数字依次为 TAP、HOLD、SLIDE、TOUCH、BREAK |
 | 图片工具 | `ocr -details`、`info`。校正使用机器人返回的 `fix-ocr` 模板 |
 | 服务状态 | `status` |

@@ -149,7 +149,7 @@ def test_help_messages_and_unknown_key():
         from gateways.cards.render import render
         message=render(message,"en")
         assert message["altText"]
-        assert message["contents"]["type"] == ("carousel" if key in ("help_index", "b_records") else "bubble")
+        assert message["contents"]["type"] == ("carousel" if key == "b_records" else "bubble")
     assert command_help_message('not-a-command') is None
 
 

@@ -2,17 +2,15 @@
 
 from shared.catalog import normalize_language
 from shared.channel_protocol import CHAT_COMMANDS, short_name
-from shared.chat_guide import label as guide_label
+from shared.chat_guide import LANGS, command_link, label as guide_label
 from shared.command_reference import GROUPS
 from shared.filter_guide import CHARTS, PROGRESS
 from shared.filter_guide import rows as option_rows
 
 from .base import flex_message
-from .layout import help_docs_footer
+from .layout import account_card, help_docs_footer
 
 QUICK = {key: (short_name(name), arg) for name, key, arg, _ in CHAT_COMMANDS}
-LANGS = ("zh", "zh-tw", "ja", "ko", "en")
-TITLE = "命令指南|指令指南|コマンドガイド|명령어 안내|Command guide"
 COPY = "点按示例复制，修改后发送|點選範例複製，修改後傳送|例をタップしてコピーし、編集して送信|예시를 눌러 복사한 후 수정해서 보내세요|Tap an example to copy, edit and send"
 # Score tiles run on tap. Examples with parameters copy editable text.
 MORE = {
@@ -26,7 +24,7 @@ MORE = {
 NOTES = {
     "account": "在账号设置中可更换或解除游戏绑定。|在帳號設定中可更換或解除遊戲綁定。|アカウント設定でゲーム連携の変更・解除ができます。|계정 설정에서 게임 연동을 변경하거나 해제할 수 있어요.|Change or remove your game link in account settings.",
     "tools": "回复截图发送 ocr。需要校正时，编辑识别结果中的 fix-ocr 再发送。|回覆截圖傳送 ocr。需要校正時，編輯辨識結果中的 fix-ocr 再傳送。|画像に ocr と返信。修正するには認識結果の fix-ocr を編集して送信します。|스크린샷에 ocr로 답장하세요. 수정하려면 결과의 fix-ocr를 편집해 보내세요.|Reply to a screenshot with ocr. To correct a result, edit and send its fix-ocr command.",
-    "social": "先查好友列表，再把 1 换成好友编号。|先查好友清單，再把 1 換成好友編號。|先に一覧でフレンド番号を確認し、1 をその番号に置き換えます。|친구 목록에서 번호를 확인한 후 1을 해당 번호로 바꾸세요.|Check your friend list, then replace 1 with the friend’s number.",
+    "social": "点击好友即可填入 fr 和好友码。|點選好友即可填入 fr 和好友碼。|フレンドを選ぶと fr とフレンドコードが入力されます。|친구를 선택하면 fr과 친구 코드가 입력됩니다.|Select a friend to fill in fr and their friend code.",
 }
 INDEX = {topic: key for key, (_, items) in GROUPS.items() for topic, *_ in items}
 ALIASES = {"search": "songs", "b_records": "best"}
@@ -128,9 +126,12 @@ def command_help_message(help_key, locale=None, policy=None):
             items.append(sample(example(cmd, base + " " + flag), note))
         return items
 
-    # One swipeable guide. No category postbacks and no separate back messages.
     key = ALIASES.get(help_key, help_key)
-    if key in ("help_index", "filters", "best"):
+    if key == "help_index":
+        title, url = command_link(lang)
+        return account_card(title, None, dict(type="uri", uri=url))
+
+    if key in ("filters", "best"):
         pages = []
         if key == "filters":
             for command in ("level_rank_progress", "plate"):
@@ -138,27 +139,14 @@ def command_help_message(help_key, locale=None, policy=None):
                     pages.append(bubble(guide_label("progress", lang), progress(command)))
                     break
         else:
-            for topic in ("best",) if key == "best" else GROUPS:
-                if topic == "line":
-                    continue
-                page = command_help_message("_best" if topic == "best" else topic, lang, policy)
-                if page:
-                    pages.append(page["contents"])
+            page = command_help_message("_best", lang, policy)
+            if page:
+                pages.append(page["contents"])
         pages.extend(filters())
-        line_page = command_help_message("line", lang, policy) if key == "help_index" else None
-        if line_page:
-            pages.append(line_page["contents"])
-        title = (
-            tr(TITLE)
-            if key == "help_index"
-            else guide_label("filters" if key == "filters" else "charts", lang)
-        )
+        title = guide_label("filters" if key == "filters" else "charts", lang)
         if not pages:
             return flex_message(title, bubble(title, [text("—", color=GRAY)]))
-        message = flex_message(title, dict(type="carousel", contents=pages) if len(pages) > 1 else pages[0])
-        if line_page and "quickReply" in line_page:
-            message["quickReply"] = line_page["quickReply"]
-        return message
+        return flex_message(title, dict(type="carousel", contents=pages) if len(pages) > 1 else pages[0])
 
     if key == "_best":
         key = "best"

@@ -228,7 +228,7 @@ TEXTS["command_help"] = {
     'friend_list': '命令: friends\n'
     '說明: 查看已添加的好友列表。\n'
     '參數: 無需參數: 直接發送命令，會從 maimai NET 讀取好友列表。\n'
-    '相關: 好友成績圖可透過 fr <好友編號或名稱> [成績圖類型] [篩選參數] 使用。\n'
+    '相關: 好友成績圖可透過 fr <好友碼> [成績圖類型] [篩選參數] 使用。\n'
     '示例: friends',
     'level_rank_list': '依等級或分類查看譜面\nlv 13+\nlv touhou\n11–15 · vocaloid / popani / touhou / gekichu / game / maimai',
     'level_rank_progress': '命令: prog <等級或分類> <評價> [-uc|-up|-c]\n'
@@ -320,7 +320,7 @@ TEXTS["command_help"] = {
     '示例: rcd ヒバナ',
     'recent': 'recent\n最近遊玩',
     'song': 'song L9\n搜尋曲名',
-    'friend_rcd': 'fr 1 b50\n好友成績',
+    'friend_rcd': 'fr 12345654321\n好友成績',
     'notice': 'notice\n最新公告',
     'status': '命令: status\n說明: 查看機器人服務狀態，包括運行時間、任務隊列和系統資源。\n參數: 無需參數: 直接發送 status。\n示例: status',
     'version_songs': '命令: ver <版本名>\n'

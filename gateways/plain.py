@@ -3,12 +3,10 @@
 from urllib.parse import urlsplit
 
 from shared.catalog import language_catalog, select_text
-from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, short_name
-from shared.chat_guide import label
+from shared.channel_protocol import CHAT_RANKS
+from shared.chat_guide import command_link, label
 
-HELP = "JiETNG\n" + "\n".join(
-    f"{short_name(name)} {arg}".strip() for name, _, arg, _ in CHAT_COMMANDS if name not in CHAT_RANKS
-) + "\n\n" + " · ".join(CHAT_RANKS)
+HELP = "\n".join(command_link("en"))
 
 
 def notice_title(notice, lang):
@@ -42,6 +40,8 @@ def describe(m, lang):
     if kind == "text":
         return m["text"]
     if kind == "help":
+        if m["topic"] == "help_index":
+            return "\n".join(command_link(lang))
         from shared.filter_guide import filter_text, progress_lines
         if m["topic"] == "filters":
             return filter_text(lang)
@@ -84,11 +84,12 @@ def describe(m, lang):
             + "\n".join(f'#{r["rank"]} {r["name"]} · {r["rating"]}' for r in m["leaders"] + m["nearby"])
         )
     if kind == "friends":
-        return (
-            m["title"]
-            + "\n"
-            + "\n".join(f'{r["name"]} · {r["rating"]}\nfriend-rcd {r["friend_id"]} b50' for r in m["items"])
-        )
+        page, pages = m.get("page", 1), m.get("pages", 1)
+        rows = [f"{m['title']} · {page}/{pages}"]
+        rows.extend(f"{r['name']} · {r['rating']}  ·  fr {r['friend_id']}" for r in m["items"])
+        if pages > 1:
+            rows.append(" · ".join(f"friends {p}" for p in (page-1, page+1) if 1 <= p <= pages))
+        return "\n".join(rows)
     if kind == "nearby":
         return (
             m["title"]

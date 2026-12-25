@@ -102,8 +102,13 @@ def _try_rich_message(target, **payload):
 
 def send(target, message_id, reply):
     """Use passive replies only. The upload must not generate a second push."""
+    sequence = _send_part(target, message_id, reply, 1)
+    if sequence <= 5 and reply.get("following"):
+        _send_part(target, message_id, reply["following"], sequence)
+
+
+def _send_part(target, message_id, reply, sequence):
     text = reply["text"]
-    sequence = 1
     for url in reply["images"][:4]:
         try:
             upload = post(target + "/files", file_type=1, url=url, srv_send_msg=False)
@@ -132,7 +137,7 @@ def send(target, message_id, reply):
             markdown={"content": heading},
             keyboard=keyboard,
         ):
-            return
+            return sequence + 1
     for start in range(0, min((6 - sequence) * 1500, len(text)), 1500):
         post(
             target + "/messages",
@@ -142,6 +147,7 @@ def send(target, message_id, reply):
             msg_seq=sequence,
         )
         sequence += 1
+    return sequence
 
 
 IMAGE_HOSTS = {

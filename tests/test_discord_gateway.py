@@ -18,7 +18,7 @@ def test_discord_client():
         client = Gateway()
         assert not client.intents.message_content
         names = {cmd.name for cmd in client.routes.get_commands()}
-        assert "login" not in names
+        assert not {"login", "unknown"} & names
         from shared.channel_protocol import CHAT_COMMANDS, short_name
         assert names == {word for name, *_ in CHAT_COMMANDS for word in (name, short_name(name))} | {"jietng", "filters"}
         user = NS(id=12, display_name="m", display_avatar="https://cdn.discordapp.com/avatars/x")
@@ -72,10 +72,11 @@ def test_help_embed_and_notice_vote_use_the_clicking_member():
             guild = NS(id=13, guild=NS(name="a", icon=None), name="b", type=discord.ChannelType.text)
             author = NS(id=12, display_name="m", display_avatar="https://example.org/avatar")
             event = envelope(author, guild, 123, True)
-            channel.post = AsyncMock(return_value=dict(language="en", text="help", groups=[
-                dict(key="play", title="Scores", items=[dict(command="ocr", name="ocr", custom=False)])]))
+            channel.post = AsyncMock(return_value=dict(language="en", command="help"))
             await deliver(channel, event, "help", None, send)
-            assert "/ocr" in send.await_args.kwargs["embed"].fields[0].value
+            assert send.await_args.args == (None,)
+            [button] = send.await_args.kwargs["view"].children
+            assert button.url == "https://jietng.org/en/guide/commands"
             channel.post.return_value = dict(language="en", messages=[dict(type="text", text="result"),
                 dict(type="notice", notice=dict(id="news", content={"en": "Update"}, voting_enabled=True))])
             await deliver(channel, event, "notice", None, send)
@@ -158,11 +159,11 @@ def test_discord_result_selection_is_private_and_owner_only():
     async def scenario():
         channel = NS(run=AsyncMock())
         send = AsyncMock()
-        item = dict(type="friends", title="Friends", items=[dict(name="Player", rating=1234, friend_id="hidden")])
+        item = dict(type="friends", title="Friends", items=[dict(name="Player", rating=1234, friend_id="001234567890123")])
         channel.run.return_value = (dict(language="en", messages=[item]), None)
         await deliver(channel, dict(subject="12"), "friends", None, send)
         view = send.await_args.kwargs["view"]
-        assert "hidden" not in str(view.to_components())
+        assert "001234567890123" not in str(view.to_components())
         select = view.children[0]
         assert select.options[0].label == "Player"
         ctx = NS(user=NS(id=13, display_name="User", display_avatar=""), response=AsyncMock(),
@@ -175,7 +176,12 @@ def test_discord_result_selection_is_private_and_owner_only():
         from unittest.mock import PropertyMock, patch
         with patch.object(type(select), "values", new_callable=PropertyMock, return_value=["0"]):
             await select.callback(ctx)
-        assert channel.run.await_args.args[1] == "friend-rcd hidden b50"
+        assert channel.run.await_count == 1
+        modal = ctx.response.send_modal.await_args.args[0]
+        assert modal.command.default == "fr 001234567890123"
+        with patch.object(type(modal.command), "value", new_callable=PropertyMock, return_value="fr 001234567890123 ab50"):
+            await modal.on_submit(ctx)
+        assert channel.run.await_args.args[1] == "fr 001234567890123 ab50"
         assert ctx.followup.send.await_args.kwargs["ephemeral"]
 
     asyncio.run(scenario())

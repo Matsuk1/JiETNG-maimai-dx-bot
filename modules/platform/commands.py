@@ -174,8 +174,8 @@ def invoke(provider):
             from modules.platform.channels import execute
 
             value = execute(provider, subject, decision.text, scope == "user", rules=rules, conversation=chat)
-            if decision.name == "help" and provider == "line":
-                items = [dict(type="help", topic="help_index", help_policy=control.help_policy(rules, scope=="user"))]
+            if decision.name == "help":
+                items = [dict(type="help", topic="help_index")]
             else:
                 items = [dict(type="text", text=value["text"])]
             control.outgoing(provider, data, decision.name, items)

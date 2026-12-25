@@ -1,6 +1,9 @@
 """Player UI in Traditional Chinese, Japanese, Korean and English, keyed by Simplified Chinese."""
 
 STRINGS = {
+    'JiETNG 账号': ('JiETNG 帳號', 'JiETNG アカウント', 'JiETNG 계정', 'JiETNG account'),
+    '下一步': ('下一步', '次へ', '다음', 'Continue'),
+    '返回原 QQ 群完成绑定': ('回到原 QQ 群完成連結', '元の QQ グループで連携を完了', '원래 QQ 그룹에서 연동 완료', 'Finish linking in your QQ group'),
     'QQ 机器人已关联。': ('QQ 機器人已連結。', 'QQ Bot を連携しました。', 'QQ 봇을 연결했습니다.', 'QQ Bot linked.'),
     '当前会话不支持按钮，请在私聊中发送 bind。': ('此對話無法顯示按鈕，請私訊機器人並傳送 bind。', 'ボタンを表示できません。個別チャットで bind を送信してください。', '버튼을 표시할 수 없습니다. 개인 채팅에서 bind를 보내 주세요.', 'The button is unavailable. Send bind in a direct message.'),
     '请在 5 分钟内返回原 QQ 群，@机器人并发送以下命令。仅发送本站为你生成的命令。': (
