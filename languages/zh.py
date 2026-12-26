@@ -97,7 +97,12 @@ TEXTS["message_manager"] = {
     },
     'service_status': {
         'queue': '队列状态',
-        'songs': '歌曲数据',
+        'idle': '当前无需排队',
+        'waiting': '排队中\u3000出图 {images} · 联网 {web}',
+        'units': '天 小时 分钟',
+        'just_started': '不足 1 分钟',
+        'songs': '收录曲目',
+        'updated': '曲库更新',
         'summary': '概要',
         'tasks_today': '今日任务',
         'title': 'JiETNG 运行状态',

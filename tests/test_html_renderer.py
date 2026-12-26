@@ -145,3 +145,24 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn('<script>', html)
         self.assertIn('&lt;script&gt;', html)
         self.assertIn('&lt;img src=x&gt;', html)
+
+
+def test_reuse_only_identical_render_layers(monkeypatch):
+    from unittest.mock import Mock
+
+    from modules.images import renderer
+
+    draw = Mock(side_effect=[b"first", b"changed", b"resized", b"expired", b"uncached"])
+    cache = {}
+    now = 0
+    monkeypatch.setattr(renderer, "_screenshot", draw)
+    monkeypatch.setattr(renderer.time, "monotonic", lambda: now)
+    render = renderer._render_layer
+    assert render(cache, "records.html", "a", 20, None) == b"first"
+    assert render(cache, "records.html", "a", 20, None) == b"first"
+    assert render(cache, "records.html", "b", 20, None) == b"changed"
+    assert render(cache, "records.html", "b", 21, None) == b"resized"
+    now += 61
+    assert render(cache, "records.html", "b", 21, None) == b"expired"
+    assert render(cache, None, "b", 21, None) == b"uncached"
+    assert draw.call_count == 5

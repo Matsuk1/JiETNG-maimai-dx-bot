@@ -36,10 +36,8 @@
     mask-image: url('{{ entry.src }}');
     mask-size: 100% 100%;
     mask-repeat: no-repeat;
-    -webkit-mask-image: url('{{ entry.src }}');
-    -webkit-mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
   "></div>
+  {% if not mask_only %}
   <img src="{{ entry.src }}" style="
     position: absolute;
     left: {{ entry.x }}px;
@@ -48,6 +46,7 @@
     height: {{ entry.height }}px;
     filter: drop-shadow(0 10px 16px #24355524) drop-shadow(0 2px 3px #24355512);
   ">
+  {% endif %}
 {% endfor %}
 <div style="
   position: absolute;

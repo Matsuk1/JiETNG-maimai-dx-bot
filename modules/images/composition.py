@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 
 import requests
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from modules.config_loader import BG_DIR, LOGO_FILE, QR_CODE_FILE
 from modules.images.inputs import open_image, read_asset
@@ -73,10 +73,26 @@ def _visible_right_ratio(path):
         return 1.0
 
 
+def _paste_card(canvas, image, x, y, glass):
+    """Composite at native resolution without another PNG round trip through Chromium."""
+    color = (36, 53, 85) if glass else (26, 25, 21)
+    shadows = ((16, 10, 36), (3, 2, 18)) if glass else ((16, 4, 18), (3, 1, 10))
+    pad = 48
+    with image.getchannel("A") as alpha, Image.new("L", (image.width + 2 * pad, image.height + 2 * pad)) as mask:
+        mask.paste(alpha, (pad, pad))
+        for radius, offset, opacity in shadows:
+            with mask.filter(ImageFilter.GaussianBlur(radius)) as blurred, blurred.point(
+                lambda value, opacity=opacity: value * opacity / 255
+            ) as shadow:
+                left, top = x - pad, y - pad + offset
+                canvas.paste(color, (left, top, left + mask.width, top + mask.height), shadow)
+        canvas.paste(image, (x, y), alpha)
+
+
 @skinnable
 def compose_images(images, timezone_offset=9, bg_filter=None):
     """Compose caller-owned images with an optional background and footer."""
-    from modules.images.renderer import file_uri, image_uri, render_template
+    from modules.images.renderer import _check_dimensions, file_uri, image_uri, render_template
 
     images = list(images)
     if not images:
@@ -88,11 +104,24 @@ def compose_images(images, timezone_offset=9, bg_filter=None):
     footer_height = max(150, min(250, int(150 * factor)), 30 + int(10 * factor) + logo_size)
     gap = max(20, int(30 * factor))
     content_height = sum(image.height for image in images) + gap * (len(images) - 1)
+    width, height = inner_width + 80, content_height + footer_height + 85
+    _check_dimensions(width, height)
+    config = skin_config()
+    glass = config.get("id") == "glass"
+    # Preserve the full HTML contract for third-party skins and other image modes.
+    native = config.get("id") in {"origin", "glass"} and all(im.mode == "RGBA" for im in images)
     entries, y = [], 50
     for image in images:
+        if native and glass:
+            # Only the opacity of the card is needed to mask the CSS backdrop.
+            with Image.new("LA", image.size) as mask, image.getchannel("A") as alpha:
+                mask.putalpha(alpha)
+                src = image_uri(mask)
+        else:
+            src = "" if native else image_uri(image)
         entries.append(
             {
-                "src": image_uri(image),
+                "src": src,
                 "x": 40 + (inner_width - image.width) // 2,
                 "y": y,
                 "width": image.width,
@@ -102,7 +131,7 @@ def compose_images(images, timezone_offset=9, bg_filter=None):
         y += image.height + gap
 
     selected, blur, overlay = bg_filter, 20, 40
-    if not skin_config()["uses_background"]:
+    if not config["uses_background"]:
         selected = None
     elif isinstance(bg_filter, dict):
         selected = bg_filter.get("files", [])
@@ -123,7 +152,8 @@ def compose_images(images, timezone_offset=9, bg_filter=None):
     qr_x = logo_x - logo_size - int(20 * factor)
     footer_y = 65 + content_height
     options = {
-        "entries": entries,
+        "entries": [] if native and not glass else entries,
+        "mask_only": native and glass,
         "background": file_uri(background_path) if background_path else "",
         "blur": blur,
         "overlay": overlay / 255,
@@ -140,10 +170,12 @@ def compose_images(images, timezone_offset=9, bg_filter=None):
         "qr_x": qr_x,
         "logo_y": footer_y + int(10 * factor),
     }
-    with render_template(
-        "composition.html", inner_width + 80, content_height + footer_height + 85, **options
-    ) as rendered:
-        return rendered.convert("RGB")
+    with render_template("composition.html", width, height, **options) as rendered:
+        result = rendered.convert("RGB")
+    if native:
+        for image, entry in zip(images, entries, strict=True):
+            _paste_card(result, image, entry["x"], entry["y"], glass)
+    return result
 
 
 def compose_generated_images(images, **options):

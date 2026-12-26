@@ -163,7 +163,12 @@ TEXTS = {
         },
         'service_status': {
             'queue': '대기열',
-            'songs': '곡 데이터',
+            'idle': '대기 중인 작업 없음',
+            'waiting': '대기 중\u3000이미지 {images} · 네트워크 {web}',
+            'units': '일 시간 분',
+            'just_started': '1분 미만',
+            'songs': '수록곡',
+            'updated': '곡 목록 업데이트',
             'summary': '요약',
             'tasks_today': '오늘 처리한 작업',
             'title': 'JiETNG 서비스 상태',

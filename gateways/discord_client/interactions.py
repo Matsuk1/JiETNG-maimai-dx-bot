@@ -8,6 +8,7 @@ from discord import app_commands
 
 from gateways import plain
 from gateways.recent_images import OCR_WINDOW, is_ocr
+from gateways.service_status import snapshot
 from shared.catalog import select_text
 from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, discord_public, short_name
 from shared.chat_guide import command_link, label
@@ -307,6 +308,13 @@ async def send_cards(send, channel, data, subject):
                 add_command(view, channel, lang, caption("recent", lang), "recent", owner=subject)
             else:
                 add_command(view, channel, lang, caption("settings", lang), "settings", owner=subject)
+        elif kind == "service":
+            status = snapshot(item["stats"], lang)
+            embed = discord.Embed(title=status.title, description=status.queue,
+                                  colour=0xBA7932 if status.waiting else 0x388268)
+            for name, value in status.rows[:3]:
+                embed.add_field(name=name, value=value)
+            embed.set_footer(text=" · ".join(status.rows[3]))
         elif kind == "ranking":
             title = caption("rank", lang) + " · " + item["region"].upper()
             embed = discord.Embed(title=title, colour=ACCENT)

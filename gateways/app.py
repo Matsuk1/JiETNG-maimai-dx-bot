@@ -25,17 +25,22 @@ def require(name):
         abort(404)
 
 
-def call(provider, subject, text, private, conversation=None, display=None, *, message_id=None, image=None, target=None):
+def call(provider, subject, text, private, conversation=None, display=None, *, message_id=None, image=None,
+         target=None, mentioned=True, media=None):
     if len(os.environ["CHANNEL_KEY"]) < 32:
         abort(503)
     context = {}
     if provider == "qq" or os.getenv("JIETNG_DASHBOARD") == "1":
-        context = dict(display=display or {}, mentioned=provider == "qq" and not private)
+        context = dict(display=display or {}, mentioned=provider == "qq" and not private and mentioned)
     if message_id:
         context["message_id"] = message_id
     raw = text
     text = text.strip().lstrip("/").strip()
     if provider == "qq":
+        if media:
+            core("channels/qq/event", subject=subject, scope="user" if private else "group",
+                 conversation=conversation, media=media, text=text, **context).raise_for_status()
+            return {"text": "", "images": []}
         text = {"帮助": "help", "菜单": "help", "menu": "help",
                 "home": "help", "refreshmenu": "help", "maimai update": "sync"}.get(text.lower(), text)
         text = qq.normalize_screenshot(text)
@@ -87,6 +92,8 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
     )
     if data.get("suppressed"):
         return {"text": "", "images": []}
+    if not data.get("messages") and provider == "qq" and not private:
+        return {"text": "", "images": []}
     if not data.get("messages"):
         return {"text": plain.HELP, "images": []}
     if provider != "qq":
@@ -94,7 +101,7 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
     reply = qq_ui.results(data, private, subject)
     if not target and any(m.get("prompt") == "bind" for m in data["messages"]):
         # Resolve the actual account action through the same policy as typed bind.
-        action = call("qq", subject, "bind", private, conversation, display)
+        action = call("qq", subject, "bind", private, conversation, display, mentioned=mentioned)
         if action.get("buttons"):
             reply["buttons"] = action["buttons"]
             reply["heading"] = reply["text"]

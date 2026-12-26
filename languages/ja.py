@@ -98,7 +98,12 @@ TEXTS["message_manager"] = {
     },
     'service_status': {
         'queue': 'キュー状況',
-        'songs': '楽曲データ',
+        'idle': '待機中のタスクはありません',
+        'waiting': '処理待ち\u3000画像 {images} · 通信 {web}',
+        'units': '日 時間 分',
+        'just_started': '1 分未満',
+        'songs': '収録曲数',
+        'updated': '楽曲更新日',
         'summary': '概要',
         'tasks_today': '本日のタスク',
         'title': 'JiETNG 稼働状態',

@@ -187,6 +187,7 @@ def test_shared_notice_reminder_is_private_and_read_once(monkeypatch):
 @pytest.mark.parametrize("scope", ["group", "user"])
 def test_notice_query_and_draft_vote(monkeypatch, scope):
     from types import SimpleNamespace
+
     from modules import notice_manager
     from modules.commands.handlers import cmd_notice
 
@@ -210,11 +211,15 @@ def test_notice_query_and_draft_vote(monkeypatch, scope):
 
 def test_filter_reference_matches_parser():
     from gateways.plain import describe
-    from shared.filter_guide import CHARTS, PROGRESS, filter_text
-    from shared.chat_guide import LANGS
-    from modules.commands.command_parsers import parse_filter_mode, parse_plate_query, parse_level_rank_progress
+    from modules.commands.command_parsers import (
+        parse_filter_mode,
+        parse_level_rank_progress,
+        parse_plate_query,
+    )
     from modules.record_manager import filter_progress_entries
     from modules.record_selector import select_records
+    from shared.chat_guide import LANGS
+    from shared.filter_guide import CHARTS, PROGRESS, filter_text
 
     for lang in LANGS:
         guide = filter_text(lang)
@@ -256,6 +261,7 @@ def test_unbound_sega_action_is_not_an_authentication_failure(monkeypatch, lang)
 def test_command_guide_matches_public_actions(lang):
     import json
     from pathlib import Path
+
     from modules.platform.command_docs import reference
     from modules.platform.control import COMMANDS, identify
     from shared.channel_protocol import PLAYER_COMMANDS
@@ -269,3 +275,25 @@ def test_command_guide_matches_public_actions(lang):
     assert "rand -help" in entries["help"]["examples"]
     assert identify("rand -help") == ("random_song", True)
     assert identify("filters -help") == ("filters", True)
+
+
+@pytest.mark.parametrize("lang", ["en", "ja", "zh", "zh-tw", "ko"])
+def test_service_status_text_and_flex_agree(lang):
+    from gateways.service_status import snapshot
+
+    stats = dict(uptime_str="1d 0h 3m", image_queue_size=2, web_queue_size=4,
+                 tasks_today=1234, song_count=1900, region="intl", dxdata_date="2026-12-25")
+    item = dict(type="service", stats=stats, tips=[])
+    status = snapshot(stats, lang)
+    assert status.waiting and "2" in status.queue and "4" in status.queue
+    text = plain.describe(item, lang)
+    card, = messages(dict(language=lang, messages=[item]))
+    assert card["contents"]["size"] == "kilo"
+    flex = json.dumps(card["contents"], ensure_ascii=False)
+    for value in (status.title, status.queue, "1,234", "1,900", "INTL", "2026-12-25"):
+        assert value in flex and value in text
+    stats.update(uptime_str="0d 0h 0m", image_queue_size=0, web_queue_size=0, song_count=0)
+    idle = snapshot(stats, lang)
+    assert not idle.waiting and idle.queue != status.queue
+    assert idle.rows[0][1] and "0d" not in idle.text()
+    assert "2026-12-25" not in idle.text() and "INTL" not in idle.text()

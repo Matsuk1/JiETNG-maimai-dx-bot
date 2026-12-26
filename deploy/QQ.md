@@ -8,7 +8,7 @@
 2. 首次安装按 [平台部署](PLATFORM.md) 运行配置工具，在安全环境中提供 QQ_APP_ID、QQ_SECRET，把 qq 加入 --enable 列表。保留原先需要的其他平台。已有部署不要重新初始化 private 目录。
 3. 已有部署为 QQ 单独生成一个 48 字节随机值，用 URL 安全的 Base64 编码，分别写入 private/core.env 的 JIETNG_QQ_KEY 和 private/qq.env 的 CHANNEL_KEY。仅在 private/qq.env 中设置 PROVIDER=qq、QQ_APP_ID、QQ_SECRET 和 CORE_URL（本机内核地址，默认 http://127.0.0.1:5000）。文件权限设为 600。不要复制 LINE 的渠道密钥，不要把 AppSecret 写入内核或版本库。
 4. 使用包含新配置的内核和网关镜像，启用 Compose 的 qq profile，保留已有 profile。QQ 使用单个 Gunicorn worker，本机默认端口 5011。用 [双域配置](nginx.endpoint.conf) 仅转发 POST /qq/webhook。检查 Nginx 配置后重载。未签名的普通事件应返回 401。
-5. 在开发设置的「事件订阅与回调」选择 Webhook，填写 https://endpoint.jietng.org/qq/webhook 。选择部分接收，仅勾选 C2C_MESSAGE_CREATE 和 GROUP_AT_MESSAGE_CREATE，保存并刷新页面，确认平台验证通过、机器人在线，复核实际订阅项。即使后台额外推送其他类型，网关也只对上述两种事件进行命令分发和会话记录。无需打开所有群消息或群管理权限。
+5. 在开发设置的「事件订阅与回调」选择 Webhook，填写 https://endpoint.jietng.org/qq/webhook 。选择部分接收，勾选 C2C_MESSAGE_CREATE、GROUP_AT_MESSAGE_CREATE 和 GROUP_MESSAGE_CREATE，保存并刷新页面，确认平台验证通过、机器人在线，复核实际订阅项。群主开启上下文权限后，全量事件也可触发命令。按 mentions.is_you 判断是否 @ 本机器人，保留控制台的提及要求。两种群事件按群和消息 ID 去重，普通对话只做七天脱敏记录，不回复。未点名的普通图片仅暂存引用供 OCR 配对。
 
 ## 关联 JiETNG 账号
 

@@ -19,7 +19,7 @@ python -m playwright install --with-deps chromium
 - `modules/images/renderer.py`：每进程一个专用工作线程，最多接纳 8 个渲染任务；复用 Chromium 页面与字体；进程退出关闭浏览器，fork 后重新初始化。模板转义外部文本，素材嵌入 data URI，截图页不访问网络。
 - `modules/images/records.py` 生成成绩列表并提供封面和卡片 HTML。`modules/images/songs.py` 生成版本列表、曲目信息和单曲成绩。
 - `modules/images/progress.py` 生成牌子和等级进度，继续接受 Pillow 封面。`modules/images/recognition.py` 生成识图结果和裁切预览。
-- `modules/images/composition.py`：集中提供资料卡、缓存图标、公共背景、模糊、拼接与页脚。保持原素材下载逻辑，LINE 头像选择由 `modules/image_orchestrator.py` 处理。`compose_images` 不关闭输入；`compose_generated_images` 在成功或失败后释放输入。
+- `modules/images/composition.py`：集中提供资料卡、缓存图标、公共背景、模糊、拼接与页脚。Origin 和 Glass 用 Chromium 生成背景与页脚，Glass 仅传入卡片透明度蒙版，Pillow 在原分辨率合成阴影和前景。其他皮肤保留完整模板流程。成绩表、底图各复用最近一份 4 MiB 以内的 PNG，按完整 HTML 和尺寸匹配，最长复用 60 秒。保持原素材下载逻辑，LINE 头像选择由 `modules/image_orchestrator.py` 处理。`compose_images` 不关闭输入；`compose_generated_images` 在成功或失败后释放输入。
 
 返回值仍为 Pillow 图像，上传、编码、压缩和 OCR 裁切/增强接口保持兼容。OCR 调试图和菜单点击区域诊断工具继续使用图像处理代码。
 

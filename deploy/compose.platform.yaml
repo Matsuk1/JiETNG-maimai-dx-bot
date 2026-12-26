@@ -27,6 +27,12 @@ services:
     env_file: ./private/core.env
     environment:
       JIETNG_TRUST_PROXY: "1"
+      JIETNG_WARMUP: "1"
+      # Keep idle models ready. Request and process RSS limits still apply.
+      JIETNG_OCR_IDLE_SECONDS: "0"
+      JIETNG_OCR_ENGINE_IDLE_RESET_RSS_MB: "1800"
+      JIETNG_CROPPER_IDLE_SECONDS: "0"
+      JIETNG_RENDERER_IDLE_SECONDS: "1800"
       TZ: Asia/Shanghai
       JIETNG_NOTESHUB_DATA: /opt/noteshub
       PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"

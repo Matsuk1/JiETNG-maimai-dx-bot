@@ -54,7 +54,7 @@ def test_invalid_and_irrelevant_events(bot):
     assert event(bot, appid="987").status_code == 401
     assert event(bot, author={"user_openid": "other"}).status_code == 400
     assert event(bot, group_openid="../wrong").status_code == 400
-    assert event(bot, kind="GROUP_MESSAGE_CREATE").status_code == 200
+    assert event(bot, kind="GROUP_MESSAGE_CREATE", author={"bot": True}).status_code == 200
     assert event(bot, content=" ").status_code == 200
     qq._lanes[0].submit.assert_not_called()
 
@@ -589,3 +589,55 @@ def test_qq_ranking_separates_leaders_from_nearby(private):
     assert results(data, private)["text"].splitlines() == [top[0], *lines[7:]]
     item.update(leaders=[dict(row(1), is_user=True), row(2)], nearby=[])
     assert results(data, private)["text"].splitlines() == ["JP", "▶ #1 Player1 · 15999", "#2 Player2 · 15998"]
+
+
+@pytest.mark.parametrize(("text", "mentioned"), [("b50", False), ("/status", False), ("<@self> /b50", True)])
+def test_full_group_commands_and_cross_event_dedup(bot, monkeypatch, text, mentioned):
+    from modules.platform import control
+
+    core, send = Mock(), Mock()
+    core.return_value.status_code = 200
+    core.return_value.json.return_value = {"language": "zh", "messages": [{"type": "text", "text": "ok"}]}
+    monkeypatch.setattr(app, "core", core)
+    monkeypatch.setattr(qq, "post", send)
+    mentions = [{"is_you": True, "bot": True, "member_openid": "self"}] if mentioned else []
+    assert event(bot, kind="GROUP_MESSAGE_CREATE", mentions=mentions, content=text).status_code == 200
+    assert event(bot).status_code == 200
+    submit = qq._lanes[0].submit
+    submit.assert_called_once()
+    worker, *args = submit.call_args.args
+    worker(*args)
+    data = core.call_args.kwargs
+    assert data["mentioned"] is mentioned and data["text"] in ("b50", "status")
+    assert "target" not in data
+    decision = control.match({}, data, "zh", provider="qq")
+    assert decision.allowed and decision.name in ("best50", "status")
+    rules = {decision.name: dict(control.DEFAULT, mention=True)}
+    assert control.match(rules, data, "zh", provider="qq").allowed is mentioned
+    send.assert_called_once()
+
+
+def test_full_group_plain_chat_has_no_help_and_image_waits_for_ocr(bot, monkeypatch):
+    monkeypatch.setattr(qq, "_recent_images", OrderedDict())
+    core, send, download = Mock(), Mock(), Mock(return_value=b"pic")
+    core.return_value.status_code = 200
+    core.return_value.json.return_value = {"language": "zh", "messages": []}
+    monkeypatch.setattr(app, "core", core)
+    monkeypatch.setattr(qq, "post", send)
+    monkeypatch.setattr(qq, "download_image", download)
+
+    def message(mid, text, **kwargs):
+        assert event(bot, mid, kind="GROUP_MESSAGE_CREATE", content=text, **kwargs).status_code == 200
+        worker, *args = qq._lanes[0].submit.call_args.args
+        worker(*args)
+
+    message("1", "今天晚上一起玩吗")
+    assert core.call_args.kwargs["text"] == "今天晚上一起玩吗"
+    url = "https://gchat.qpic.cn/score.png"
+    message("2", "", attachments=[dict(content_type="image/png", url=url)])
+    download.assert_not_called()
+    assert core.call_args.args == ("channels/qq/event",)
+    message("3", "/ocr")
+    download.assert_called_once_with(url)
+    assert core.call_args.kwargs["image"] == b"pic"
+    send.assert_not_called()

@@ -221,12 +221,24 @@
   function icon(url,name,group=false){
     return `<i class="avatar ${group?"group":""}">${esc(Array.from(name)[0]||"·")}${url?`<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:""}</i>`
   }
-  const types={image:"图片",sticker:"贴图",audio:"语音",video:"视频",file:"文件",location:"位置",flex:"卡片",export:"导出文件",account:"账号操作",message:"消息"}
+  const types={attachment:"附件",image:"图片",sticker:"贴图",audio:"语音",video:"视频",file:"文件",location:"位置",flex:"卡片",export:"导出文件",account:"账号操作",message:"消息"}
   const messageLabel=text=>String(text||"").replace(/\[(\w+)\]/g,(match,k)=>types[k]?"["+types[k]+"]":match)
+  const clock=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
+  const calendar=new Intl.DateTimeFormat("zh-CN",{month:"long",day:"numeric",weekday:"short"})
+  function bubble(m,key){
+    const date=new Date(m.created*1000)
+    const sender=m.outgoing?"JiETNG":m.sender
+    return `<article class="bubble${m.outgoing?" out":""}" data-day="${date.toDateString()}">
+      ${icon(m.outgoing?"/static/pics/logo.png":m.avatar,sender)}
+      <div class="message-content">
+        <div class="message-meta"><b dir="auto">${esc(sender)}</b><time datetime="${date.toISOString()}" title="${when(m.created)}">${clock.format(date)}</time></div>
+        ${messageHtml(m,key)}
+      </div></article>`
+  }
   function messageHtml(m,key){
     const previews=m.previews||[]
     const text=messageLabel(m.body).replace(/\[图片\]/g,()=>previews.length?"":"图片 · 无可用预览").trim()
-    return (text?`<p>${esc(text)}</p>`:"")+previews.map(slot=>
+    return (text?`<p dir="auto">${esc(text)}</p>`:"")+previews.map(slot=>
       `<button class="visual" aria-label="放大图片"><img src="/admin/core/chats/${encodeURIComponent(key)}/${Number(m.id)}/${Number(slot)}" alt="图片暂不可用" loading="lazy"></button>`).join("")
   }
   function chatLabel(c){
@@ -241,7 +253,7 @@
     state.key=key
     const view=$("#hub-thread")
     if(!before){
-      view.innerHTML=`<header>${tool("back","返回会话","back")}<b>${esc(item.title)}</b>${tool("refresh","刷新","refresh")}</header><div class="transcript">${blank("加载中…")}</div>`
+      view.innerHTML=`<header>${tool("back","返回会话","back")}<b>${esc(item.title)}</b>${tool("refresh","刷新","refresh")}</header><div class="transcript" aria-label="会话消息">${blank("加载中…")}</div>`
       host.classList.add("reading")
       host.querySelectorAll("[data-key]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.key===key))
     }
@@ -254,19 +266,35 @@
       return
     }
     if(n!==threadSeq||!view.isConnected)return
-    const content=(x.more?`<button data-before="${x.messages[0].id}">更早的消息</button>`:"")+x.messages.map(m=>
-      `<div class="bubble ${m.outgoing?"out":""}">${icon(m.outgoing?"/static/pics/logo.png":m.avatar,m.sender)}<div>
-        <small>${esc(m.sender)}　${when(m.created)}</small>${messageHtml(m,key)}</div></div>`).join("")
+    const body=$(".transcript",view)
+    const anchor=before && $(".bubble",body)
+    const top=anchor && anchor.getBoundingClientRect().top
+    const earlier=x.more && x.messages.length?`<button data-before="${Number(x.messages[0].id)}">更早的消息</button>`:""
     if(before){
-      const body=$(".transcript")
-      const old=body.scrollHeight
       $("[data-before]",body)?.remove()
-      body.insertAdjacentHTML("afterbegin",content)
-      body.scrollTop+=body.scrollHeight-old
-    }else{
-      $(".transcript",view).innerHTML=content||blank("暂无消息")
-      $(".transcript").scrollTop=$(".transcript").scrollHeight
+      $(".day-marker",body)?.remove()
+    }else body.replaceChildren()
+    body.insertAdjacentHTML("afterbegin",earlier+x.messages.map(m=>bubble(m,key)).join(""))
+    // Rebuild the join between pages so a day is labelled only once.
+    let previous
+    for(const row of body.querySelectorAll(".bubble")){
+      if(row.dataset.day!==previous && !row.previousElementSibling?.matches(".day-marker")){
+        const marker=document.createElement("div")
+        marker.className="day-marker"
+        marker.textContent=calendar.format(new Date($("time",row).dateTime))
+        row.before(marker)
+      }
+      previous=row.dataset.day
     }
+    if(!$(".bubble",body))body.innerHTML=blank("暂无消息")
+    if(anchor)body.scrollTop+=anchor.getBoundingClientRect().top-top
+    else body.scrollTop=body.scrollHeight
+    // Keep the latest message in view as lazy previews acquire their natural size.
+    let pinned=!anchor
+    body.onscroll=()=>{pinned=body.scrollHeight-body.scrollTop-body.clientHeight<24}
+    body.querySelectorAll(".visual img").forEach(img=>{
+      img.onload=()=>{if(pinned)body.scrollTop=body.scrollHeight}
+    })
   }
   function inbox(data){
     chats=data.chats
@@ -332,7 +360,11 @@
     tab=name;threadSeq++;load()
   }
   document.addEventListener("error",e=>{if(e.target.matches?.(".avatar img"))e.target.remove()
-    if(e.target.matches?.(".bubble img:not(.avatar img)"))e.target.parentElement.replaceWith("图片暂不可用")},true)
+    if(e.target.matches?.(".bubble .visual img")){
+      const fallback=document.createElement("p")
+      fallback.textContent="图片暂不可用"
+      e.target.parentElement.replaceWith(fallback)
+    }},true)
   document.addEventListener("change",async e=>{
     const el=e.target
     if(!el.dataset.switch)return

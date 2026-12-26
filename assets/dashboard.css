@@ -51,14 +51,22 @@ section.hub.tab-content.active{padding:0;grid-template-columns:minmax(0,1fr)}
 #hub-thread{display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:0}
 #hub-thread header{padding:10px 16px;border-bottom:1px solid var(--line,#efeeec)}
 #chats-tab #hub-thread [data-do=back]{display:none}
-.transcript{background:var(--paper,#fbfbfa);padding:16px}
-.bubble{display:flex;gap:10px;align-items:flex-start;margin-bottom:16px}
-.bubble.out{flex-direction:row-reverse}
-.bubble .avatar{width:32px;height:32px}
-.bubble>div{max-width:78%}
-.bubble p{background:var(--panel);border:1px solid var(--line,#ecebe8);border-radius:2px 12px 12px 12px;margin-top:4px;padding:9px 13px;color:var(--ink,#242322);font-size:14px}
-.out p{background:var(--tint,#fbede4);border-color:var(--jietng-accent-line,#f2ded3);border-radius:12px 2px 12px 12px}
-.out small{text-align:right}
+.transcript{background:color-mix(in srgb,var(--panel) 38%,var(--paper-2));padding:0 clamp(12px,2vw,24px) 16px}
+#hub-thread [data-before]{display:block;margin:12px auto 0;font-size:12px;color:var(--orange-dark);background:none;border:0}
+.day-marker{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0;color:var(--muted);font-size:12px}
+.day-marker::before,.day-marker::after{content:"";width:44px;height:1px;background:var(--line)}
+.bubble{display:flex;align-items:flex-start;gap:10px;margin:0 0 18px}
+.bubble:last-child{margin-bottom:0}
+.bubble .avatar{width:34px;height:34px;flex:none}
+.bubble.out,.bubble.out .message-meta{flex-direction:row-reverse}
+.message-content{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;max-width:min(80%,34rem)}
+.out .message-content{align-items:flex-end}
+.message-meta{display:flex;align-items:baseline;gap:8px;max-width:100%;line-height:1.4}
+.message-meta b{font-size:12px;font-weight:600;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.message-meta time{font:400 11px/1.4 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--muted);flex:none}
+.hub .bubble p{margin:0;max-width:100%;border-radius:4px 15px 15px;padding:9px 13px;font-size:14px;line-height:1.55;
+  color:var(--ink);background:var(--panel);box-shadow:0 1px 3px #2413060a;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.hub .bubble.out p{border-radius:15px 4px 15px 15px;background:var(--tint)}
 .hub-login{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--paper,#faf9f8)}
 .hub-login main{width:min(390px,92vw);padding:34px;gap:24px;border:1px solid var(--line,#e6e4e1);border-radius:16px;background:var(--panel);box-shadow:0 14px 50px #46250d07}
 .hub-login h1{font:680 24px/1.4 "PingFang SC",system-ui,sans-serif}
@@ -120,11 +128,11 @@ section.hub.tab-content.active{padding:0;grid-template-columns:minmax(0,1fr)}
 #hub-thread header{border-bottom:1px solid var(--line)}
 #hub-thread header b{flex:1}
 #hub-thread .transcript{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-#hub-thread .avatar img{background:var(--panel);object-fit:contain}
-#hub-thread .out .avatar{border-radius:7px}
-.bubble .visual img{width:min(220px,54vw);height:160px;object-fit:contain;background:var(--panel)}
-.bubble .visual{margin-top:6px}
-#chats-tab .bubble .visual{padding:0;overflow:hidden;display:block;border:1px solid var(--line);border-radius:9px}
+#hub-thread .out .avatar{border-radius:10px;background:#fff}
+#hub-thread .out .avatar img{background:#fff;object-fit:contain;padding:4px}
+#chats-tab .bubble button.visual{display:block;padding:0;width:fit-content;max-width:100%;min-height:0;overflow:hidden;border:none;
+  border-radius:12px;background:var(--panel);box-shadow:0 1px 4px #24130612;cursor:zoom-in}
+.bubble .visual img{display:block;width:auto;height:auto;max-width:min(100%,270px,60vw);max-height:min(350px,45dvh);object-fit:contain}
 @media(max-width:800px){
  .hub .rule-row{gap:12px;padding:12px;grid-template-columns:minmax(0,1fr) 40px 36px}
  .rule-row>small,.network-main .custom-count{display:none}
@@ -155,6 +163,5 @@ section.hub.tab-content.active{padding:0;grid-template-columns:minmax(0,1fr)}
   .network.discord { color:#a9b3ff }
   .volume-legend span+span:before,.volume-chart i+i,.hourly-bar i { background:#885842 }
   .hub-login main { box-shadow:var(--shadow) }
-  .bubble p { background:var(--paper-2) }
-  .out p { background:var(--tint) }
+  #hub-thread .transcript { background:var(--paper) }
 }

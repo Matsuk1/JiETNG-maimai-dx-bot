@@ -22,7 +22,8 @@ from .recent_images import OCR_WINDOW, RecentImages, is_ocr
 log = logging.getLogger(__name__)
 API = "https://api.sgroup.qq.com/v2/"
 TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
-EVENTS = ("C2C_MESSAGE_CREATE", "GROUP_AT_MESSAGE_CREATE")
+EVENTS = ("C2C_MESSAGE_CREATE", "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE")
+delivery = logging.getLogger("gunicorn.error")
 _token_lock = threading.Lock()
 _token = ""
 _expires = 0
@@ -248,6 +249,8 @@ def process(call, event, private):
     subject, chat, mid, text, display, *metadata = event
     extras = dict(metadata[0]) if metadata else {}
     target = ("users/" if private else "groups/") + quote(chat, safe="")
+    started = time.monotonic()
+    scope = "private" if private else ("at" if extras.get("mentioned", True) else "group")
     try:
         url = extras.pop("attachment", None)
         if url:
@@ -264,11 +267,14 @@ def process(call, event, private):
             if not url or exc.response is None or exc.response.status_code not in (400, 413, 415):
                 raise
             reply = {"text": "请发送不超过 8 MB 的有效成绩截图。", "images": []}
-        send(target, mid, reply)
+        if reply.get("text") or reply.get("images") or reply.get("buttons"):
+            send(target, mid, reply)
+            delivery.info("QQ reply scope=%s images=%d elapsed=%.3fs",
+                          scope, len(reply.get("images", [])), time.monotonic() - started)
     except Exception as exc:
         # Exception strings can include request URLs, openids and login links.
         status = getattr(getattr(exc, "response", None), "status_code", None)
-        log.warning("QQ delivery failed: %s status=%s", type(exc).__name__, status)
+        log.warning("QQ delivery failed: %s status=%s scope=%s", type(exc).__name__, status, scope)
     finally:
         _slots.release()
 
@@ -288,7 +294,12 @@ def enqueue(call, event, private, *, sent_at=None):
         if meta and "attachment" in meta[0]:
             if not text:
                 pending = _screenshots.remember(room, subject, mid, mid, sent_at=sent_at)
-                event = (subject, chat, mid, pending or "ocr", display, *meta)
+                if not pending and meta[0].get("mentioned") is False:
+                    # Remember the reference for a subsequent OCR command, without
+                    # downloading or recognizing unrelated group photos.
+                    event = (subject, chat, mid, "[image]", display, {"mentioned": False, "media": "image"})
+                else:
+                    event = (subject, chat, mid, pending or "ocr", display, *meta)
             elif is_ocr(text):
                 _screenshots.cancel(room, subject)
         elif is_ocr(text):
@@ -342,6 +353,8 @@ def webhook(call):
             abort(400)
         private = data["t"] == "C2C_MESSAGE_CREATE"
         author = d["author"]
+        if author.get("bot"):
+            return jsonify(op=12, d=0)
         subject = author.get("user_openid" if private else "member_openid")
         chat = subject if private else d.get("group_openid")
         mid = d.get("id")
@@ -353,26 +366,42 @@ def webhook(call):
         content = d.get("content", "")
         if not isinstance(content, str):
             abort(400)
-        if not private:
+        full_group = data["t"] == "GROUP_MESSAGE_CREATE"
+        mentions = d.get("mentions")
+        if not isinstance(mentions, list):
+            mentions = []
+        extras = {}
+        if full_group:
+            # QQ uses the bot's group-specific openid, not the application ID.
+            own = [m for m in mentions if isinstance(m, dict) and m.get("is_you") is True]
+            extras["mentioned"] = bool(own)
+            for mention in own:
+                ident = mention.get("member_openid") or mention.get("id")
+                if isinstance(ident, str) and ident:
+                    content = re.sub(r"<@!?" + re.escape(ident) + ">", " ", content)
+        elif not private:
             content = re.sub(r"^\s*<@!?[\w-]+>\s*", "", content)
         text = content.strip()
         display = dict(
-            sender=author.get("username"),
+            sender=author.get("member_nickname") or author.get("username"),
             avatar=author.get("avatar"),
             title=d.get("group_name"),
             picture=d.get("group_avatar"),
         )
-        extras = {}
         image = attachment(d, (private, chat, subject), mid, text.lstrip("/").strip())
         if image:
             extras["attachment"] = image
-        mentions = d.get("mentions")
-        if not private and not image and isinstance(mentions, list):
+        elif full_group and not text and d.get("attachments"):
+            text = "[attachment]"
+            extras["media"] = "attachment"
+        if not private and not image and (not full_group or not text.startswith("<@")):
             targets = {
                 m["member_openid"]
                 for m in mentions
                 if isinstance(m, dict)
                 and not m.get("bot")
+                and not m.get("is_you")
+                and m.get("scope") != "all"
                 and isinstance(m.get("member_openid"), str)
                 and re.fullmatch(r"[\w-]{1,191}", m["member_openid"])
             }
@@ -382,6 +411,9 @@ def webhook(call):
                     extras["target"] = extra
                     text = re.sub(r"<@!?" + re.escape(extra) + ">", "", text).strip()
         event = (subject, chat, mid, text, display)
+        if not private and text.lower().lstrip("/").strip() in ("b50", "best50", "status"):
+            delivery.info("QQ ingress type=%s mentioned=%s command=%s",
+                          data["t"], extras.get("mentioned", True), text.lower().lstrip("/").strip())
         timing = dict(sent_at=event_time(d)) if image or is_ocr(text) else {}
         if (text or image) and len(text) <= 5000 and not enqueue(
             call, (*event, extras) if extras else event, private, **timing

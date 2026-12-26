@@ -364,7 +364,12 @@ def cleanup_score_recognizer_memory() -> bool:
 
 
 def initialize_score_recognizer() -> None:
-    _engine()
+    """Exercise detection and recognition before the first real command."""
+    from PIL import ImageDraw, ImageFont
+
+    with _OCR_LOCK, Image.new("RGB", (320, 80), "white") as sample:
+        ImageDraw.Draw(sample).text((12, 10), "100.1234%", font=ImageFont.load_default(size=40), fill="black")
+        _engine().read(sample)
 
 
 def build_score_crop_preview_image(

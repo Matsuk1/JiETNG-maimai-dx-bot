@@ -355,3 +355,23 @@ class ImageDataTests(unittest.TestCase):
                 self.assertEqual([(c['width'], c['height']) for c in cards], [(600, 80), (600, 240)])
                 self.assertEqual(cards[1]['name'], 'sub_judgement_table')
             self.assertEqual(title.getpixel((0, 0)), (0, 0, 0))
+
+
+def test_native_composition_keeps_foreground_and_caller_owned_images():
+    def backdrop(name, w, h, **kwargs):
+        assert kwargs["mask_only"]
+        import base64
+        data = base64.b64decode(kwargs["entries"][0]["src"].split(",")[1])
+        with Image.open(BytesIO(data)) as mask:
+            assert mask.mode == "LA"
+            assert mask.getpixel((0, 0))[1] == 0
+            assert mask.getpixel((1, 0))[1] == 255
+        return Image.new("RGBA", (w, h), "white")
+
+    with patch("modules.images.renderer.render_template", side_effect=backdrop):
+        with Image.new("RGBA", (120, 60), "red") as card:
+            card.putpixel((0, 0), (1, 2, 3, 0))
+            with image_manager.compose_images([card], skin="glass") as result:
+                assert result.getpixel((41, 50)) == (255, 0, 0)
+                assert result.getpixel((40, 50))[1] > 180
+            assert card.getpixel((1, 0)) == (255, 0, 0, 255)

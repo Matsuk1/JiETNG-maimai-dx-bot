@@ -7,6 +7,7 @@ No application data is interpreted as HTML; Jinja templates autoescape by defaul
 import atexit
 import base64
 import gc
+import hashlib
 import logging
 import os
 import threading
@@ -205,7 +206,7 @@ def _screenshot(body, width, height):
             _page.evaluate("document.getElementById('image-root').replaceChildren()")
 
 
-def render_html(body, width, height=None):
+def render_html(body, width, height=None, *, reuse_layer=None):
     width = int(width)
     height = int(height) if height is not None else None
     _check_dimensions(width, height if height is not None else 1)
@@ -220,6 +221,7 @@ def render_html(body, width, height=None):
             # Submit under the shutdown lock so the sentinel cannot overtake this job.
             future = Future()
             future.render_enqueued_at = time.perf_counter()
+            future.reuse_layer = reuse_layer
             _queue.put((future, body, width, height))
         png = future.result()
         with BytesIO(png) as buffer, Image.open(buffer) as image:
@@ -229,7 +231,29 @@ def render_html(body, width, height=None):
 
 
 def render_template(name, width, height=None, **data):
-    return render_html(template(name, **data), width, height)
+    # Repeated score requests often come from two channels. Only reuse the
+    # score grid or its backing layer; never cache the final upload or URL.
+    layer = name if name in ("records.html", "composition.html") else None
+    return render_html(template(name, **data), width, height, reuse_layer=layer)
+
+
+def _render_layer(recent, layer, body, width, height):
+    """Worker-local, at most two compressed layers. Hash the actual embedded assets too."""
+    now = time.monotonic()
+    for name in list(recent):
+        if recent[name][0] <= now:
+            del recent[name]
+    if not layer:
+        return _screenshot(body, width, height)
+    key = (width, height, hashlib.sha256(body.encode()).digest())
+    cached = recent.get(layer)
+    if cached and cached[1] == key:
+        logging.getLogger(__name__).info("[Renderer] Reusing %s", layer)
+        return cached[2]
+    png = _screenshot(body, width, height)
+    if len(png) <= 4 * 1024 * 1024:
+        recent[layer] = (time.monotonic() + 60, key, png)
+    return png
 
 
 def warm_renderer():
@@ -239,11 +263,13 @@ def warm_renderer():
 
 
 def _work():
+    recent = {}
     try:
         while True:
             try:
                 item = _queue.get(timeout=RENDERER_IDLE_SECONDS or None)
             except Empty:
+                recent.clear()
                 # Playwright handles belong to this thread. Never close them
                 # from the application's periodic cleanup thread.
                 try:
@@ -274,7 +300,7 @@ def _work():
                     '[Renderer] queue_wait=%.3fs', time.perf_counter() - queued_at
                 )
             try:
-                future.set_result(_screenshot(body, width, height))
+                future.set_result(_render_layer(recent, getattr(future, "reuse_layer", None), body, width, height))
             except Exception as exc:
                 future.set_exception(exc)
             finally:

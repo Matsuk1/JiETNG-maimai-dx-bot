@@ -99,6 +99,15 @@ class RendererIdleTests(unittest.TestCase):
 
 
 class StartupWarmupTests(unittest.TestCase):
+    def test_ocr_startup_runs_synthetic_inference(self):
+        from modules.score_recognition import recognizer
+
+        with patch.object(recognizer, "_engine") as engine:
+            engine.return_value.read.side_effect = lambda image: image.getextrema()
+            recognizer.initialize_score_recognizer()
+            engine.return_value.read.assert_called_once()
+            assert engine.return_value.read.call_args.args[0].size == (320, 80)
+
     def test_yolo_warmup_initializes_both_predictors(self):
         from modules.score_recognition import cropper
 

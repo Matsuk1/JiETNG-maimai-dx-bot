@@ -32,9 +32,12 @@ def test_pagination_visits_every_song_once(count):
         actions = commands(message)
         found.extend(action for action in actions if action.startswith('search-song '))
         assert (f'artist A B {page + 1}' in actions) == (page < total_pages)
-        assert f'Page {page}/{total_pages} · {count} songs' in [
-            node.get('text') for node in nodes(message)
-        ]
+        assert (f'artist A B {page - 1}' in actions) == (page > 1)
+        # The condensed menu puts the current page on the jump action.
+        jumps = [node for node in nodes(message) if node.get('type') == 'uri' and
+                 'artist%20A%20B%20' in node.get('uri', '')]
+        assert [node['label'] for node in jumps] == ([f'{page} / {total_pages}'] if total_pages > 1 else [])
+        assert len([a for a in actions if a.startswith('search-song ')]) == min(15, count - (page-1)*15)
     assert found == [f'search-song {i}' for i in range(count)]
 
 

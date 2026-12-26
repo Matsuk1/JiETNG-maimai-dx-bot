@@ -2,6 +2,7 @@
 
 from urllib.parse import urlsplit
 
+from gateways.service_status import snapshot
 from shared.catalog import language_catalog, select_text
 from shared.channel_protocol import CHAT_RANKS
 from shared.chat_guide import command_link, label
@@ -75,8 +76,7 @@ def describe(m, lang):
     if kind == "status":
         return m["title"] + "\n" + m["text"]
     if kind == "service":
-        s = m["stats"]
-        return f'JiETNG · {s["uptime_str"]}\n♪ {s["song_count"]} · {s["dxdata_date"]}\n✓ {s["tasks_today"]} · ⏳ {s["image_queue_size"] + s["web_queue_size"]}'
+        return snapshot(m["stats"], lang).text()
     if kind == "profile":
         p = m["profile"]
         info = p["personal_info"]

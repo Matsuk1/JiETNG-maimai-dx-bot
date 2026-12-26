@@ -418,3 +418,17 @@ def test_discord_ocr_waits_for_own_photo_and_replies_privately():
             await client.close()
 
     asyncio.run(scenario())
+
+
+def test_service_embed():
+    from gateways.discord_client.interactions import send_cards
+
+    stats = dict(uptime_str="0d 2h 0m", image_queue_size=0, web_queue_size=0,
+                 tasks_today=14, song_count=1800, region="jp", dxdata_date="2026-12-25")
+    send = AsyncMock()
+    data = dict(language="zh", messages=[dict(type="service", stats=stats)])
+    asyncio.run(send_cards(send, None, data, "12"))
+    card = send.await_args.kwargs["embed"]
+    assert card.description == "当前无需排队"
+    assert [field.value for field in card.fields] == ["2小时", "14", "1,800 首 (JP)"]
+    assert card.footer.text.endswith(stats["dxdata_date"])

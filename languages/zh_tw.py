@@ -100,7 +100,12 @@ TEXTS["message_manager"] = {
     },
     'service_status': {
         'queue': '隊列狀態',
-        'songs': '歌曲資料',
+        'idle': '目前無需排隊',
+        'waiting': '排隊中\u3000製圖 {images} · 連線 {web}',
+        'units': '天 小時 分鐘',
+        'just_started': '不到 1 分鐘',
+        'songs': '收錄曲目',
+        'updated': '曲庫更新',
         'summary': '概要',
         'tasks_today': '今日任務',
         'title': 'JiETNG 運行狀態',

@@ -1,9 +1,8 @@
 """Account and friend cards, rankings, sync results and bot status."""
 
+from gateways.service_status import snapshot
 from shared.catalog import (
-    language_catalog,
     language_label,
-    localized_catalog,
     normalize_language,
     select_text,
 )
@@ -486,65 +485,30 @@ def generate_friend_buttons(locale, alt_text, friend_list, *, page=1, pages=1):
 
 
 def generate_bot_status_flex(
-    uptime_str, image_queue_size, web_queue_size, tasks_today, song_count, dxdata_date, locale=None, tips=()
+    uptime_str, image_queue_size, web_queue_size, tasks_today, song_count, dxdata_date,
+    locale=None, tips=(), region=None,
 ):
-    """
-    生成 Bot 状态信息 Flex Message
-
-    Args:
-        uptime_str: 运行时长字符串（如 "1d 4h 22m"）
-        image_queue_size: 图片队列当前排队任务数
-        web_queue_size: web 队列当前排队任务数
-        tasks_today: 今日已处理 image_gen 任务数
-        song_count: dxdata 中的歌曲总数
-        dxdata_date: dxdata 文件 mtime 的日期字符串（YYYY-MM-DD）
-        locale: 语言代码
-
-    Returns:
-        FlexMessage: Bot 状态信息
-    """
     lang = normalize_language(locale)
-
-    texts = localized_catalog("message_manager.service_status")
-    # "曲" / songs / 首
-    song_unit = select_text(language_catalog("message_manager.song_unit"), language=lang)
-
-    queue_text = f"Image {image_queue_size}\nWeb {web_queue_size}"
-    songs_text = f"{song_count} {song_unit}\n{dxdata_date}"
-
-    queue_busy = (image_queue_size + web_queue_size) > 0
-    queue_color = COLOR_WARNING if queue_busy else COLOR_SUCCESS
-    body_contents = [
-        standard_product_header(
-            select_text(texts['title'], language=lang),
-            "JiETNG",
-            accent=COLOR_BRAND,
-        ),
-        {
-            "type": "box",
-            "layout": "vertical",
-            "spacing": "sm",
-            "contents": metric_grid(
-                [
-                    metric_card(select_text(texts['uptime'], language=lang), uptime_str),
-                    metric_card(
-                        select_text(texts['queue'], language=lang), queue_text, value_color=queue_color
-                    ),
-                    metric_card(
-                        select_text(texts['tasks_today'], language=lang),
-                        str(tasks_today),
-                        value_color=COLOR_BRAND,
-                    ),
-                    metric_card(select_text(texts['songs'], language=lang), songs_text),
-                ]
-            ),
-        },
+    status = snapshot(dict(
+        uptime_str=uptime_str, image_queue_size=image_queue_size, web_queue_size=web_queue_size,
+        tasks_today=tasks_today, song_count=song_count, dxdata_date=dxdata_date, region=region,
+    ), lang)
+    color = COLOR_WARNING if status.waiting else COLOR_SUCCESS
+    body = [
+        standard_product_header(status.title),
+        dict(type="box", layout="horizontal", alignItems="center", spacing="sm", contents=[
+            dict(type="box", layout="vertical", width="8px", height="8px", cornerRadius="4px",
+                 backgroundColor=color, contents=[dict(type="filler")]),
+            flex_text(status.queue, size="xs", color=color, weight="bold"),
+        ]),
     ]
-
-    body_contents.extend(tip_ad_boxes(lang, tips))
-
-    bubble = standard_bubble(body_contents)
-    return flex_message(
-        alt_text=select_text(texts['title'], language=lang),
-        contents=bubble,
-    )
+    for i, (label, value) in enumerate(status.rows):
+        if i % 2 == 0:
+            body.append(dict(type="separator", color=COLOR_BORDER, margin="lg"))
+        body.append(dict(type="box", layout="horizontal", spacing="sm", margin="md", alignItems="center",
+                         contents=[
+                             dict(flex_text(label, size="xs", color=COLOR_TEXT_SECONDARY), flex=4),
+                             dict(flex_text(value, size="sm", weight="bold", align="end"), flex=6),
+                         ]))
+    body.extend(tip_ad_boxes(lang, tips))
+    return flex_message(f"{status.title} · {status.queue}", standard_bubble(body, size="kilo", padding="16px"))

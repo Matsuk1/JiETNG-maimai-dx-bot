@@ -99,7 +99,12 @@ TEXTS["message_manager"] = {
     },
     'service_status': {
         'queue': 'Queue Status',
-        'songs': 'Songs DB',
+        'idle': 'No tasks waiting',
+        'waiting': 'Queued · Images {images} · Network {web}',
+        'units': 'd h m',
+        'just_started': 'Under 1 minute',
+        'songs': 'Catalog',
+        'updated': 'Updated',
         'summary': 'Summary',
         'tasks_today': 'Tasks Today',
         'title': 'JiETNG Service Status',

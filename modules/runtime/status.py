@@ -1,4 +1,4 @@
-"""Service health for the LINE status command and admin overview."""
+"""Service health for chat status commands and admin overview."""
 
 import os
 import platform
@@ -37,13 +37,16 @@ def bot_status_data(user_id):
     ver = get_user_field(user_id, "version", "jp") if user_id else "jp"
 
     # 楽曲データ：曲数 + 文件 mtime
+    catalog_path = DXDATA_FILE
     try:
         songs, _ = read_dxdata(ver)
         song_count = len(songs)
+        if getattr(songs, "root", None):
+            catalog_path = songs.root / "index.json"
     except Exception:
         song_count = 0
     try:
-        dxdata_date = datetime.fromtimestamp(os.path.getmtime(DXDATA_FILE)).strftime("%Y-%m-%d")
+        dxdata_date = datetime.fromtimestamp(os.path.getmtime(catalog_path)).strftime("%Y-%m-%d")
     except Exception:
         dxdata_date = "N/A"
 
@@ -53,6 +56,7 @@ def bot_status_data(user_id):
 
     return dict(
         uptime_str=_uptime(),
+        region="intl" if ver == "intl" else "jp",
         image_queue_size=image_tasks.queue.qsize() + image_queries.queue.qsize(),
         web_queue_size=web_tasks.queue.qsize(),
         tasks_today=tasks_today,
