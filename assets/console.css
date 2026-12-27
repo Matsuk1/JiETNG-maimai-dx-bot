@@ -333,6 +333,19 @@ html:has(.page-friends .panel-intro) { scrollbar-gutter:stable }
 @keyframes game-sync { to { transform:rotate(360deg) } }
 @media(prefers-reduced-motion:reduce) { .load-favorites[data-busy] svg { animation:none } }
 
+.shell:has(.page-privacy) { --content:720px }
+.privacy-notice { color:var(--ink); font-size:15px; line-height:1.8; overflow-wrap:anywhere }
+.privacy-notice header { padding:18px 20px; border-radius:12px; background:var(--tint) }
+.privacy-notice header small { display:flex; flex-wrap:wrap; gap:7px; color:var(--orange-dark); font-size:13px; font-weight:600 }
+.privacy-notice section { padding:26px 2px }
+.privacy-notice section+section { border-top:1px solid var(--line) }
+.page-privacy .privacy-notice h2 { display:flex; align-items:center; gap:12px; margin:0 0 14px; color:var(--ink); font-size:18px; line-height:1.4 }
+.privacy-notice .guide-icon { flex:none }
+.page-privacy .privacy-notice p { margin:10px 0 0; font-size:inherit; color:inherit; font-weight:400; line-height:inherit }
+.privacy-notice section a { display:inline-flex; gap:4px; align-items:center; margin-top:6px; min-height:42px; color:var(--orange-dark); font-weight:600; text-decoration:none }
+.privacy-notice section a:hover { text-decoration:underline }
+.privacy-notice section a svg { width:16px; height:16px }
+.privacy-notice section:has(a) { padding-bottom:14px }
 .shell:has(.page-guide,.page-bookmarklet) { --content:660px }
 .guide-steps,.guide-tool,.tool-install { border:1px solid var(--line); border-radius:12px; overflow:hidden }
 .guide-row { display:grid; align-items:center; grid-template-columns:36px minmax(0,1fr) 18px; gap:12px; padding:18px 15px; text-decoration:none; color:var(--ink) }

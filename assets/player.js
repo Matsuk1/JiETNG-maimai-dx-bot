@@ -193,7 +193,7 @@ document.addEventListener("change",async ev=>{
     const response=await fetch("/player/language",{method:"POST",body:new URLSearchParams({language:control.value,csrf_token:control.dataset.csrf})})
     if (!response.ok) throw new Error()
     if (!control.isConnected) return
-    if (document.querySelector(".page-guide,.page-bookmarklet")) {
+    if (document.querySelector(".page-guide,.page-bookmarklet,.page-privacy")) {
       location.replace("/player/" + document.querySelector("main.rec-page").dataset.page)
     } else if (refreshPortal) {
       await refreshPortal()
@@ -519,10 +519,11 @@ if (deskToggle) {
   })
   narrow.addEventListener("change", () => showMenu(false))
 }
-const nav = document.querySelector(".topbar .links")
+const playerLinks = document.querySelector(".topbar .links")
+const nav = playerLinks || (document.querySelector("main.rec-page") && document.querySelector(".topbar .guest-links"))
 const helpTab = document.querySelector(".desk-help")
 if (nav && !document.querySelector(".account-editor") && window.fetch && window.AbortController) {
-  const tabs = [...nav.querySelectorAll("a")]
+  const tabs = playerLinks ? [...playerLinks.querySelectorAll("a")] : []
   const sections = [...document.querySelectorAll(".desk-side [data-section]")]
   let selected = document.querySelector(".desk-side [aria-current=page]")
   function select(tab) {
@@ -547,7 +548,9 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
   function tabFor(url) {
     let path = url.pathname
     if (path === "/") path = "/player/overview"
+    if (path === "/player/privacy" || /\/more\/privacy(?:\.html|\/)?$/.test(path)) return helpTab
     if (path === "/player/bookmarklet" || path === "/player/guide" || path.endsWith("/guide/getting-started") || path === "/bookmarklet" || /^\/(?:zh|zh-tw|en|ko|ja)\/bookmarklet$/.test(path)) return helpTab
+    if (!playerLinks) return null
     if (path === "/player/apps") path = "/player/security"
     return tabs.find(tab => tab.pathname === path) || sections.find(link => link.pathname === path)
   }
@@ -666,7 +669,7 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
       return
     }
     if (link.matches(".go-back") && history.state?.parent &&
-        ((!url.search && history.state.parent === url.pathname) || document.querySelector(".page-guide,.page-bookmarklet"))) {
+        ((!url.search && history.state.parent === url.pathname) || document.querySelector(".page-guide,.page-bookmarklet,.page-privacy"))) {
       history.back()
       return
     }

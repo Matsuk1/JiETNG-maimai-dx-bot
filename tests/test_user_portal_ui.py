@@ -211,3 +211,31 @@ def test_guide_has_direct_bot_links_for_visitors_and_players(monkeypatch):
                     "https://discord.com/oauth2/authorize?client_id=1513911239225638973",
                     "https://bot.q.qq.com/s/xRKtrWZhh6",
                 ]
+
+
+def test_privacy_notice_uses_the_player_shell_and_preserves_old_urls(monkeypatch):
+    from types import SimpleNamespace
+
+    from languages.privacy import notice
+    from modules.application import create_app
+    from modules.platform import locale, review, service
+
+    monkeypatch.setenv("JIETNG_SITE_ENABLED", "1")
+    monkeypatch.setattr(review, "developer", lambda aid: None)
+    monkeypatch.setattr(locale.store, "profile", lambda aid: SimpleNamespace(uid="example"))
+    monkeypatch.setattr(locale, "get_user_field", lambda uid, name, default: default)
+    client = create_app().test_client()
+    for aid in (None, "example"):
+        monkeypatch.setattr(service, "require_session", lambda aid=aid: aid)
+        for lang in locale.HTML:
+            for suffix in ("", ".html", "/"):
+                result = client.get(f"/{lang}/more/privacy{suffix}")
+                assert result.status_code == 200
+                html = result.text
+                assert notice(lang)["introduction"] in html and f'data-parent="/{lang}/guide/getting-started"' in html
+                assert html.count("<h2>") == 7 and "mailto:" in html
+                assert ('href="/player/apps"' in html) == bool(aid)
+                assert 'data-section="guide"' in html and "unbind" not in html
+            fragment = client.get("/player/privacy", headers={"X-JiETNG-Fragment": "page", "Accept-Language": lang})
+            assert "<html" not in fragment.text and notice(lang)["introduction"] in fragment.text
+    assert notice("ja")["introduction"] in client.get("/more/privacy").text

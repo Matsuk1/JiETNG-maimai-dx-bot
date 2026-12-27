@@ -48,6 +48,7 @@ PAGES = {
     "api": "API 文档",
     "developer": "申请成为开发者",
     "guide": "使用指南",
+    "privacy": "隐私政策",
     "commands": "命令介绍",
     "bookmarklet": "书签工具",
 }
@@ -583,6 +584,15 @@ def openapi():
     return json_document(spec, "jietng-openapi.json")
 
 
+@web.get("/more/privacy", strict_slashes=False)
+@web.get("/more/privacy.html")
+@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/more/privacy", strict_slashes=False)
+@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/more/privacy.html")
+def privacy(lang="ja"):
+    g.player_locale = lang
+    return portal("privacy")
+
+
 @web.get("/guide/commands")
 @web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/guide/commands")
 @web.get("/guide/getting-started")
@@ -615,6 +625,12 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title,
                                reference=reference(current(), api_spec(current_app.static_folder)))
+    if page == "privacy":
+        from languages.privacy import notice
+        from modules.platform.locale import current
+
+        return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
+                               fragment=partial(), developer_title=developer_title, policy=notice(current()))
     if page in ("guide", "bookmarklet"):
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title)

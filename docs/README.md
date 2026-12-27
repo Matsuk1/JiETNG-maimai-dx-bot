@@ -20,7 +20,7 @@ docs/.vitepress/dist/
 
 ## Site and API ownership
 
-The core serves the login page, player dashboard, [guide](https://jietng.org/player/guide), bookmarklet and [API reference](https://jietng.org/player/api). The VitePress build serves standalone documents such as privacy and license pages. See [site deployment](../deploy/SITE.md) for routing and build order.
+The core serves the login page, player dashboard, [guide](https://jietng.org/player/guide), bookmarklet and [API reference](https://jietng.org/player/api). The [privacy notice](https://jietng.org/player/privacy) is rendered by the core from languages/privacy.py. VitePress serves standalone documents such as the license page. See [site deployment](../deploy/SITE.md) for routing and build order.
 
 - [OAuth v3](oauth-v3.md) covers external apps. Update the route definitions, [OpenAPI generator](../scripts/openapi_v3.py), generated [specification](../assets/openapi.json) and contract tests together.
 - [Gateway protocol](channels-v3.md) covers internal services. Never expose gateway keys or internal routes to browsers.

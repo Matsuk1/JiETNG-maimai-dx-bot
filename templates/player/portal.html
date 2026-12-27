@@ -5,7 +5,7 @@
 {% from 'player/cards.html' import scores with context %}
 {% block body %}
 {% set active='security' if page=='apps' else page %}
-{% set parent='/player/guide' if page=='bookmarklet' else '/' if page=='guide' else '/player/developer' if page=='api' and aid else '/player/security' if page=='apps' else '/player/friends?tab=game' if game_key else '/player/friends' if friend else '' %}
+{% set parent='/' ~ lang ~ '/guide/getting-started' if page=='privacy' else '/player/guide' if page=='bookmarklet' else '/' if page=='guide' else '/player/developer' if page=='api' and aid else '/player/security' if page=='apps' else '/player/friends?tab=game' if game_key else '/player/friends' if friend else '' %}
 {% if not fragment %}
 <div class="shell rec-layer{{' signed' if aid}}">
 {{frame(menu if aid else [],active,parent)}}
@@ -19,6 +19,7 @@
 {% if notice %}<aside role="status">{{t(notice)}}</aside>{% endif %}
 {% for text in get_flashed_messages() %}<aside role="status">{{t(text)}}</aside>{% endfor %}
 {% if page in ('guide','bookmarklet') %}{% include 'player/guide.html' %}
+{% elif page=='privacy' %}{% include 'player/privacy.html' %}
 {% elif page=='overview' %}{% include 'player/profile.html' %}
 {% elif page=='songs' %}{% include 'player/catalog.html' %}
 {% elif page=='records' and section=='rating' %}{% include 'player/breakdown.html' %}

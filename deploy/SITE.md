@@ -7,7 +7,7 @@
 
 ## 构建与切换
 
-1. 在仓库根目录执行 `npm --prefix docs ci` 、`python3 bookmarklet/build.py`、`npm --prefix docs run docs:build` 和 `python3 -m deploy.build_errors docs/.vitepress/dist`。将 `docs/.vitepress/dist/` 发布到独立目录，核对后将 `/var/www/jietng/site` 指向该目录。只发布构建结果，使用全新目录，避免遗留旧命令页。使用指南和书签安装页由内核提供，静态目录只保留书签脚本、错误页、隐私、许可证和 OAuth 文档等资源。Logo 和字体由内核的 `/static/` 供应。
+1. 在仓库根目录执行 `npm --prefix docs ci` 、`python3 bookmarklet/build.py`、`npm --prefix docs run docs:build` 和 `python3 -m deploy.build_errors docs/.vitepress/dist`。将 `docs/.vitepress/dist/` 发布到独立目录，核对后将 `/var/www/jietng/site` 指向该目录。只发布构建结果，使用全新目录，避免遗留旧命令页。使用指南、隐私政策和书签安装页由内核提供，静态目录只保留书签脚本、错误页、许可证和 OAuth 文档等资源。Logo 和字体由内核的 `/static/` 供应。
 2. 为两个主机配置有效 HTTPS。分别在对应的 Nginx server 块内引入 `nginx.site.conf` 和 `nginx.endpoint.conf`。模板中的 5000 和 5010 分别是内核与 LINE 网关端口，使用候选容器时改成它们的本机监听端口。仅对静态资源缓存。根路径、登录、授权、回调、玩家数据和 API 不得使用共享缓存。
 3. 在新容器的现有 core.env 中设置以下三项。保留数据库、密钥、绑定数据和原有客户端注册。新安装可用 `configure.py --origin https://jietng.org --api-origin https://endpoint.jietng.org --site --enable line`。旧部署请勿重新生成凭据。
 

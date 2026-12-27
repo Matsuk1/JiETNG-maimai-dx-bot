@@ -1,0 +1,14 @@
+<article class="privacy-notice">
+  <header>
+    <small>{{policy.updated}} <time datetime="{{policy.date}}">{{policy.date}}</time></small>
+    <p>{{policy.introduction}}</p>
+  </header>
+  {% for icon,action,heading,paragraphs in policy.sections %}
+  <section>
+    <h2><span class="guide-icon">{{glyph(icon)}}</span>{{heading}}</h2>
+    {% for paragraph in paragraphs %}<p>{{paragraph}}</p>{% endfor %}
+    {% if action and aid %}<a href="{{action[1]}}">{{t(action[0])}}{{glyph('arrow')}}</a>{% endif %}
+    {% if icon=='mail' %}<a href="mailto:{{policy.contact}}">{{policy.contact}}{{glyph('external')}}</a>{% endif %}
+  </section>
+  {% endfor %}
+</article>

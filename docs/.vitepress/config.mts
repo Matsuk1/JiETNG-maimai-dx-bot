@@ -17,7 +17,7 @@ export default defineConfig({
   // 排除文件
   srcExclude: [
     '**/README.md', '**/guide/**', '**/commands/**', '**/features/**', '**/demo.md',
-    '**/bookmarklet.md', '**/developer-api.md', '**/more/faq.md', '**/more/support.md',
+    '**/bookmarklet.md', '**/developer-api.md', '**/more/privacy.md', '**/more/faq.md', '**/more/support.md',
     '**/development/**', '**/channels-v3.md', '**/simai-note-audit.md', '**/ai-score-recognition.md'
   ],
 
