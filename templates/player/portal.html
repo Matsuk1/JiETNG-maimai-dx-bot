@@ -5,7 +5,7 @@
 {% from 'player/cards.html' import scores with context %}
 {% block body %}
 {% set active='security' if page=='apps' else page %}
-{% set parent='/' ~ lang ~ '/guide/getting-started' if page=='privacy' else '/player/guide' if page=='bookmarklet' else '/' if page=='guide' else '/player/developer' if page=='api' and aid else '/player/security' if page=='apps' else '/player/friends?tab=game' if game_key else '/player/friends' if friend else '' %}
+{% set parent='/player/guide' if page in ('privacy','bookmarklet') else '/' if page=='guide' else '/player/developer' if page=='api' and aid else '/player/security' if page=='apps' else '/player/friends?tab=game' if game_key else '/player/friends' if friend else '' %}
 {% if not fragment %}
 <div class="shell rec-layer{{' signed' if aid}}">
 {{frame(menu if aid else [],active,parent)}}

@@ -433,7 +433,8 @@ STRINGS = {
     ),
     '我的 JiETNG ID': ('我的 JiETNG ID', '自分の JiETNG ID', '내 JiETNG ID', 'My JiETNG ID'),
     '好友的 JiETNG ID': ('好友的 JiETNG ID', 'フレンドの JiETNG ID', '친구의 JiETNG ID', 'Friend’s JiETNG ID'),
-    '通过申请后，双方可查看彼此的 Best 50。': ('通過申請後，雙方可查看彼此的 Best 50。','承認すると、お互いの Best 50 が見られます。','수락하면 서로의 Best 50을 볼 수 있습니다.', 'Once accepted, you can see each other’s Best 50.'),
+    '成绩未公开': ('成績未公開', 'スコア非公開', '기록 비공개', 'Scores are private'),
+    '成为好友后，可查看对方已公开的 Best 50。': ('成為好友後，可查看對方已公開的 Best 50。', 'フレンドになると、相手が公開している Best 50 を閲覧できます。', '친구가 되면 상대방이 공개한 Best 50을 볼 수 있습니다.', 'Once you are friends, you can view their Best 50 if they share it.'),
     '账号已改变，请刷新页面后重试': ('帳號已變更，請重新整理後再試', 'アカウントが変わりました。再読み込みしてください', '계정이 변경되었습니다. 새로 고침 후 다시 시도하세요.', 'Account changed. Reload and try again.'),
 
     '曲名、曲师、别名或 ID': ('曲名、曲師、別名或 ID', '曲名・アーティスト・別名・ID', '곡명, 아티스트, 별칭 또는 ID', 'Song, artist, alias or ID'),

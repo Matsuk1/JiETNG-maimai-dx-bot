@@ -121,9 +121,10 @@ def _register_routes(app, csrf):
     app.add_url_rule('/linebot/unbind', view_func=account.website_unbind, methods=['GET', 'POST'])
     app.add_url_rule('/linebot/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
     csrf.exempt(settings.manage_import_tokens)
-    app.add_url_rule(
-        '/linebot/settings/import_tokens', view_func=settings.manage_import_tokens, methods=['POST', 'DELETE']
-    )
+    for prefix in ('account', 'linebot'):
+        app.add_url_rule(
+            f'/{prefix}/settings/import_tokens', view_func=settings.manage_import_tokens, methods=['POST', 'DELETE']
+        )
 
 
 def create_app(import_name: str = "main") -> Flask:

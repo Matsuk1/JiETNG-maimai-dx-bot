@@ -129,7 +129,7 @@ def page_actions(lang: str, page: str, liff_id: str) -> list[dict]:
         if key in ("settings", "bind"):
             action = liff_uri_action(label, liff_id, key)
         elif key == "help":
-            action = {"type": "uri", "label": label, "uri": f"https://jietng.org/{lang}/guide/commands"}
+            action = {"type": "uri", "label": label, "uri": f"https://jietng.org/player/commands?lang={lang}"}
         elif key in ("song", "record", "random", "prog", "plate", "ocr"):
             # Keyboard-only postbacks use the same silent channel as tab switches.
             action = command_action(label, "richmenu=input")

@@ -193,7 +193,7 @@ document.addEventListener("change",async ev=>{
     const response=await fetch("/player/language",{method:"POST",body:new URLSearchParams({language:control.value,csrf_token:control.dataset.csrf})})
     if (!response.ok) throw new Error()
     if (!control.isConnected) return
-    if (document.querySelector(".page-guide,.page-bookmarklet,.page-privacy")) {
+    if (document.querySelector(".page-guide,.page-bookmarklet,.page-privacy,.page-commands")) {
       location.replace("/player/" + document.querySelector("main.rec-page").dataset.page)
     } else if (refreshPortal) {
       await refreshPortal()
@@ -467,7 +467,7 @@ function sortFriends(order, direction) {
     direction * a.dataset.member.localeCompare(b.dataset.member, root.lang)))
 }
 function rosterState(page) {
-  const tools = page.querySelector(".game-tools")
+  const tools = page.querySelector(".friend-tools")
   if (!tools) return
   return {
     query:tools.querySelector("[data-filter-friends]").value,
@@ -475,7 +475,7 @@ function rosterState(page) {
   }
 }
 function restoreRoster(page, state) {
-  const input = page.querySelector(".game-tools [data-filter-friends]")
+  const input = page.querySelector(".friend-tools [data-filter-friends]")
   if (!input || !state) return
   input.value = state.query
   filterFriends(input)
@@ -548,8 +548,7 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
   function tabFor(url) {
     let path = url.pathname
     if (path === "/") path = "/player/overview"
-    if (path === "/player/privacy") return helpTab
-    if (path === "/player/bookmarklet" || path === "/player/guide" || path.endsWith("/guide/getting-started") || path === "/bookmarklet" || /^\/(?:zh|zh-tw|en|ko|ja)\/bookmarklet$/.test(path)) return helpTab
+    if (["/player/privacy","/player/bookmarklet","/player/guide"].includes(path)) return helpTab
     if (!playerLinks) return null
     if (path === "/player/apps") path = "/player/security"
     return tabs.find(tab => tab.pathname === path) || sections.find(link => link.pathname === path)
@@ -585,8 +584,8 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
         history.replaceState({ ...history.state, scrollY, roster }, "", location.href)
         const state = {parent:location.pathname, songDetail:url.searchParams.has("song")}
         // The toolbar back button also skips pagination inside this member's scores.
-        if (next.querySelector(".game-profile") && (roster || history.state.gameDepth)) {
-          state.gameDepth = roster ? 1 : history.state.gameDepth + 1
+        if (next.querySelector("[data-friend-scores]") && (roster || history.state.friendDepth)) {
+          state.friendDepth = roster ? 1 : history.state.friendDepth + 1
         }
         history.pushState(state, "", url)
       }
@@ -605,10 +604,6 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
         const labels = JSON.parse(next.dataset.tabs)
         tabs.forEach((link, i) => { link.querySelector("span").textContent = labels[i] })
         deskToggle.setAttribute("aria-label", next.dataset.menu)
-        if (helpTab) {
-          const prefix = root.lang.startsWith("zh") ? "/zh" : root.lang === "ja" ? "" : "/en"
-          helpTab.href = prefix + "/guide/getting-started"
-        }
         keepSearch = false
       }
       // Keep the live input and its composition state when the view changes.
@@ -618,6 +613,8 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
         for (const selector of [".record-state", ".record-tools"]) {
           oldPage.querySelector(selector).replaceWith(next.querySelector(selector))
         }
+        const tabs = next.querySelector("[data-friend-scores]")
+        if (tabs) oldPage.querySelector("[data-friend-scores]").replaceWith(tabs)
         oldPage.querySelector(".record-results").replaceWith(results)
         return
       }
@@ -664,11 +661,11 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
     }
     if (url.origin !== location.origin || url.hash || !tabFor(url)) return
     ev.preventDefault()
-    if (link.matches(".go-back") && history.state?.gameDepth && document.querySelector(".game-profile")) {
-      history.go(-history.state.gameDepth)
+    if (link.matches(".go-back") && history.state?.friendDepth && document.querySelector("[data-friend-scores]")) {
+      history.go(-history.state.friendDepth)
       return
     }
-    if (link.matches(".go-back") && history.state?.parent &&
+    if (link.matches(".go-back") && history.state?.parent && !document.querySelector("[data-friend-scores]") &&
         ((!url.search && history.state.parent === url.pathname) || document.querySelector(".page-guide,.page-bookmarklet,.page-privacy"))) {
       history.back()
       return

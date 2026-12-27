@@ -7,10 +7,10 @@ import re
 import discord
 from discord import app_commands
 
-from shared.channel_protocol import discord_public
+from shared.channel_protocol import RANK_COMMANDS, chat_command, discord_public
 
 from ..recent_images import RecentImages, is_ocr
-from .interactions import Translator, deliver, envelope, install, private_prompt, sent_time
+from .interactions import SCORE_QUERIES, Translator, deliver, envelope, install, private_prompt, sent_time
 from .transport import Channel
 
 log = logging.getLogger("jietng.gateway")
@@ -76,6 +76,20 @@ class Gateway(discord.Client):
             return
         event = envelope(message.author, message.channel, message.id, bool(count), message.guild)
         command = text.strip()
+        if message.guild and "<@" in command:
+            # Only accept a single actual user mention resolved by Discord.
+            targets = {str(user.id) for user in message.mentions if not user.bot}
+            if len(targets) != 1:
+                return
+            target = targets.pop()
+            command, count = re.subn(rf"<@!?{target}>", "", command)
+            command = command.strip()
+            head = chat_command(command).lower().lstrip("/").partition(" ")[0]
+            if (not count or "<@" in command or
+                    (head not in SCORE_QUERIES | {"rank", "ranking"}
+                     and not any(head in aliases for aliases in RANK_COMMANDS))):
+                return
+            event["target"] = target
         attachment = next(iter(message.attachments), None)
         if attachment and attachment.content_type in {"image/jpeg", "image/png", "image/webp"}:
             pending = self.screenshots.remember(
@@ -118,7 +132,7 @@ class Gateway(discord.Client):
                     message.channel.id, message.author.id, message.id, (command, None), sent_at=sent_time(message)
                 )
         if event["scope"] != "user":
-            if attachment or not discord_public(command or "help"):
+            if event.get("target") or attachment or not discord_public(command or "help"):
                 locale = getattr(message.guild, "preferred_locale", None)
                 await message.channel.send(view=private_prompt(
                     self.channel, event, command, attachment, locale, screenshots=self.screenshots

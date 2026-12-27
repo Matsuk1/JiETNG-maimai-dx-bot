@@ -495,7 +495,7 @@ def test_qq_help_one_public_link_and_friends_drafts(monkeypatch, lang):
     for private in (True, False):
         reply = qq_ui.player(dict(command="help", language=lang), private)
         [[action]] = reply["buttons"]
-        assert action["action"]["data"] == f"https://jietng.org/{lang}/guide/commands"
+        assert action["action"]["data"] == f"https://jietng.org/player/commands?lang={lang}"
         assert action["action"]["type"] == 0 and "unknown" not in str(reply)
 
     roster = [dict(name=f"Player {n}", rating=15000+n, friend_id=f"{n:015}") for n in range(1, 14)]
@@ -641,3 +641,17 @@ def test_full_group_plain_chat_has_no_help_and_image_waits_for_ocr(bot, monkeypa
     download.assert_called_once_with(url)
     assert core.call_args.kwargs["image"] == b"pic"
     send.assert_not_called()
+
+
+def test_qq_group_score_target_reaches_core(bot, monkeypatch):
+    core = Mock()
+    core.return_value.status_code = 200
+    core.return_value.json.return_value = {"language": "zh", "messages": []}
+    monkeypatch.setattr(app, "core", core)
+    monkeypatch.setattr(qq, "post", Mock())
+    mentions = [{"is_you": True, "bot": True, "member_openid": "self"}, {"member_openid": "other"}]
+    assert event(bot, kind="GROUP_MESSAGE_CREATE", mentions=mentions, content="<@self> /b50 <@other>").status_code == 200
+    worker, *args = qq._lanes[0].submit.call_args.args
+    worker(*args)
+    assert core.call_args.kwargs["target"] == "other"
+    assert core.call_args.kwargs["text"] == "b50"

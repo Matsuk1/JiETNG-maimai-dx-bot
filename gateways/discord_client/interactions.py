@@ -15,6 +15,7 @@ from shared.chat_guide import command_link, label
 
 log = logging.getLogger("jietng.gateway")
 LABELS = {
+    "player": ("Player who shares their scores", "已允许访问成绩的玩家", "已允許存取成績的玩家", "スコアを公開しているプレイヤー", "기록을 공개한 플레이어"),
     "only": ("Only the requester can do this.", "仅发起人可操作。", "僅發起人可操作。", "リクエストした本人のみ操作できます。", "요청자만 사용할 수 있습니다."),
     "private": ("View privately", "仅自己查看", "僅自己檢視", "自分だけに表示", "나만 보기"),
     "edit": ("Edit command", "编辑命令", "編輯指令", "コマンドを編集", "명령어 편집"),
@@ -50,6 +51,7 @@ LABELS = {
     ),
     "jietng": ("Run a command", "执行命令", "執行指令", "コマンド実行", "명령 실행"),
 }
+SCORE_QUERIES = {"record", "records", "prog", "plate"}
 QUERIES = {name for name, _, arg, _ in CHAT_COMMANDS if arg and name != "random"}
 
 
@@ -463,7 +465,10 @@ def private_prompt(channel, event, command, attachment, locale=None, *, screensh
     async def reveal(ctx):
         if await authorized(ctx, event["subject"], lang):
             await ctx.response.defer(ephemeral=True, thinking=True)
-            await private_command(ctx, channel, interaction_event(ctx), command, attachment, screenshots)
+            request = interaction_event(ctx)
+            if event.get("target"):
+                request["target"] = event["target"]
+            await private_command(ctx, channel, request, command, attachment, screenshots)
 
     button.callback = reveal
     view.add_item(button)
@@ -471,12 +476,14 @@ def private_prompt(channel, event, command, attachment, locale=None, *, screensh
 
 
 def install(tree, gateway):
-    async def respond(ctx, command, attachment=None):
-        public = ctx.channel.type != discord.ChannelType.private and attachment is None and discord_public(command)
+    async def respond(ctx, command, attachment=None, *, player=None):
+        public = player is None and ctx.channel.type != discord.ChannelType.private and attachment is None and discord_public(command)
         await ctx.response.defer(ephemeral=not public, thinking=True)
         guild = ctx.guild or (gateway.get_guild(ctx.guild_id) if ctx.guild_id else None)
         event = envelope(ctx.user, ctx.channel, ctx.id, True, guild)
 
+        if player is not None:
+            event["target"] = str(player.id)
         if public:
             return await interaction_reply(ctx, gateway.channel, dict(event, public_only=True),
                                            command, None, ephemeral=False)
@@ -488,13 +495,21 @@ def install(tree, gateway):
     def add(name, spelling):
         if name == "rank":
             @app_commands.choices(region=[app_commands.Choice(name=v.upper(), value=v) for v in ("jp", "intl")])
-            async def invoke(ctx: discord.Interaction, region: str = ""):
-                await respond(ctx, f"rank {region}".strip())
+            async def invoke(ctx: discord.Interaction, region: str = "", player: discord.Member = None):
+                await respond(ctx, f"rank {region}".strip(), player=player)
+        elif name in SCORE_QUERIES:
+
+            async def invoke(ctx: discord.Interaction, query: str, player: discord.Member = None):
+                await respond(ctx, f"{name} {query.strip()}", player=player)
         elif name in QUERIES:
 
             async def invoke(ctx: discord.Interaction, query: str):
                 await respond(ctx, f"{name} {query.strip()}")
-        elif name in CHAT_RANKS or name == "random":
+        elif name in CHAT_RANKS:
+
+            async def invoke(ctx: discord.Interaction, options: str = "", player: discord.Member = None):
+                await respond(ctx, f"{name} {options}".strip(), player=player)
+        elif name == "random":
 
             async def invoke(ctx: discord.Interaction, options: str = ""):
                 await respond(ctx, f"{name} {options}".strip())
@@ -503,6 +518,8 @@ def install(tree, gateway):
             async def invoke(ctx: discord.Interaction):
                 await respond(ctx, name)
 
+        if name in CHAT_RANKS or name in SCORE_QUERIES or name == "rank":
+            app_commands.describe(player=description("player"))(invoke)
         if name in CHAT_RANKS:
             app_commands.describe(options=description("options"))(invoke)
         if name in ("prog", "plate"):

@@ -13,7 +13,7 @@ from modules.platform.store import Invalid
 from modules.record_manager import read_record
 from modules.record_selector import select_records
 from modules.user_db import get_user
-from modules.user_manager import can_open_settings, has_full_account
+from modules.user_manager import can_open_settings, has_full_account, shares_scores
 
 
 def base_url():
@@ -34,6 +34,15 @@ def action_url(p, kind):
     return "/player/bind"
 
 
+def _name(p, data):
+    return (data.get("personal_info") or {}).get("name") or data.get("nickname") or p.label
+
+
+def friend_info(p):
+    data = get_user(p.uid)
+    return _name(p, data or {}), shares_scores(data)
+
+
 def summary(p):
     data = get_user(p.uid) or {}
     info = data.get("personal_info") or {}
@@ -41,7 +50,7 @@ def summary(p):
         id=p.id,
         label=p.label,
         region=p.region,
-        name=info.get("name") or data.get("nickname") or p.label,
+        name=_name(p, data),
         rating=info.get("rating"),
         updated=data.get("last_update"),
         syncable=has_full_account(data),

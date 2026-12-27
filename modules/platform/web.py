@@ -4,6 +4,7 @@ import json
 import os
 from copy import deepcopy
 from functools import cache
+from functools import partial as bind_route
 
 from flask import (
     Blueprint,
@@ -18,6 +19,7 @@ from flask import (
     url_for,
 )
 from flask_wtf.csrf import CSRFError, generate_csrf
+from werkzeug.datastructures import MultiDict
 
 from modules import accounts
 from modules.platform import (
@@ -417,7 +419,9 @@ def action():
             return jsonify(reload_friends=True), 400
         game.refresh(member)
         if not partial():
-            return redirect(url_for("player.portal", page="friends", tab="game", member=member or None), 303)
+            section = "rating" if member and request.args.get("section") == "rating" else None
+            return redirect(url_for("player.portal", page="friends", tab="game", member=member or None,
+                                    section=section), 303)
         return portal("friends", game_tab=True)
     if op in ("bind", "settings"):
         parent = f.get("page")
@@ -594,22 +598,20 @@ def legacy_privacy(lang="ja"):
     return redirect(url_for("player.portal", page="privacy"), code=308)
 
 
-@web.get("/guide/commands")
-@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/guide/commands")
-@web.get("/guide/getting-started")
-@web.get("/bookmarklet")
-@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/guide/getting-started")
-@web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/bookmarklet")
-def guide(lang=None):
-    from modules.platform.locale import current
+# Only historical documentation paths resolve here. Never forward arbitrary query parameters.
+def legacy_document(page, lang=None):
+    return redirect(url_for("player.portal", page=page, lang=lang), code=308)
 
-    # Keep old public links working without changing the account preference.
-    preferred = current()
-    if lang and not (lang == "zh" and preferred == "zh-tw") and not (lang == "en" and preferred == "ko"):
-        g.player_locale = lang
-    if request.path.endswith("/commands"):
-        return portal("commands")
-    return portal("bookmarklet" if request.path.endswith("/bookmarklet") else "guide")
+
+for legacy_path, public_page in (
+    ("guide/getting-started", "guide"), ("guide", "guide"),
+    ("guide/commands", "commands"), ("commands", "commands"), ("bookmarklet", "bookmarklet"),
+):
+    document = bind_route(legacy_document, public_page)
+    for prefix in ("", "/<any(zh,en,ja,'zh-tw',ko):lang>"):
+        for suffix in ("", ".html", "/"):
+            web.add_url_rule(f"{prefix}/{legacy_path}{suffix}", endpoint="legacy_" + legacy_path.replace("/", "_"),
+                             view_func=document)
 
 
 @web.get("/")
@@ -620,6 +622,18 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
     aid = service.require_session()
     developer = review.developer(aid) if aid else None
     developer_title = "开发者中心" if developer else "申请成为开发者"
+    if page in ("guide", "bookmarklet", "commands"):
+        from modules.platform.locale import OPTIONS
+
+        # Chat links can request a language without changing the account preference.
+        lang = request.args.get("lang")
+        if lang in OPTIONS:
+            g.player_locale = lang
+        if page == "guide":
+            if lang in OPTIONS:
+                session["privacy_lang"] = lang
+            else:
+                session.pop("privacy_lang", None)
     if page == "commands":
         from modules.platform.command_docs import reference
         from modules.platform.locale import current
@@ -634,12 +648,6 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             g.player_locale = session["privacy_lang"]
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title, policy=notice(current()))
-    if page == "guide":
-        # A localized guide can differ from the visitor's browser language.
-        if request.view_args.get("lang"):
-            session["privacy_lang"] = g.player_locale
-        else:
-            session.pop("privacy_lang", None)
     if page in ("guide", "bookmarklet"):
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title)
@@ -708,8 +716,6 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             all_perfects=sum(r.get("combo_icon") in ("ap", "app") for r in best),
         )
     if page == "records":
-        from werkzeug.datastructures import MultiDict
-
         section = request.args.get("section")
         ctx["section"] = section
         if section != "backup":
@@ -745,6 +751,8 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
         )
         if request.headers.get("X-JiETNG-Fragment") == "catalog":
             return render_template("player/catalog.html", **ctx)
+    if page == "friends":
+        ctx["section"] = "rating" if request.args.get("section") == "rating" else "list"
     if page == "friends" and (game_tab or request.args.get("tab") in ("game", "favorites")):
         game = GameFriends(p)
         ctx.update(game.context(request.args.get("member", "")))
@@ -752,12 +760,17 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             # Do not replay an expired or foreign member key. Reopen the current roster.
             return redirect(url_for("player.portal", page="friends", tab="game"), 303)
         scores = ctx.pop("game_scores", None)
-        if scores is not None:
+        if ctx.get("game_key"):
             args = request.args.copy()
-            args["kind"] = "best"
             for key in ("dx", "rank_first", "next"):
                 args.pop(key, None)
-            ctx.update(record_views.board(p, args, source=scores), game_loaded=True)
+            ctx["friend_params"] = dict(tab="game", member=ctx["game_key"], q=args.get("q", "")[:100] or None,
+                                        n=args.get("n", type=int), **record_views.filters(args))
+            if scores is not None:
+                args["kind"] = "best"
+                if ctx["section"] == "rating":
+                    args = MultiDict({"kind": "b50"})
+                ctx.update(record_views.board(p, args, source=scores), game_loaded=True)
     elif page == "friends":
         friends = store.rows(
             """SELECT IF(f.requester=%s,f.recipient,f.requester),f.accepted,f.recipient=%s,p.account_id
@@ -766,13 +779,20 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
             (p.id,) * 5,
         )
         ctx["friends"] = []
+        ctx["private_friends"] = set()
         for fid, accepted, incoming, owner in friends:
             other = store.profile(owner, fid)
-            name = service.summary(other)["name"] if accepted or incoming else fid
+            name, shared_access = service.friend_info(other) if accepted or incoming else (fid, False)
+            if accepted and not shared_access:
+                ctx["private_friends"].add(fid)
             ctx["friends"].append((fid, name, accepted, incoming))
-            if accepted and fid == request.args.get("friend"):
-                ctx.update(items=service.records(other, "b50"), friend=name, friend_id=fid,
+            if accepted and shared_access and fid == request.args.get("friend"):
+                # Both views are limited to the Best 50 shared by accepted friends.
+                shared = service.records(other, "b50")
+                ctx.update(items=shared, friend=name, friend_id=fid, friend_params={"friend": fid},
                            friend_region=other.region, title=f"{name} · Best 50")
+                if ctx["section"] == "rating":
+                    ctx.update(record_views.board(other, MultiDict({"kind": "b50"}), source=shared))
     if page == "security":
         ctx.update(dashboard.activity(p))
         ctx["handle"] = store.one("SELECT handle FROM player_logins WHERE account_id=%s", (aid,))[0]

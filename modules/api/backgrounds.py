@@ -21,6 +21,7 @@ MAX_REQUEST_BYTES = MAX_ENCODED_BYTES + 64 * 1024  # JSON fields and file name
 
 
 @background_api.route("/linebot/settings/custom_bg", methods=["POST", "DELETE"])
+@background_api.route("/account/settings/custom_bg", methods=["POST", "DELETE"])
 def manage_custom_bg():
     """上传或删除用户自定义背景图"""
     token = request.args.get("token")

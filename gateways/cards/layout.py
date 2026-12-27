@@ -1,6 +1,7 @@
 """Shared LINE Flex layout components, independent of business data loading."""
 
 from shared.catalog import localized_catalog, select_text
+from shared.chat_guide import command_link
 
 from .base import flex_message
 
@@ -141,7 +142,8 @@ def help_docs_footer(locale=None, *, commands=False):
                          color="#A35535", size="sm", wrap=False),
                 ],
                 "action": dict(
-                    type="uri", label=label, uri=f"https://jietng.org/{lang}/guide/commands" if commands else f"https://jietng.org/{lang}/guide/getting-started"
+                    type="uri", label=label,
+                    uri=command_link(lang)[1] if commands else f"https://jietng.org/player/guide?lang={lang}",
                 ),
             }
         ],

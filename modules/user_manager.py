@@ -42,6 +42,11 @@ EMPTY_NOTICE_INTERACTION = {
 }
 
 
+def shares_scores(data: dict | None) -> bool:
+    """One preference per JiETNG account. Keep the original key and existing opt-outs."""
+    return data is not None and data.get("allow_mention_score_query", True) is not False
+
+
 def has_full_account(user_data):
     return all(k in user_data for k in ['sega_id', 'sega_pwd', 'version'])
 

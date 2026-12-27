@@ -12,7 +12,7 @@ export default defineConfig({
   cleanUrls: true,
   appearance: false,
   // Browser routes live in the same site but are rendered by the player service.
-  ignoreDeadLinks: [/^\/player\//, /\/guide\/getting-started$/],
+  ignoreDeadLinks: [/^\/player\//],
 
   // 排除文件
   srcExclude: [

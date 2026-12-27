@@ -25,6 +25,7 @@ from modules.messages.text import (
 from modules.runtime.workers import count_sync_reply, image_tasks, web_tasks
 from modules.task_runtime import check_rate_limit
 from modules.user_db import get_user
+from modules.user_manager import shares_scores
 
 
 def build_command_context(event, cleaned_text: str) -> CommandContext:
@@ -123,7 +124,7 @@ def _mention_error(cmd: Command, ctx: CommandContext):
     if cmd.mention_queryable:
         if ctx.has_other_mention and ctx.mentioned_user_id is None:
             return mention_error
-        if ctx.is_mention and (ctx.target_user or {}).get("allow_mention_score_query", True) is False:
+        if ctx.is_mention and not shares_scores(ctx.target_user):
             return mention_not_allowed
     return None
 

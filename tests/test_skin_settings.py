@@ -218,3 +218,19 @@ def test_account_settings_navigation_uses_known_entries_and_parents(tmp_path, mo
         assert f'<h1>{title}</h1>' in html
         assert f'class="go-back" href="{parent}"' in html
         assert 'id="desk-menu"' in html and 'aria-current="page" href="/player/settings"' in html
+
+
+def test_score_access_keeps_existing_opt_out_and_can_be_changed(tmp_path, monkeypatch):
+    from lxml import html
+
+    app, user = settings_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    url = "/linebot/settings?token=test"
+    user["allow_mention_score_query"] = False
+    for enabled in (False, True, False):
+        if enabled != user["allow_mention_score_query"]:
+            result = client.post(url, data={"allow_mention_score_query": "1"} if enabled else {})
+            assert result.status_code == 200
+        assert user["allow_mention_score_query"] is enabled
+        page = html.fromstring(client.get(url).text)
+        assert bool(page.xpath('//input[@name="allow_mention_score_query"]/@checked')) == enabled

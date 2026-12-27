@@ -126,11 +126,11 @@
         <div class="list-panel-header" id="privacy-panel-title">プライバシー設定</div>
         <div class="list-item">
           <div class="list-item-info">
-            <span class="list-item-label" id="label-mention-score-query">メンションでの成績参照を許可</span>
-            <span class="list-item-meta" id="meta-mention-score-query">他のユーザーがあなたをメンションして成績を表示できます。</span>
+            <span class="list-item-label" id="label-mention-score-query">他のユーザーにスコアの閲覧を許可</span>
+            <span class="list-item-meta" id="meta-mention-score-query">LINE・QQ・Discord で他のユーザーがあなたのスコアや達成状況を確認できます。JiETNG のフレンドは Web であなたの Best 50 を閲覧できます。</span>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" aria-labelledby="label-mention-score-query" name="allow_mention_score_query" value="1" {% if allow_mention_score_query %}checked{% endif %}>
+            <input type="checkbox" aria-labelledby="label-mention-score-query" aria-describedby="meta-mention-score-query" name="allow_mention_score_query" value="1" {% if allow_mention_score_query %}checked{% endif %}>
             <span class="toggle-slider"></span>
           </label>
         </div>
@@ -444,7 +444,7 @@
       btn.classList.add('is-loading');
       btn.setAttribute('aria-busy', 'true');
       try {
-        const res = await fetch('/linebot/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title: note }),
@@ -514,7 +514,7 @@
       if (!(await portalUI.ask(t.importTokenRevokeConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
-        const res = await fetch('/linebot/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token_id: tokenId }),
@@ -547,7 +547,7 @@
       if (!(await portalUI.ask(t.importTokenDeleteConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
-        const res = await fetch('/linebot/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token_id: tokenId, action: 'delete' }),
@@ -583,7 +583,7 @@
 
       try {
         const params = new URLSearchParams(window.location.search);
-        const res = await fetch('/linebot/settings/custom_bg?token=' + params.get('token') + '&filename=' + encodeURIComponent(filename), {
+        const res = await fetch('/account/settings/custom_bg?token=' + params.get('token') + '&filename=' + encodeURIComponent(filename), {
           method: 'DELETE',
         });
         if (!res.ok) throw new Error();
@@ -618,7 +618,7 @@
       btn.disabled = true;
       try {
         const params = new URLSearchParams(window.location.search);
-        const res = await fetch('/linebot/settings/custom_bg?token=' + params.get('token') + '&all=1', {
+        const res = await fetch('/account/settings/custom_bg?token=' + params.get('token') + '&all=1', {
           method: 'DELETE',
         });
         if (!res.ok) throw new Error();
@@ -675,7 +675,7 @@
         try {
           const base64 = reader.result.split(',')[1];
           const params = new URLSearchParams(window.location.search);
-          const res = await fetch('/linebot/settings/custom_bg?token=' + params.get('token'), {
+          const res = await fetch('/account/settings/custom_bg?token=' + params.get('token'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ data: base64, filename: file.name }),

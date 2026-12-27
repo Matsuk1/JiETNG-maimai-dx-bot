@@ -48,9 +48,9 @@ def test_site_origins_and_menu_links(tmp_path, monkeypatch):
     configure(tmp_path, "https://jietng.org/", ["line"], "https://endpoint.jietng.org/", site=True)
     public = json.loads((tmp_path / "private/core.json").read_text())
     assert public["domain"] == "jietng.org"
-    assert public["urls"]["support_page"] == "https://jietng.org/guide/getting-started"
+    assert public["urls"]["support_page"] == "https://jietng.org/player/guide"
     line = (tmp_path / "private/line.env").read_text()
-    assert "old.example" not in line and line.count("https://jietng.org/guide/getting-started") == 2
+    assert "old.example" not in line and line.count("https://jietng.org/player/guide") == 2
     env = (tmp_path / "private/core.env").read_text()
     assert "JIETNG_API_URL='https://endpoint.jietng.org'" in env
     assert "JIETNG_PUBLIC_URL='https://jietng.org'" in env

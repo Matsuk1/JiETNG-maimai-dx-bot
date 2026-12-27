@@ -577,3 +577,23 @@ def test_unregistered_group_ocr_without_account(app, monkeypatch):
     assert args[0].user_id.startswith("guest:") and args[0].source_type == "group"
     assert args[1:] == ("ocr", "333", False)
     assert not any(c.args[0] == "chat/loading/start" for c in line.send.call_args_list)
+
+
+@pytest.mark.parametrize("provider", ["line", "qq", "discord"])
+def test_score_sharing_follows_target_account_across_channels(app, monkeypatch, provider):
+    monkeypatch.setenv(f"JIETNG_{provider.upper()}_KEY", "k" * 32)
+    monkeypatch.setattr(dispatch, "get_user", lambda uid: {"allow_mention_score_query": uid != "Uother"})
+    monkeypatch.setattr(dispatch, "mention_not_allowed", lambda uid: "private")
+    monkeypatch.setattr(dispatch, "enqueue_command_task", Mock())
+    payload = dict(subject="Ufixture", target="Uother", text="b50", scope="group",
+                   conversation="group", mentioned=True, ephemeral=provider == "discord")
+    for subject in ("Ufixture", "Uother"):
+        res = app.test_client().post(f"/internal/v3/channels/{provider}/commands",
+                                     json=dict(payload, subject=subject),
+                                     headers={"Authorization": "Bearer " + "k" * 32})
+        assert res.status_code == 200
+        if subject == "Ufixture":
+            assert dispatch.smart_reply.call_args.args[2] == "private"
+            dispatch.enqueue_command_task.assert_not_called()
+        else:
+            dispatch.enqueue_command_task.assert_called_once()

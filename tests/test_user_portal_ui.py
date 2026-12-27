@@ -200,7 +200,10 @@ def test_guide_has_direct_bot_links_for_visitors_and_players(monkeypatch):
                 (f"/{lang}/guide/getting-started", {}),
                 ("/player/guide", {"X-JiETNG-Fragment": "page", "Accept-Language": lang}),
             ):
-                result = client.get(path, headers=headers)
+                result = client.get(path, headers=headers, follow_redirects=True)
+                if path != "/player/guide":
+                    assert [(r.status_code, r.location) for r in result.history] == [(308, f"/player/guide?lang={lang}")]
+                    assert 'href="/player/guide"' in result.text and "/guide/getting-started" not in result.text
                 assert result.status_code == 200
                 html = result.text
                 assert locale.translate("添加好友", lang) in html
@@ -234,14 +237,30 @@ def test_privacy_notice_uses_the_player_shell_and_preserves_old_urls(monkeypatch
                 assert [(r.status_code, r.location) for r in result.history] == [(308, "/player/privacy")]
                 assert result.status_code == 200
                 html = result.text
-                assert notice(lang)["introduction"] in html and f'data-parent="/{lang}/guide/getting-started"' in html
+                assert notice(lang)["introduction"] in html and 'data-parent="/player/guide"' in html
                 assert html.count("<h2>") == 7 and "mailto:" in html
                 assert ('href="/player/apps"' in html) == bool(aid)
                 assert 'data-section="guide"' in html and "unbind" not in html
             fragment = client.get("/player/privacy", headers={"X-JiETNG-Fragment": "page", "Accept-Language": lang})
             assert "<html" not in fragment.text and notice(lang)["introduction"] in fragment.text
-            client.get(f"/{lang}/guide/getting-started")
+            client.get(f"/{lang}/guide/getting-started", follow_redirects=True)
             assert notice(lang)["introduction"] in client.get("/player/privacy").text
     assert notice("ja")["introduction"] in client.get("/more/privacy", follow_redirects=True).text
     client.get("/player/guide")
     assert notice("zh")["introduction"] in client.get("/player/privacy").text
+
+
+def test_old_public_paths_redirect_to_player_without_forwarding_secrets(monkeypatch):
+    from modules.application import create_app
+    from modules.platform import locale, service
+
+    monkeypatch.setattr(service, "require_session", lambda: None)
+    client = create_app().test_client()
+    for old, page in (("guide", "guide"), ("guide/getting-started", "guide"), ("commands", "commands"),
+                      ("guide/commands", "commands"), ("bookmarklet", "bookmarklet")):
+        for lang in ("", *locale.HTML):
+            for suffix in ("", "/", ".html"):
+                prefix = "/" + lang if lang else ""
+                result = client.get(f"{prefix}/{old}{suffix}?token=private&next=https://example.com")
+                assert result.status_code == 308
+                assert result.location == f"/player/{page}" + (f"?lang={lang}" if lang else "")

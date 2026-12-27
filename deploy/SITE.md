@@ -17,7 +17,7 @@ JIETNG_API_URL=https://endpoint.jietng.org
 JIETNG_SITE_ENABLED=1
 ```
 
-已有安装要将 core.json 中的 domain 设为 jietng.org，urls.support_page、LINE 网关 SUPPORT_PAGE 和 LINE_MENUS 里的 support_url 指向 https://jietng.org/guide/getting-started 。保留已发布的菜单 ID、LIFF ID 和独立的对象存储地址。修改挂载文件或环境变量后重建对应容器。
+已有安装要将 core.json 中的 domain 设为 jietng.org，urls.support_page、LINE 网关 SUPPORT_PAGE 和 LINE_MENUS 里的 support_url 指向 https://jietng.org/player/guide 。保留已发布的菜单 ID、LIFF ID 和独立的对象存储地址。修改挂载文件或环境变量后重建对应容器。
 
 4. 在候选环境核对官网三语言路径、登录后根路径、账号页返回、API 发现和权限。API 主机的 `/api/v3/me` 未认证返回 401，`/player/security`、`/admin` 和 `/internal/` 返回 404。授权端点在官网，旧 SDK 从 API 主机发起的授权 GET 会保留查询参数并跳转。所有代码交换和刷新都发到 API 主机。
 5. 在 LINE 控制台将 LIFF 入口设为 `https://jietng.org/linebot/liff`，Webhook 设为 `https://endpoint.jietng.org/linebot/webhook`。验证真实登录和回调后再替换旧入口。不同主域名无法共用登录 Cookie，旧会话在原域名继续使用。保留旧域名和原实例以支持已签发链接与回退。

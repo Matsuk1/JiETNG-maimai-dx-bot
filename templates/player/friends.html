@@ -14,7 +14,7 @@
   <section class="rec-profile game-profile">
     <div class="rec-profile-head">
       <b class="rec-eyebrow">{{t('日本版') if profile.region=='jp' else t('国际版')}}</b>
-      <form class="load-favorites" action="/player/action?tab=game&amp;member={{game_key}}" method="post" {% if not game_loaded %}data-auto{% endif %}>
+      <form class="load-favorites" action="/player/action?tab=game&amp;member={{game_key}}{% if section=="rating" %}&amp;section=rating{% endif %}" method="post" {% if not game_loaded %}data-auto{% endif %}>
         {{fields('favorites')}}<button class="rec-button rec-sync" aria-label="{{t('刷新好友成绩')}}">{{glyph('sync')}}</button>
       </form>
     </div>
@@ -22,7 +22,7 @@
     <div class="rec-profile-foot"><span class="rec-icon">{{glyph('lock')}}</span>{{fetched(game_profile)}}</div>
   </section>
   {% if game_loaded %}
-    {% include 'player/records.html' %}
+    {% include 'player/breakdown.html' if section=='rating' else 'player/records.html' %}
   {% else %}<div class="favorites-loading" role="status">{{t('正在读取好友成绩…')}}</div>{% endif %}
   {% else %}
   <div class="friend-tools game-tools">
@@ -48,8 +48,8 @@
   <div class="empty-friends">{{glyph('friends')}}{{t('没有匹配的好友' if favorites else '尚无游戏好友')}}</div>
   {% endif %}
   {% endif %}
-{% elif friend %}
-  {{scores(items)}}
+{% elif friend_id %}
+  {% if section=='rating' %}{% include 'player/breakdown.html' %}{% else %}{{scores(items)}}{% endif %}
 {% else %}
 {% set requests=request.args.get('tab')=='requests' %}
 {% if not requests %}
@@ -61,7 +61,7 @@
 <section class="paper add-panel" hidden>
   {{copy_id(profile.id,t('我的 JiETNG ID'))}}
   <form class="stack add-friend" method="post" action="/player/action">{{fields('request')}}
-    {{field('target','好友的 JiETNG ID')}}<p>{{t('通过申请后，双方可查看彼此的 Best 50。')}}</p>
+    {{field('target','好友的 JiETNG ID')}}<p>{{t('成为好友后，可查看对方已公开的 Best 50。')}}</p>
     <button>{{glyph('plus')}}{{t('发送申请')}}</button>
   </form>
 </section>
@@ -71,7 +71,8 @@
   <div class="entry" data-member="{{name}}">
     <span class="symbol">{{glyph('user')}}</span>
     <div class="entry-copy">
-      {% if accepted %}<a href="?friend={{fid}}">{{name}}<br>Best 50</a>
+      {% if accepted and fid in private_friends %}<b>{{name}}</b><small>{{t('成绩未公开')}}</small>
+      {% elif accepted %}<a href="?friend={{fid}}">{{name}}<br>Best 50</a>
       {% else %}<b>{{name}}</b>{% if not incoming %}<small>{{t('等待通过')}}</small>{% endif %}{% endif %}
     </div>
     <div class="row">{% if incoming and not accepted %}{{act('accept',t('通过'),fid,'primary')}}{% endif %}

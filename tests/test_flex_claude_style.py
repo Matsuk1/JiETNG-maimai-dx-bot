@@ -261,7 +261,7 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
         assert menu["contents"]["type"] == "bubble"
         [action] = [node["action"] for node in walk(menu) if "action" in node]
         assert action["type"] == "uri"
-        assert action["uri"] == f"https://jietng.org/{lang}/guide/commands"
+        assert action["uri"] == f"https://jietng.org/player/commands?lang={lang}"
         assert "quickReply" not in menu
         for key in ("best", "filters"):
             card = command_help_message(key, lang)
@@ -277,7 +277,7 @@ def test_help_uses_the_same_menu_and_copyable_examples_in_every_language(monkeyp
                 assert label["text"] == link["action"]["label"] + "  ↗"
                 assert label["align"] == "center" and not label["wrap"]
                 assert len(json.dumps(page, ensure_ascii=False).encode()) < 12000
-                assert link["action"]["uri"] == f"https://jietng.org/{lang}/guide/commands"
+                assert link["action"]["uri"] == f"https://jietng.org/player/commands?lang={lang}"
             assert not any(n.get("type") == "message" or n.get("data","").startswith("help ") for n in walk(card))
             assert any(n.get("clipboardText") for n in walk(card))
         assert parse_action("help filters")["topic"] in HELP_TOPICS

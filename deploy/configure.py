@@ -40,7 +40,7 @@ def configure(root, url, enable, api_origin=None, site=False):
     # Attachments and exports use the public site's host, never the API issuer.
     config["domain"] = urlsplit(url).netloc
     if site:
-        help_url = url + "/guide/getting-started"
+        help_url = url + "/player/guide"
         config.setdefault("urls", {})["support_page"] = help_url
         menu["support_url"] = help_url
     # The core config is mounted read-only. Provide its empty defaults up front

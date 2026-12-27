@@ -52,7 +52,10 @@ def authorized_profile(p, friend):
               OR (f.recipient=%s AND f.requester=p.profile_id))""",
         (friend, p.id, p.id),
     )
-    return store.profile(row[0], friend) if row else None
+    if not row:
+        return None
+    owner = store.profile(row[0], friend)
+    return owner if service.friend_info(owner)[1] else None
 
 
 def detail(p, args):

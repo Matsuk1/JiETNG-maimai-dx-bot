@@ -40,4 +40,4 @@ def label(key, lang):
 def command_link(lang):
     """One public destination for all gateways, without a sign-in or tracking token."""
     lang = lang if lang in LANGS else "en"
-    return label("commands", lang), f"https://jietng.org/{lang}/guide/commands"
+    return label("commands", lang), f"https://jietng.org/player/commands?lang={lang}"

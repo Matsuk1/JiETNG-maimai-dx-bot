@@ -272,7 +272,7 @@ def test_channels_recovery_friends(app, monkeypatch):
 
     assert c.post("/internal/v3/channels/line").status_code == 401
     assert msg("login", False) == msg("help", False)
-    assert msg("help").endswith("/guide/commands")
+    assert msg("help").split("?")[0].endswith("/player/commands")
     assert accounts.by_identity("line", sub) is None
     raw = msg("link").splitlines()[-1]
     channels.link(aid, raw)
@@ -1544,7 +1544,7 @@ def test_public_reference_and_split_origins(app, monkeypatch):
     assert guest.status_code == 302 and guest.location == "/login"
     assert "X-Accel-Redirect" not in guest.headers and guest.cache_control.no_store
     login = c.get("/", follow_redirects=True)
-    assert 'name="email"' in login.text and 'name="handle"' not in login.text and '/guide/getting-started' in login.text
+    assert 'name="email"' in login.text and 'name="handle"' not in login.text and '/player/guide' in login.text
     assert 'class="guest-links"' in login.text and 'class="landing"' not in login.text
     assert c.get("/player/apps").location == "/login"
     page = c.get("/player/api")
@@ -1732,18 +1732,18 @@ def test_player_guide_and_installer_share_navigation(app, monkeypatch):
     monkeypatch.setenv("JIETNG_SITE_ENABLED", "1")
     c = app.test_client()
     for code in ("zh", "zh-tw", "en", "ja", "ko"):
-        doc = c.get(f"/{code}/guide/getting-started")
+        doc = c.get(f"/{code}/guide/getting-started", follow_redirects=True)
         assert doc.status_code == 200 and 'class="guest-links"' in doc.text
         assert 'id="desk-menu"' in doc.text and 'href="/player/bookmarklet"' in doc.text
         assert 'href="/player/commands"' in doc.text and "public-nav" not in doc.text
-        reference = c.get(f"/{code}/guide/commands")
+        reference = c.get(f"/{code}/guide/commands", follow_redirects=True)
         assert "unknown" not in reference.text.lower() and "fr 12345654321" in reference.text
         assert reference.status_code == 200 and 'class="guest-links"' in reference.text
         assert all(word in reference.text for word in ("prog 14 sss -uc", "plate 真極 -up", "rcds 13.6", "-tm", "fdx50", "data-copy"))
-        assert 'id="jietng-copy-bookmarklet"' in c.get(f"/{code}/bookmarklet").text
+        assert 'id="jietng-copy-bookmarklet"' in c.get(f"/{code}/bookmarklet", follow_redirects=True).text
     register(c)
     for url in ("/guide/getting-started", "/player/guide", "/bookmarklet", "/player/bookmarklet", "/player/commands"):
-        doc = c.get(url)
+        doc = c.get(url, follow_redirects=True)
         assert 'class="links"' in doc.text and 'href="/player/friends"' in doc.text
         assert 'class="guest-links"' not in doc.text
 
@@ -1788,8 +1788,8 @@ def test_developer_is_a_separate_sidebar_destination(app, monkeypatch):
     account = sidebar("/player/security", "/player/security", [])
     assert account.xpath('//a[@href="/player/apps"]') == account.xpath('//main//nav/a[@href="/player/apps"]')
     assert len(account.xpath('//main//nav/a[@href="/player/apps"]')) == 1
-    assert len(account.xpath('//*[@id="desk-menu"]//a[contains(@href,"/guide/getting-started")]')) == 1
-    assert not account.xpath('//main//a[contains(@href,"/guide/getting-started")]')
+    assert len(account.xpath('//*[@id="desk-menu"]//a[contains(@href,"/player/guide")]')) == 1
+    assert not account.xpath('//main//a[contains(@href,"/player/guide")]')
     sidebar("/player/apps", "/player/security", ["/player/security"])
     sidebar("/player/api", "/player/api", ["/player/developer"])
     sidebar("/player/developer", "/player/developer", [])
@@ -2552,7 +2552,7 @@ def test_qq_help_respects_command_settings(app):
     rules = dict(best50=dict(control.DEFAULT, enabled=False),
                  bind=dict(control.DEFAULT, builtin=False, aliases=["connect"]))
     help_data = channels.execute("qq", sub, "help", False, rules=rules)
-    assert help_data["text"].endswith("/guide/commands")
+    assert help_data["text"].split("?")[0].endswith("/player/commands")
     assert not {"groups", "shortcuts"} & help_data.keys()
     assert "connect" not in help_data["text"]
 
@@ -2603,7 +2603,7 @@ def test_shared_chat_help_and_policy(app, monkeypatch):
         assert not any(word in menu.split() for word in ("login", "link", "unbind", "rebind", "nearby"))
         for name, key, arg, _ in CHAT_COMMANDS:
             cmd = f"{name} {arg}".strip()
-            assert menu.endswith("/guide/commands")
+            assert menu.split("?")[0].endswith("/player/commands")
             if short_name(name) != name:
                 assert chat_command(f"{short_name(name)} {arg}".strip()) == cmd
             data = dict(scope="user", text=cmd)
@@ -2648,7 +2648,7 @@ def test_discord_channel_binding_respects_group_policy(app, monkeypatch, dashboa
         assert data["discord_bind"]["url"].endswith("/account/discord?to=bind")
         assert subject not in data["discord_bind"]["url"]
     assert not accounts.by_identity("discord", subject)
-    assert run("help")["text"].endswith("/guide/commands")
+    assert run("help")["text"].split("?")[0].endswith("/player/commands")
     if dashboard == "1":
         for setting in ({"enabled": False}, {"group": False}):
             rules["bind"] = control.DEFAULT | setting

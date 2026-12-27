@@ -76,7 +76,7 @@ def test_help_embed_and_notice_vote_use_the_clicking_member():
             await deliver(channel, event, "help", None, send)
             assert send.await_args.args == (None,)
             [button] = send.await_args.kwargs["view"].children
-            assert button.url == "https://jietng.org/en/guide/commands"
+            assert button.url == "https://jietng.org/player/commands?lang=en"
             channel.post.return_value = dict(language="en", messages=[dict(type="text", text="result"),
                 dict(type="notice", notice=dict(id="news", content={"en": "Update"}, voting_enabled=True))])
             await deliver(channel, event, "notice", None, send)
@@ -432,3 +432,32 @@ def test_service_embed():
     assert card.description == "当前无需排队"
     assert [field.value for field in card.fields] == ["2小时", "14", "1,800 首 (JP)"]
     assert card.footer.text.endswith(stats["dxdata_date"])
+
+
+def test_discord_score_targets_are_private_and_survive_confirmation():
+    async def scenario():
+        client = Gateway()
+        client._connection.user = NS(id=99)
+        client.channel = NS(run=AsyncMock(return_value=("ok", None)), http=NS(close=AsyncMock()))
+        try:
+            target = NS(id=34, bot=False)
+            for name, query in [("b50", ""), ("rank", "jp"), ("rcd", "L9"), ("prog", "14 sss")]:
+                ctx = interaction()
+                cmd = client.routes.get_command(name)
+                assert not cmd.get_parameter("player").required
+                await cmd.callback(ctx, query, target)
+                ctx.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+                event = client.channel.run.await_args.args[0]
+                assert event["target"] == "34" and event["ephemeral"] and not event.get("public_only")
+            ctx.channel.send = AsyncMock()
+            msg = NS(content="<@99> b50 <@!34>", mentions=[target], webhook_id=None,
+                     author=NS(id=12, bot=False, display_name="user", display_avatar=""),
+                     guild=ctx.guild, channel=ctx.channel, id=1, attachments=[], stickers=[])
+            await client.on_message(msg)
+            await ctx.channel.send.await_args.kwargs["view"].children[0].callback(ctx)
+            event, text, _ = client.channel.run.await_args.args
+            assert event["target"] == "34" and event["ephemeral"] and text == "b50"
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())

@@ -19,7 +19,7 @@ DEFAULT_CONFIG = {
     "record_database": {"host": "localhost", "user": "root", "password": "", "database": "maimai_records"},
     "urls": {
         "line_adding": "",
-        "support_page": "https://jietng.org/guide/getting-started",
+        "support_page": "https://jietng.org/player/guide",
         "dxdata": [
             "https://dp4p6x0xfi5o9.cloudfront.net/maimai/data.json",
             "https://raw.githubusercontent.com/gekichumai/dxrating/refs/heads/main/packages/dxdata/dxdata.json",

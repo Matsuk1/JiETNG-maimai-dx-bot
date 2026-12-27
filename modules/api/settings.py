@@ -20,7 +20,7 @@ from modules.import_token_manager import (
 )
 from modules.portal_navigation import editor_context
 from modules.user_db import get_user, user_exists
-from modules.user_manager import can_open_settings, custom_background_names, edit_user_value
+from modules.user_manager import can_open_settings, custom_background_names, edit_user_value, shares_scores
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +142,7 @@ def website_settings():
         bg_blur=bg_blur,
         bg_overlay=bg_overlay,
         participate_global_ranking=user_data.get("participate_global_ranking", True) is not False,
-        allow_mention_score_query=user_data.get("allow_mention_score_query", True) is not False,
+        allow_mention_score_query=shares_scores(user_data),
         custom_bg_filenames=existing_custom_bg_files,
         import_tokens=list_import_tokens(user_id) or [],
     )

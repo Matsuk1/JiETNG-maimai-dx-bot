@@ -18,7 +18,9 @@ def test_only_upload_handler_remains_in_v1_v2(app):
     routes = {r.rule for r in app.url_map.iter_rules()}
     assert {r for r in routes if r.startswith(("/api/v1/", "/api/v2/"))} == {"/api/v2/import/records"}
     assert "/oauth/authorize" in routes and "/api/v3/me" in routes
-    assert "/linebot/settings/import_tokens" in routes
+    for prefix in ("account", "linebot"):
+        assert f"/{prefix}/settings/import_tokens" in routes
+        assert f"/{prefix}/settings/custom_bg" in routes
     assert not any("devtokens" in r or "/perms/" in r or "permissions" in r for r in routes)
 
 
