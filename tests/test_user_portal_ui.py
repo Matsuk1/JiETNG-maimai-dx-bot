@@ -205,6 +205,7 @@ def test_guide_has_direct_bot_links_for_visitors_and_players(monkeypatch):
                     assert 'href="/player/guide"' in result.text and "/guide/getting-started" not in result.text
                 assert result.status_code == 200
                 html = result.text
+                assert 'data-parent=""' in html
                 assert locale.translate("添加好友", lang) in html
                 assert "tool-note" not in html and "/more/privacy" not in html
                 assert 'href="/player/privacy"' in html

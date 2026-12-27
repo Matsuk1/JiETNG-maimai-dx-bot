@@ -672,6 +672,7 @@ def test_player_navigation_and_motion(app, monkeypatch):
     server = make_server("127.0.0.1", 0, app, threaded=True)
     origin = f"http://127.0.0.1:{server.server_port}"
     monkeypatch.setenv("JIETNG_PUBLIC_URL", origin)
+    monkeypatch.setenv("JIETNG_SITE_ENABLED", "1")
     subject = "U" + secrets.token_hex(16)
     store.change("INSERT INTO channel_locales VALUES (%s,%s)", (store.digest("line:" + subject), "en"))
     login = origin + "/enter?lang=en#" + channels.login_ticket("line", subject, None)
@@ -813,6 +814,18 @@ def test_player_navigation_and_motion(app, monkeypatch):
             page.go_forward()
             page.wait_for_selector(".page-developer")
             assert active.get_attribute("href") == "/player/developer"
+            for section in ("api", "guide"):
+                page.click(".desk-toggle")
+                page.click(f'.desk-side [data-section="{section}"]')
+                page.wait_for_selector(f".page-{section}")
+                assert active.get_attribute("href") == f"/player/{section}"
+                assert page.locator(".topbar .go-back").is_hidden()
+                assert page.locator(".topbar .brand").is_visible()
+            page.click('.guide-tool')
+            page.wait_for_selector(".page-bookmarklet")
+            page.click(".topbar .go-back")
+            page.wait_for_selector(".page-guide")
+            assert page.locator(".topbar .go-back").is_hidden()
             page.click('.desk-toggle')
             page.click('.links a[href="/player/records"]')
             page.wait_for_selector('.record-tabs')
@@ -1558,6 +1571,7 @@ def test_public_reference_and_split_origins(app, monkeypatch):
     assert c.get("/player/apps").location == "/login"
     page = c.get("/player/api")
     assert page.status_code == 200 and 'name="uri"' not in page.text
+    assert 'data-parent=""' in page.text
     metadata = c.get("/.well-known/oauth-authorization-server").json
     assert metadata["issuer"] == api
     assert metadata["authorization_endpoint"] == web + "/oauth/authorize"
@@ -1804,7 +1818,10 @@ def test_developer_is_a_separate_sidebar_destination(app, monkeypatch):
     assert len(account.xpath('//*[@id="desk-menu"]//a[contains(@href,"/player/guide")]')) == 1
     assert not account.xpath('//main//a[contains(@href,"/player/guide")]')
     sidebar("/player/apps", "/player/security", ["/player/security"])
-    sidebar("/player/api", "/player/api", ["/player/developer"])
+    sidebar("/player/api", "/player/api", [])
+    sidebar("/player/guide", "/player/guide", [])
+    for child in ("bookmarklet", "privacy"):
+        sidebar(f"/player/{child}", "/player/guide", ["/player/guide"])
     sidebar("/player/developer", "/player/developer", [])
     verify_developer(c, aid, monkeypatch)
     developer = sidebar("/player/developer", "/player/developer", [])
