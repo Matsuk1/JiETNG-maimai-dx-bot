@@ -180,3 +180,34 @@ def test_player_chinese_font_and_line_menu_branding():
         }
     )
     assert "/static/pics/logo" not in str(card) and "maimai DX" not in str(card)
+
+
+def test_guide_has_direct_bot_links_for_visitors_and_players(monkeypatch):
+    from types import SimpleNamespace
+
+    from modules.application import create_app
+    from modules.platform import locale, review, service
+
+    monkeypatch.setenv("JIETNG_SITE_ENABLED", "1")
+    monkeypatch.setattr(review, "developer", lambda aid: None)
+    monkeypatch.setattr(locale.store, "profile", lambda aid: SimpleNamespace(uid="example"))
+    monkeypatch.setattr(locale, "get_user_field", lambda uid, name, default: default)
+    client = create_app().test_client()
+    for aid in (None, "example"):
+        monkeypatch.setattr(service, "require_session", lambda aid=aid: aid)
+        for lang in locale.HTML:
+            for path, headers in (
+                (f"/{lang}/guide/getting-started", {}),
+                ("/player/guide", {"X-JiETNG-Fragment": "page", "Accept-Language": lang}),
+            ):
+                result = client.get(path, headers=headers)
+                assert result.status_code == 200
+                html = result.text
+                assert locale.translate("添加好友", lang) in html
+                assert "tool-note" not in html and "/more/privacy" in html
+                section = html.split('class="guide-clients">', 1)[1].split("</div>", 1)[0]
+                assert re.findall(r'<a href="([^"]+)"', section) == [
+                    "https://line.me/R/ti/p/@299bylay",
+                    "https://discord.com/oauth2/authorize?client_id=1513911239225638973",
+                    "https://bot.q.qq.com/s/xRKtrWZhh6",
+                ]

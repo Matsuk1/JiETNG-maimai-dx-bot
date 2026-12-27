@@ -1,7 +1,20 @@
 {% if page=='guide' %}
 <div class="guide-steps">
+  <section class="guide-row guide-add" aria-labelledby="guide-add-title">
+    <span class="guide-icon">{{glyph('user-plus')}}</span>
+    <b id="guide-add-title">{{t('添加好友')}}</b>
+    <div class="guide-clients">
+      {% for client,url in [
+        ('LINE','https://line.me/R/ti/p/@299bylay'),
+        ('Discord','https://discord.com/oauth2/authorize?client_id=1513911239225638973'),
+        ('QQ','https://bot.q.qq.com/s/xRKtrWZhh6')
+      ] %}
+      <a href="{{url}}" target="_blank" rel="noopener noreferrer">{{client}}{{glyph('external')}}</a>
+      {% endfor %}
+    </div>
+  </section>
   {% for href,icon,label,description in [
-    ('/player/settings','settings','账号设置','用原来的 LINE 账号登录，选择区服并绑定游戏账号。已绑定的玩家可跳过这一步。'),
+    ('/player/settings','settings','账号设置','登录 JiETNG，选择区服并绑定游戏账号。已绑定的玩家可跳过这一步。'),
     ('/player/overview','sync','同步成绩','游玩后，在首页同步成绩。更新完成后，名片下方会显示同步时间。'),
     ('/player/records','records','成绩管理','在全曲查看最佳成绩，在最近查看游玩记录。点成绩卡片查看谱面详情。'),
     ('/player/friends?tab=game','friends','游戏好友','查看游戏内收藏的好友，点名片获取对方的成绩。')
@@ -17,9 +30,7 @@
   <div><b>{{t('书签工具')}}</b><p>{{t('使用浏览器生成成绩图或导入成绩。')}}</p></div>{{glyph('arrow')}}
 </a>
 {% set prefix='/zh' if lang in ('zh','zh-tw') else '' if lang=='ja' else '/en' %}
-<p class="tool-note">{{t('仅管理员可查看机器人收到的群聊、私聊及回复，会话保留 7 天。请勿发送密码或验证码。')}}</p>
-<footer class="guide-footer"><a href="https://lin.ee/Q6O7aI8" rel="noopener noreferrer" target="_blank">{{t('添加 LINE 好友')}} ↗</a>
-<a href="{{prefix}}/more/privacy">{{t('隐私政策')}}</a></footer>
+<footer class="guide-footer"><a href="{{prefix}}/more/privacy">{{t('隐私政策')}}</a></footer>
 {% else %}
 <section class="tool-install" data-bookmarklet data-success="{{t('已复制')}}" data-error="{{t('无法加载书签，请刷新页面。')}}">
   <div class="tool-brand"><span class="guide-icon">{{glyph('bookmark')}}</span><div><b>JiETNG</b><small>JP · INTL</small></div></div>

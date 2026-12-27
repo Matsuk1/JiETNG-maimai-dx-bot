@@ -337,7 +337,16 @@ html:has(.page-friends .panel-intro) { scrollbar-gutter:stable }
 .guide-steps,.guide-tool,.tool-install { border:1px solid var(--line); border-radius:12px; overflow:hidden }
 .guide-row { display:grid; align-items:center; grid-template-columns:36px minmax(0,1fr) 18px; gap:12px; padding:18px 15px; text-decoration:none; color:var(--ink) }
 .guide-row+.guide-row { border-top:1px solid var(--line) }
-.guide-row:hover { background:var(--raised,#fcfaf9) }
+a.guide-row:hover { background:var(--raised,#fcfaf9) }
+.guide-add { grid-template-columns:36px minmax(0,1fr) auto }
+.guide-clients { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+.guide-clients a { display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:9px; font-size:14px; font-weight:600; color:var(--ink); text-decoration:none }
+.guide-clients a svg { width:15px; height:15px; color:var(--orange-dark) }
+.guide-clients a:is(:hover,:focus-visible,:active) { color:var(--orange-dark); background:var(--tint); border-color:var(--orange) }
+@media(max-width:560px) {
+  .guide-clients { grid-column:1/-1; grid-template-columns:1fr 1.2fr 1fr }
+  .guide-clients a { padding:0 3px; gap:2px }
+}
 .guide-icon { display:grid; place-items:center; width:36px; height:36px; background:var(--tint); border-radius:10px; color:var(--orange-dark) }
 .guide-row>svg { color:var(--muted); width:16px }
 .guide-row b,.tool-steps b { font-size:16px }
