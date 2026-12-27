@@ -433,7 +433,6 @@ dialog.board-sheet .rec-sheet-actions .rec-button { padding: 8px; }
 .app-create > summary { color: var(--orange-dark); }
 .app-create .stack { gap: 18px; }
 .app-create input { background: var(--panel); font-weight: 400; }
-.app-create #redirect-hint { line-height: 1.55; margin-top: -10px; }
 .app-create [role=alert] { color: var(--danger,#a53526); }
 .app-info .stack, .api-start .stack, .endpoint .stack { gap: 12px; }
 .app-info .share-id, .api-start .share-id, .endpoint .share-id { padding: 10px 12px; border-radius: 14px; background: var(--paper-2); }

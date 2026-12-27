@@ -22,8 +22,7 @@
     <form class="stack" action="/player/action" method="post">
       {{fields('app')}}
       <label>{{t('应用名称')}}<input required name="name" maxlength="70" autocomplete="off" placeholder="{{t('授权时显示给玩家的名称')}}"></label>
-      <label>{{t('回调地址')}}<input required name="uri" type="url" maxlength="1024" autocomplete="off" spellcheck="false" autocapitalize="none" inputmode="url" aria-describedby="redirect-hint" placeholder="https://example.com/callback"></label>
-      <small id="redirect-hint">{{t('使用完整的 HTTPS 地址，不含参数或片段。本机调试可用 HTTP。')}}</small>
+      <label>{{t('回调地址')}}<input required name="uri" type="url" maxlength="1024" autocomplete="off" spellcheck="false" autocapitalize="none" inputmode="url" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" placeholder="https://example.com/callback"></label>
       <p role="alert" hidden></p>
       <button>{{t('创建应用')}}</button>
     </form>

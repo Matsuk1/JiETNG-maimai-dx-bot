@@ -136,6 +136,15 @@ def test_oauth_flow(app, monkeypatch):
             ),
         )
 
+    # A callback registered under the former loopback exception cannot be used again.
+    previous = approve()["code"][0]
+    insecure = "http://localhost:8080/callback"
+    with oauth.database_cursor(write=True) as (_, cur):
+        cur.execute("UPDATE oauth_apps SET redirect_uri=%s WHERE client_id=%s", (insecure, client))
+    assert c.get("/oauth/authorize", query_string=dict(q, redirect_uri=insecure)).status_code == 400
+    assert exchange(previous).status_code == 400
+    with oauth.database_cursor(write=True) as (_, cur):
+        cur.execute("UPDATE oauth_apps SET redirect_uri=%s WHERE client_id=%s", (uri, client))
     assert exchange(approve()["code"][0], "x" * 43).status_code == 400
     code = approve()["code"][0]
     token = exchange(code).json
@@ -1025,7 +1034,6 @@ def test_disconnect_game_deletes_only_confirmed_scores(app, monkeypatch, via_cha
 
     from modules import import_token_manager as tokens
     from modules.api import account
-    from modules.bindtoken_manager import generate_unbind_token
     from modules.import_manager import ImportValidationError, import_processed_payload
     from modules.platform import service
     from modules.record_manager import write_record
@@ -1056,13 +1064,14 @@ def test_disconnect_game_deletes_only_confirmed_scores(app, monkeypatch, via_cha
     monkeypatch.setattr(channels, "refresh_menu", Mock())
     monkeypatch.setattr(account, "current_client", Mock())
     if via_chat:
-        path = "/account/unbind?token=" + generate_unbind_token(uid)
-        page = c.get(path)
-        data = {}
+        legacy = "/account/unbind?token=retired"
+        assert c.get(legacy).location == "/player/settings"
+        assert c.post(legacy, data={"game_revision": "first"}).status_code in (400, 405)
+        page = c.get(legacy, follow_redirects=True)
     else:
-        path = "/player/action"
         page = c.get("/player/settings")
-        data = dict(csrf_token=csrf(page), op="disconnect", confirm="yes", page="settings", profile_id=uid)
+    path = "/player/action"
+    data = dict(csrf_token=csrf(page), op="disconnect", confirm="yes", page="settings", profile_id=uid)
     assert 'name="game_revision" value="first"' in page.text and "永久删除" in page.text
     assert c.post(path, data=dict(data, game_revision="stale")).status_code in (400, 409)
     assert counts(uid) == counts(other) == [1, 1, 1]
@@ -1581,7 +1590,11 @@ def test_oauth_app_creation_panel(app, monkeypatch):
     form = dict(op="app", page="developer", csrf_token=csrf(page), profile_id=aid, name="Sample <app>")
     bad = c.post("/player/action", data=dict(form, uri="https://example.org/?q=x"), headers=headers)
     assert bad.status_code == 400 and bad.json["error"]
-    saved = c.post("/player/action", data=dict(form, uri="http://localhost:8080/callback"), headers=headers)
+    assert "redirect-hint" not in page.text and "本机调试可用 HTTP" not in page.text
+    for host in ("localhost", "127.0.0.1", "[::1]", "example.org"):
+        bad = c.post("/player/action", data=dict(form, uri=f"http://{host}:8080/callback"), headers=headers)
+        assert bad.status_code == 400 and bad.json["error"]
+    saved = c.post("/player/action", data=dict(form, uri="https://localhost:8080/callback"), headers=headers)
     assert saved.status_code == 200 and "open data-created" in saved.text
     assert "Sample &lt;app&gt;" in saved.text and "Client ID" in saved.text
     client = store.one("SELECT client_id FROM oauth_apps WHERE owner=%s", (aid,))[0]
@@ -2000,6 +2013,47 @@ def test_discord_and_console_host(app, monkeypatch):
     assert control.match({"best50":control.DEFAULT|dict(prefix="/")},dict(text="/b50",private=True),"zh").allowed
     assert not control.match({"best50":control.DEFAULT|dict(prefix="/")},dict(text="b50",private=True),"zh").allowed
     assert not migrate([(subject,"discord_"+subject,"link"),(subject,"other","bind")])["migrated"]
+
+
+def test_settings_use_browser_session_and_check_owner_and_csrf(app, monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from modules import import_token_manager as tokens
+    from modules.api import settings
+    from modules.user_db import update_user_fields
+
+    monkeypatch.setattr(tokens, "INDEX_FILE", str(tmp_path / "tokens.json"))
+    monkeypatch.setattr(settings, "current_client", Mock())
+    c = app.test_client()
+    path = "/account/settings"
+    assert c.get(path).location == "/player/settings"
+    assert c.get("/linebot/settings?token=retired").location == "/player/settings"
+    uid, _, _ = register(c)
+    assert update_user_fields(uid, dict(import_only=True, language="zh"))
+    action = dict(csrf_token=csrf(c.get("/player/settings")), op="settings", page="settings", profile_id=uid)
+    assert c.post("/player/action", data=action).location == path
+    assert c.get(path + "?token=retired").location == "/player/settings"
+    page = c.get(path)
+    assert "token=" not in page.text and "no-store" in page.headers["Cache-Control"]
+    form = dict(csrf_token=csrf(page), profile_id=uid, language="zh")
+    assert c.post(path, data=dict(form, profile_id="other")).status_code == 401
+    assert c.post(path, data=form, headers={"X-JiETNG-Fragment": "settings"}).json["saved"]
+    refreshed = c.get("/player/session?form=settings").json
+    headers = {"X-CSRFToken": refreshed["csrf"], "X-JiETNG-Profile": uid}
+    endpoint = path + "/import_tokens"
+    created = c.post(endpoint, json={}, headers=headers)
+    assert created.status_code == 201
+    data = {"token_id": created.json["token_id"]}
+    for url in (endpoint, path + "/custom_bg"):
+        assert c.delete(url, json=data).status_code == 400
+        assert c.post(url + "?token=retired", json={}, headers=headers).status_code == 401
+        wrong = {**headers, "X-JiETNG-Profile": "other"}
+        assert c.delete(url, json=data, headers=wrong).status_code == 401
+    assert c.delete(endpoint, json=data, headers=headers).json["revoked"]
+    with c.session_transaction() as session:
+        session.pop("player")
+    assert c.post(endpoint, json={}, headers=headers).status_code == 401
+    assert c.post(path, data=form).status_code == 401
 
 
 def test_web_binding_uses_current_session_and_rejects_stale_tabs(app,monkeypatch):

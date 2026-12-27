@@ -1,9 +1,9 @@
 from gateways.liff_urls import account_url
 
 
-def test_account_url_preserves_signed_parameters(monkeypatch):
+def test_account_url_preserves_direct_binding_entry(monkeypatch):
     monkeypatch.delenv("LIFF_ID", raising=False)
-    fallback = "https://example.com/account/bind?token=abc%3D%3D&mode=rebind"
+    fallback = "https://example.com/player/bind"
     assert account_url("rebind", fallback) == fallback
 
 
@@ -17,5 +17,5 @@ def test_liff_only_exposes_the_action(monkeypatch):
 
 def test_missing_liff_id_preserves_direct_link(monkeypatch):
     monkeypatch.setenv("LIFF_ID", "")
-    fallback = "https://example.com/account/settings?token=token"
+    fallback = "https://example.com/player/settings"
     assert account_url("settings", fallback) == fallback

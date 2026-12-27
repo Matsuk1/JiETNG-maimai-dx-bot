@@ -21,12 +21,12 @@ class _OAuth:
             or url.username is not None
             or url.fragment
             or url.query
-            or (
-                url.scheme != "https"
-                and not (url.scheme == "http" and url.hostname in ("127.0.0.1", "localhost"))
-            )
+            or url.scheme != "https"
         ):
             raise ValueError("HTTPS issuer required")
+        callback = urlsplit(redirect_uri)
+        if callback.scheme != "https" or not callback.hostname:
+            raise ValueError("HTTPS redirect URI required")
         self.issuer = issuer.rstrip("/")
         self.client_id = client_id
         self.redirect_uri = redirect_uri

@@ -1,4 +1,4 @@
-"""Keep one-time account tokens out of chat whenever LIFF is configured."""
+"""Use LIFF for LINE account actions or fall back to the browser session."""
 
 import os
 from urllib.parse import urlencode

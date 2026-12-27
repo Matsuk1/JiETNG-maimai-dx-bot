@@ -1,6 +1,6 @@
 # JiETNG Player API v3
 
-<a href="/player/developer" target="_self">Describe your project and apply for developer access</a> and wait for approval. Register your app and save the client ID. The redirect URI must exactly match the registered HTTPS URL. Omit query strings, fragments and wildcards. Local development on localhost also supports HTTP.
+<a href="/player/developer" target="_self">Describe your project and apply for developer access</a> and wait for approval. Register your app and save the client ID. The redirect URI must exactly match the registered HTTPS URL. Omit query strings, fragments and wildcards.
 
 Read-only apps do not require manual review. For `notices.vote`, `sync` or `records.write`, <a href="/player/developer" target="_self">request write access</a> and describe your use case. Each scope is reviewed separately per app. Players must still authorize access.
 

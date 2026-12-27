@@ -8,7 +8,6 @@ from uuid import uuid4
 from flask import flash, jsonify, redirect, render_template, request
 
 from modules.api import parse_int
-from modules.bindtoken_manager import get_user_id_from_token, get_user_id_from_unbind_token
 from modules.clients import current_client
 from modules.event_tracker import track_event
 from modules.i18n import (
@@ -21,9 +20,10 @@ from modules.i18n import (
 from modules.i18n import error_page as _error_page
 from modules.import_token_manager import create_import_token
 from modules.maimai_sync import fetch_all_aime_candidates, process_sega_credentials
-from modules.portal_navigation import editor_context
-from modules.user_db import get_user, update_user_fields, user_exists
-from modules.user_manager import can_open_settings, has_full_account
+from modules.platform import service
+from modules.portal_navigation import editor_context, words
+from modules.user_db import get_user, update_user_fields
+from modules.user_manager import has_full_account
 
 logger = logging.getLogger(__name__)
 
@@ -48,32 +48,20 @@ def _aime_preview(user_id, segaid, password, language):
 
 
 def website_segaid_bind():
-    token = request.args.get("token")
-    mode = request.args.get("mode", "bind")
-    from modules.portal_navigation import words
+    if "token" in request.args or request.args.get("source") != "player":
+        if request.method == "GET":
+            return redirect("/player/bind", 303)
+        return _error_page(words("链接已使用或已过期，请重新获取"), status=410)
 
+    mode = request.args.get("mode", "bind")
     if mode not in ("bind", "rebind"):
         return _error_page(words("链接已使用或已过期，请重新获取"))
-    profile_id = None
-    if token is None and request.path == "/account/bind" and request.args.get("source") == "player":
-        from modules.platform import service, store
-
-        aid = service.require_session()
-        profile = store.profile(aid) if aid else None
-        if not profile or (request.method == "POST" and request.form.get("profile_id") != profile.id):
-            return _error_page(words("账号关联已改变，请重新登录"), status=401)
-        user_id, profile_id = profile.uid, profile.id
-    else:
-        if not token:
-            return _error_page(language_catalog("main.token_missing"))
-        try:
-            user_id = get_user_id_from_token(token)
-        except ValueError:
-            if request.method=="GET":
-                return redirect("/player/bind",303)
-            return _error_page(words("链接已使用或已过期，请重新获取"), status=410)
-        if not user_exists(user_id):
-            return _error_page(words("链接已使用或已过期，请重新获取"), status=410)
+    profile = service.browser_profile()
+    if not profile and request.method == "GET":
+        return redirect("/player/bind", 303)
+    if not profile or (request.method == "POST" and request.form.get("profile_id") != profile.id):
+        return _error_page(words("账号关联已改变，请重新登录"), status=401)
+    user_id, profile_id = profile.uid, profile.id
 
     if request.method == "POST":
         bind_type = request.form.get("bind_type", "sega")
@@ -182,14 +170,10 @@ def website_segaid_bind():
                 metadata={"version": user_version, "via_token": "registered_via_token" in saved},
             )
             current_client().account_updated(user_id, saved)
-            if request.args.get("source") == "player" and request.headers.get("X-JiETNG-Fragment") == "bind":
-                from modules.platform import service, store
-
-                aid = service.require_session()
-                if aid and store.profile(aid).uid == user_id:
-                    if notice:
-                        flash(notice)
-                    return jsonify(complete=True)
+            if request.headers.get("X-JiETNG-Fragment") == "bind":
+                if notice:
+                    flash(notice)
+                return jsonify(complete=True)
             return render_template(
                 "success.html", language=user_language, mode=mode,
                 sync_notice=words(notice)[user_language] if notice else None,
@@ -231,43 +215,3 @@ def website_segaid_bind():
             mode="bind",
             version=user_data.get("version", "jp"),
         )
-
-
-def website_unbind():
-    from modules.portal_navigation import words
-
-    token = request.args.get("token") or request.form.get("token")
-    if not token:
-        return _error_page(language_catalog("main.token_missing"))
-
-    try:
-        user_id = get_user_id_from_unbind_token(token)
-    except Exception as e:
-        logger.error(f"[Unbind] ✗ Token verification failed: error={e}")
-        return _error_page(language_catalog("main.unbind_token_invalid"))
-
-    user_data = get_user(user_id) or {}
-    user_language = normalize_language(user_data.get("language"), DEFAULT_WEB_LANGUAGE)
-    if not can_open_settings(user_data):
-        return _error_page(language_catalog("main.no_linked_account"), user_language)
-
-    if request.method == "POST":
-        from modules.platform import service, store
-
-        try:
-            service.disconnect_game(user_id, request.form.get("game_revision"))
-        except store.Invalid:
-            return _error_page(words("账号已改变，请刷新页面后重试"), user_language, 409)
-        current_client().account_updated(user_id, get_user(user_id) or {})
-        track_event('user_unbind', user_id=user_id, metadata={'source': 'web'})
-        return render_template("success.html", language=user_language, mode="unbind")
-
-    return render_template(
-        "unbind_form.html",
-        language=user_language,
-        token=token,
-        game_revision=user_data.get("game_revision", "legacy"),
-        version=user_data.get("version", "-"),
-        segaid=user_data.get("sega_id", ""),
-        import_only=bool(user_data.get("import_only") or user_data.get("auth_type") == "import_token"),
-    )

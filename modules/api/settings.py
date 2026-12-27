@@ -3,10 +3,9 @@
 import logging
 import os
 
-from flask import jsonify, render_template, request
+from flask import jsonify, redirect, render_template, request
 
 from modules.api import parse_int
-from modules.bindtoken_manager import get_user_id_from_settings_token
 from modules.clients import current_client
 from modules.config_loader import BG_DIR
 from modules.i18n import DEFAULT_WEB_LANGUAGE, language_catalog, normalize_language
@@ -18,29 +17,31 @@ from modules.import_token_manager import (
     list_import_tokens,
     revoke_import_token,
 )
-from modules.portal_navigation import editor_context
-from modules.user_db import get_user, user_exists
-from modules.user_manager import can_open_settings, custom_background_names, edit_user_value, shares_scores
+from modules.platform import service
+from modules.portal_navigation import editor_context, words
+from modules.user_db import get_user
+from modules.user_manager import (
+    can_open_settings,
+    custom_background_names,
+    edit_user_value,
+    has_full_account,
+    shares_scores,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def website_settings():
-    token = request.args.get("token")
-    if not token:
-        token_missing_message = language_catalog("main.token_missing")
-        return _error_page(token_missing_message)
-
-    try:
-        user_id = get_user_id_from_settings_token(token)
-        if not user_exists(user_id):
-            token_invalid_message = language_catalog("main.token_invalid")
-            return _error_page(token_invalid_message)
-    except Exception as e:
-        logger.error(f"[Auth] ✗ Settings token verification failed: error={e}")
-        token_invalid_message = language_catalog("main.token_invalid")
-        return _error_page(token_invalid_message)
-
+    if "token" in request.args or "settings_token" in request.args:
+        if request.method == "GET":
+            return redirect("/player/settings", 303)
+        return jsonify(error="Expired settings link"), 410
+    profile = service.browser_profile()
+    if not profile and request.method == "GET":
+        return redirect("/player/settings", 303)
+    if not profile or (request.method == "POST" and request.form.get("profile_id") != profile.id):
+        return _error_page(words("账号关联已改变，请重新登录"), status=401)
+    user_id = profile.uid
     user_data = get_user(user_id) or {}
 
     if not can_open_settings(user_data):
@@ -131,7 +132,8 @@ def website_settings():
 
     return render_template(
         "settings.html",
-        **editor_context(user_language, "settings"),
+        **editor_context(user_language, "settings", settings_entry="preferences" if has_full_account(user_data) else "imports"),
+        profile_id=profile.id,
         user_language=user_language,
         image_skins=available_skins(),
         image_skin=normalize_skin(user_data.get("image_skin", DEFAULT_USER_SKIN)),
@@ -148,25 +150,21 @@ def website_settings():
     )
 
 
-def _settings_user_id_from_request():
-    token = request.args.get("token")
-    if not token:
-        data = request.get_json(silent=True) or {}
-        token = data.get("settings_token") or data.get("token")
-    if not token:
+def settings_owner():
+    """Check both the session and the page that initiated this write, including stale tabs."""
+    if "token" in request.args or "settings_token" in request.args:
         return None
-    try:
-        user_id = get_user_id_from_settings_token(token)
-        return user_id if user_exists(user_id) else None
-    except ValueError:
+    profile = service.browser_profile()
+    if not profile or request.headers.get("X-JiETNG-Profile") != profile.id:
         return None
+    return profile.uid if can_open_settings(get_user(profile.uid) or {}) else None
 
 
 def manage_import_tokens():
-    """settings 页面用：生成或撤销用户成绩导入 token。"""
-    user_id = _settings_user_id_from_request()
+    """Manage upload-only credentials for the signed-in player."""
+    user_id = settings_owner()
     if not user_id:
-        return jsonify({"error": "Invalid token", "message": "Settings token is invalid"}), 401
+        return jsonify(error="Authentication required"), 401
 
     if request.method == "POST":
         data = request.get_json(silent=True) or {}

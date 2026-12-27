@@ -2,7 +2,7 @@
 
 授权页位于 `https://jietng.org/oauth/authorize`。服务发现、令牌交换和资源请求使用 `https://endpoint.jietng.org`。
 
-在<a href="/player/developer" target="_self">申请成为开发者</a>页面填写开发目的，管理员审核通过后进入开发者中心创建应用，填写应用名和 HTTPS 回调地址。开发环境可使用本机 HTTP 回调。回调地址必须完全匹配，不允许查询参数、片段和通配符。客户端类型为公开客户端，使用授权码、PKCE S256 和随机 state。此版本不签发 ID Token。
+在<a href="/player/developer" target="_self">申请成为开发者</a>页面填写开发目的，管理员审核通过后进入开发者中心创建应用，填写应用名和 HTTPS 回调地址。回调地址必须完全匹配，不允许查询参数、片段和通配符。客户端类型为公开客户端，使用授权码、PKCE S256 和随机 state。此版本不签发 ID Token。
 
 只读应用无需人工审核。使用 `sync`、`notices.vote` 或 `records.write` 前，请<a href="/player/developer" target="_self">申请写入权限</a>并填写用途。每个应用的写入权限分别审核，通过后仍需玩家授权。
 

@@ -8,6 +8,7 @@
   <template id="trash-template">{{ trash_icon() }}</template>
   <div class="container portal-card portal-settings-card">
     <form method="POST" id="settings-form">
+      <input type="hidden" name="profile_id" value="{{profile_id}}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
       <div class="list-panel portal-section preferences-general">
@@ -409,8 +410,30 @@
       });
     }
 
-    function settingsToken() {
-      return new URLSearchParams(window.location.search).get('token') || '';
+    let settingsCsrfAt = Date.now();
+    async function settingsRequest(path, options) {
+      const form = document.getElementById('settings-form');
+      if (Date.now() - settingsCsrfAt > 30 * 60 * 1000) {
+        const session = await (await fetch('/player/session?form=settings', {cache:'no-store'})).json();
+        if (!session.signed_in || !session.csrf) {
+          location.replace('/player/settings');
+          throw new Error();
+        }
+        form.elements.csrf_token.value = session.csrf;
+        settingsCsrfAt = Date.now();
+      }
+      const csrf = form.elements.csrf_token.value;
+      if (options.body instanceof FormData) options.body.set('csrf_token', csrf);
+      const response = await fetch('/account/settings' + path, {
+        ...options,
+        headers: {
+          ...options.headers,
+          'X-CSRFToken': csrf,
+          'X-JiETNG-Profile': form.elements.profile_id.value
+        }
+      });
+      if (response.status === 401) location.replace('/player/settings');
+      return response;
     }
 
     function escapeHtml(value) {
@@ -444,7 +467,7 @@
       btn.classList.add('is-loading');
       btn.setAttribute('aria-busy', 'true');
       try {
-        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await settingsRequest('/import_tokens', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title: note }),
@@ -514,7 +537,7 @@
       if (!(await portalUI.ask(t.importTokenRevokeConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
-        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await settingsRequest('/import_tokens', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token_id: tokenId }),
@@ -547,7 +570,7 @@
       if (!(await portalUI.ask(t.importTokenDeleteConfirm, btn.getAttribute('aria-label') || btn.textContent.trim()))) return;
       btn.disabled = true;
       try {
-        const res = await fetch('/account/settings/import_tokens?token=' + encodeURIComponent(settingsToken()), {
+        const res = await settingsRequest('/import_tokens', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token_id: tokenId, action: 'delete' }),
@@ -582,8 +605,7 @@
       if (btn) btn.disabled = true;
 
       try {
-        const params = new URLSearchParams(window.location.search);
-        const res = await fetch('/account/settings/custom_bg?token=' + params.get('token') + '&filename=' + encodeURIComponent(filename), {
+        const res = await settingsRequest('/custom_bg?filename=' + encodeURIComponent(filename), {
           method: 'DELETE',
         });
         if (!res.ok) throw new Error();
@@ -617,8 +639,7 @@
       const btn = document.getElementById('delete-all-custom-bg-btn');
       btn.disabled = true;
       try {
-        const params = new URLSearchParams(window.location.search);
-        const res = await fetch('/account/settings/custom_bg?token=' + params.get('token') + '&all=1', {
+        const res = await settingsRequest('/custom_bg?all=1', {
           method: 'DELETE',
         });
         if (!res.ok) throw new Error();
@@ -674,8 +695,7 @@
       reader.onload = async function() {
         try {
           const base64 = reader.result.split(',')[1];
-          const params = new URLSearchParams(window.location.search);
-          const res = await fetch('/account/settings/custom_bg?token=' + params.get('token'), {
+          const res = await settingsRequest('/custom_bg', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ data: base64, filename: file.name }),
@@ -735,7 +755,7 @@
       button.setAttribute('aria-busy', 'true');
       const snapshot = JSON.stringify(getSettingsSnapshot());
       try {
-        const response = await fetch(location.href, {
+        const response = await settingsRequest('', {
           method: 'POST',
           headers: { 'X-JiETNG-Fragment': 'settings' },
           body: new FormData(this)

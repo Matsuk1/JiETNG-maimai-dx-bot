@@ -218,10 +218,10 @@ def test_admin_and_line_share_queue_and_completion_tracking(app, monkeypatch):
 def test_web_routes_and_csrf_scope(app):
     client = app.test_client()
     assert client.get("/sw.js").headers["Service-Worker-Allowed"] == "/admin/"
-    for path in ("/linebot/settings", "/linebot/sega_bind"):
+    for path in ("/account/settings", "/account/bind", "/account/settings/import_tokens", "/account/settings/custom_bg"):
         response = client.post(path)
         assert response.status_code == 400 and b"CSRF" in response.data
-    for path in ("/linebot/settings/custom_bg", "/linebot/demo", "/api/web/session-image"):
+    for path in ("/linebot/demo", "/api/web/session-image"):
         response = client.post(path, json={})
         assert response.status_code == 400 and response.is_json
     response = client.post(
@@ -469,17 +469,16 @@ def test_rebind_preview_combines_regions(app, monkeypatch, jp, intl, status, ver
     from modules import maimai_sync
     from modules.api import account
 
-    monkeypatch.setattr(account, "get_user_id_from_token", lambda token: "user")
-    monkeypatch.setattr(account, "user_exists", lambda uid: True)
+    monkeypatch.setattr(account.service, "browser_profile", lambda: SimpleNamespace(id="profile", uid="user"))
     monkeypatch.setattr(
         account, "get_user", lambda uid: {"sega_id": "account", "sega_pwd": "fixture", "version": "jp"}
     )
     monkeypatch.setattr(account, "process_sega_credentials", AsyncMock())
     monkeypatch.setattr(maimai_sync, "get_aime_candidates", AsyncMock(side_effect=[jp, intl]))
     with app.test_request_context(
-        "/linebot/sega_bind?mode=rebind&token=local",
+        "/account/bind?mode=rebind&source=player",
         method="POST",
-        data={"aime_preview": "1", "segaid": "account", "password": "fixture"},
+        data={"profile_id": "profile", "aime_preview": "1", "segaid": "account", "password": "fixture"},
     ):
         response = app.make_response(account.website_segaid_bind())
     account.process_sega_credentials.assert_not_awaited()
@@ -494,8 +493,7 @@ def test_successful_binding_only_refreshes_line_menu(app, monkeypatch, mode, res
 
     profile = {"language": "zh", "version": "jp"}
     saved = dict(profile, sega_id="sample", sega_pwd="fixture")
-    monkeypatch.setattr(account, "get_user_id_from_token", lambda token: "user")
-    monkeypatch.setattr(account, "user_exists", lambda uid: True)
+    monkeypatch.setattr(account.service, "browser_profile", lambda: SimpleNamespace(id="profile", uid="user"))
     monkeypatch.setattr(
         account, "get_user", Mock(side_effect=[saved if mode == "rebind" else profile, saved])
     )
@@ -507,9 +505,9 @@ def test_successful_binding_only_refreshes_line_menu(app, monkeypatch, mode, res
     monkeypatch.setattr(adapter.line_client, "push", Mock())
 
     with app.test_request_context(
-        f"/account/bind?mode={mode}&token=test",
+        f"/account/bind?mode={mode}&source=player",
         method="POST",
-        data={"segaid": "sample", "password": "fixture", "language": "zh"},
+        data={"profile_id": "profile", "segaid": "sample", "password": "fixture", "language": "zh"},
     ):
         response = app.make_response(account.website_segaid_bind())
     assert response.status_code == 200
@@ -528,13 +526,12 @@ def test_liff_import_only_access(app, monkeypatch, action, expected):
     monkeypatch.setenv("LIFF_CHANNEL_ID", "test")
     monkeypatch.setattr(line, "verify_liff_id_token", lambda *_: "Ufixture")
     monkeypatch.setattr(liff, "get_user", lambda uid: {"import_only": True})
-    monkeypatch.setattr(liff, "generate_unbind_token", lambda uid: "test")
     response = gateway.app.test_client().post(
         "/linebot/liff/session", json={"action": action, "id_token": "fixture"}
     )
     assert response.status_code == expected
     if expected == 200:
-        assert response.json["redirect"] == ("/player/settings" if action=="settings" else "/account/unbind?token=test")
+        assert response.json["redirect"] == "/player/settings"
     else:
         assert response.json["code"] == "NOT_BOUND"
 

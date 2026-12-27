@@ -28,7 +28,7 @@
     <div class="stack">
       <p>{{t('使用授权码和 PKCE S256，不需要 client_secret。授权页在官网，令牌和资源接口使用 API 域名。')}}</p>
       {% for title, note, code in [
-        ('注册应用','开发者审核通过后创建应用。使用 HTTPS 回调，本机调试可用 http://localhost 或 http://127.0.0.1。回调不能含查询参数或片段。',none),
+        ('注册应用','开发者审核通过后创建应用。回调地址仅支持 HTTPS，不能包含查询参数或片段。',none),
         ('请求用户授权','设置 CLIENT_ID 和 REDIRECT_URI。下面用 Python 生成授权链接，只申请 records。每次都要重新生成 state 和 verifier，保存在当前会话中。',examples.start),
         ('验证回调','用浏览器打开生成的链接。将收到的完整回调地址作为 callback_url，取回同一会话的 state 和 verifier。用户拒绝时返回 error=access_denied。',examples.callback),
         ('换取令牌','将 code 和 verifier 分别填入 CODE 和 CODE_VERIFIER。授权码只能用一次，90 秒内有效。回调地址必须与注册值完全一致。',examples.token),

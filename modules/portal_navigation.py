@@ -32,7 +32,10 @@ def words(key):
     return dict(zip(("zh", "zh-tw", "ja", "ko", "en"), (key, *STRINGS[key]), strict=True))
 
 
-def account_navigation(action):
+def account_navigation(action, *, settings_entry=None):
+    if action == "settings" and settings_entry:
+        parent = PARENTS.get(request.args.get("from_page"), "/player/settings")
+        return dict(title=words(SCREENS[settings_entry]), back=words("返回"), parent=parent)
     origin = request.args.get("source") == "player"
     parent = PARENTS.get(request.args.get("from_page"), "/player/security") if origin else "/"
     screen = request.args.get("entry") if origin else None
@@ -41,7 +44,7 @@ def account_navigation(action):
     return dict(title=words(label), back=words("返回"), parent=parent)
 
 
-def editor_context(language, action):
+def editor_context(language, action, *, settings_entry=None):
     """Use the same navigation as the player site without passing an action token to any link."""
     import os
     from functools import partial
@@ -50,7 +53,7 @@ def editor_context(language, action):
     from modules.platform.locale import HTML, translate
 
     aid = service.require_session()
-    nav = account_navigation(action)
+    nav = account_navigation(action, settings_entry=settings_entry)
     return dict(
         nav=nav,
         title=nav["title"][language],

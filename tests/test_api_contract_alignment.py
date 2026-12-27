@@ -43,6 +43,14 @@ def test_v3_progress_validates_and_filters_before_pagination(monkeypatch):
 
 
 @pytest.mark.parametrize("sdk", [OAuthClient, AsyncOAuthClient])
+def test_oauth_sdk_requires_https_even_on_loopback(sdk):
+    with pytest.raises(ValueError, match="HTTPS issuer"):
+        sdk("http://localhost", "example", REDIRECT)
+    with pytest.raises(ValueError, match="HTTPS redirect"):
+        sdk(ISSUER, "example", "http://127.0.0.1/callback")
+
+
+@pytest.mark.parametrize("sdk", [OAuthClient, AsyncOAuthClient])
 def test_oauth_sdk_matches_every_v3_method_and_response_type(sdk):
     paths = json.loads((ROOT / "assets/openapi.json").read_text())["paths"]
     calls = []

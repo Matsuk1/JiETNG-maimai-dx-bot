@@ -212,10 +212,9 @@ def test_background_upload_checks_size_and_pixels_before_saving(tmp_path, monkey
     monkeypatch.setattr("modules.accounts.account_id_for", lambda uid: "ac91a8bc-44b8-440e-9e79-68580363ef95")
 
     monkeypatch.setattr(backgrounds, "BG_DIR", str(tmp_path))
-    monkeypatch.setattr(backgrounds, "get_user_id_from_settings_token", lambda _: "test")
-    monkeypatch.setattr(backgrounds, "user_exists", lambda _: True)
+    monkeypatch.setattr(backgrounds, "settings_owner", lambda: "test")
     client = app.test_client()
-    path = "/linebot/settings/custom_bg?token=example"
+    path = "/account/settings/custom_bg"
     payload = {"filename": "test.png", "data": base64.b64encode(png()).decode()}
     with monkeypatch.context() as context:
         context.setattr(backgrounds, "MAX_REQUEST_BYTES", 16)

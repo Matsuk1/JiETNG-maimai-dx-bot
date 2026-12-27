@@ -8,10 +8,10 @@ from contextlib import closing
 from flask import Blueprint, jsonify, request
 from PIL import ImageOps
 
-from modules.bindtoken_manager import get_user_id_from_settings_token
+from modules.api.settings import settings_owner
 from modules.config_loader import BG_DIR
 from modules.images.inputs import BACKGROUND_EXTENSIONS, MAX_BACKGROUND_BYTES, open_background
-from modules.user_db import get_user_field, user_exists
+from modules.user_db import get_user_field
 from modules.user_manager import custom_background_names, edit_user_value
 
 logger = logging.getLogger(__name__)
@@ -20,20 +20,12 @@ MAX_ENCODED_BYTES = 4 * ((MAX_BACKGROUND_BYTES + 2) // 3)
 MAX_REQUEST_BYTES = MAX_ENCODED_BYTES + 64 * 1024  # JSON fields and file name
 
 
-@background_api.route("/linebot/settings/custom_bg", methods=["POST", "DELETE"])
 @background_api.route("/account/settings/custom_bg", methods=["POST", "DELETE"])
 def manage_custom_bg():
     """上传或删除用户自定义背景图"""
-    token = request.args.get("token")
-    if not token:
-        return jsonify({"success": False, "message": "Token not provided"}), 400
-
-    try:
-        user_id = get_user_id_from_settings_token(token)
-        if not user_exists(user_id):
-            return jsonify({"success": False, "message": "Invalid token"}), 400
-    except ValueError:
-        return jsonify({"success": False, "message": "Invalid token"}), 400
+    user_id = settings_owner()
+    if not user_id:
+        return jsonify(success=False, message="Authentication required"), 401
 
     custom_bg_filenames = custom_background_names(user_id)
 

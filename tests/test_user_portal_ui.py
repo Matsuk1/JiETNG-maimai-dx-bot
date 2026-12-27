@@ -9,7 +9,6 @@ USER_PORTAL_TEMPLATES = (
     "player/account_page.html",
     "success.html",
     "error.html",
-    "unbind_form.html",
     "loading.html",
     ROOT / "gateways/templates/liff_bootstrap.html",
 )

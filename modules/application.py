@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from flask import Flask, current_app, g, jsonify, request, session
+from flask import Flask, current_app, g, jsonify, redirect, request, session
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.exceptions import HTTPException
 
@@ -67,6 +67,9 @@ def browser_errors(response):
 
 def set_security_headers(response):
     """设置安全响应头。"""
+    if request.path.startswith(("/account/", "/linebot/settings", "/linebot/unbind", "/linebot/sega_bind")):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "same-origin"
     # 防止 XSS 攻击
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
@@ -105,7 +108,7 @@ def _configure_services():
     )
 
 
-def _register_routes(app, csrf):
+def _register_routes(app):
     """Preserve legacy endpoint names used by templates, url_for and CSRF checks."""
     app.add_url_rule('/static/admin-icon.png', view_func=public_files.admin_pwa_icon)
     app.add_url_rule('/sw.js', view_func=public_files.service_worker)
@@ -115,16 +118,20 @@ def _register_routes(app, csrf):
     )
     app.add_url_rule('/account/bind', view_func=account.website_segaid_bind, methods=['GET', 'POST'])
     app.add_url_rule('/account/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
-    app.add_url_rule('/account/unbind', view_func=account.website_unbind, methods=['GET', 'POST'])
-    app.add_url_rule('/linebot/sega_bind', view_func=account.website_segaid_bind, methods=['GET', 'POST'])
-    csrf.exempt(account.website_unbind)
-    app.add_url_rule('/linebot/unbind', view_func=account.website_unbind, methods=['GET', 'POST'])
-    app.add_url_rule('/linebot/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
-    csrf.exempt(settings.manage_import_tokens)
-    for prefix in ('account', 'linebot'):
-        app.add_url_rule(
-            f'/{prefix}/settings/import_tokens', view_func=settings.manage_import_tokens, methods=['POST', 'DELETE']
-        )
+    app.add_url_rule(
+        '/account/settings/import_tokens', view_func=settings.manage_import_tokens, methods=['POST', 'DELETE']
+    )
+
+    # Bookmarks and old chat messages can only open the current viewer's own page.
+    @app.get("/linebot/sega_bind")
+    def legacy_binding():
+        return redirect("/player/bind", 303)
+
+    @app.get("/linebot/settings")
+    @app.get("/linebot/unbind")
+    @app.get("/account/unbind")
+    def legacy_account_settings():
+        return redirect("/player/settings", 303)
 
 
 def create_app(import_name: str = "main") -> Flask:
@@ -152,7 +159,8 @@ def create_app(import_name: str = "main") -> Flask:
     register_web_i18n(app)
     csrf = CSRFProtect(app)
     # V3 OAuth is the only external application API. V2 import is upload-only.
-    for blueprint in (background_api, web_image_api, record_transfer_api):
+    app.register_blueprint(background_api)
+    for blueprint in (web_image_api, record_transfer_api):
         csrf.exempt(blueprint)
         app.register_blueprint(blueprint)
 
@@ -173,7 +181,7 @@ def create_app(import_name: str = "main") -> Flask:
 
     app.after_request(set_security_headers)
     app.after_request(browser_errors)
-    _register_routes(app, csrf)
+    _register_routes(app)
     from modules.clients.line.delivery import enabled
 
     if enabled():

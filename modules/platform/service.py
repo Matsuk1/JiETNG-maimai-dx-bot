@@ -2,9 +2,7 @@
 
 import asyncio
 import os
-from urllib.parse import urlencode
 
-from modules.bindtoken_manager import generate_settings_token
 from modules.catalog import noteshub
 from modules.config_loader import DOMAIN, read_dxdata
 from modules.maimai_sync import sync_maimai_user_data
@@ -25,13 +23,10 @@ def api_url():
     return (os.getenv("JIETNG_API_URL") or base_url()).rstrip("/")
 
 
-def action_url(p, kind):
-    data = get_user(p.uid) or {}
-    if kind == "settings":
-        if not can_open_settings(data):
-            raise Invalid("请先绑定游戏账号")
-        return "/account/settings?" + urlencode({"token": generate_settings_token(p.uid)})
-    return "/player/bind"
+def browser_profile():
+    """Only the authenticated browser determines the owner of account editors."""
+    aid = require_session()
+    return store.profile(aid) if aid else None
 
 
 def _name(p, data):

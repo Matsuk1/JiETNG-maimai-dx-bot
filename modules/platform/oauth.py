@@ -28,27 +28,22 @@ SCOPES = {
 VERIFY = re.compile(r"[a-zA-Z0-9._~-]{43,128}")
 
 
-def app_registration(owner, name, uri):
+def valid_redirect_uri(uri):
+    if not uri or len(uri) > 1024 or not uri.isascii() or not uri.isprintable():
+        return False
     try:
         u = urlsplit(uri)
         _ = u.port
-    except ValueError as exc:
-        raise Invalid("回调地址无效") from exc
-    if not (
-        name.strip()
-        and len(name) <= 70
-        and u.hostname
-        and len(uri) <= 1024
-        and (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")))
-        and not (
-            "@" in u.netloc
-            or "#" in uri
-            or "?" in uri
-            or not uri.isascii()
-            or "\\" in uri
-            or any(c.isspace() for c in uri)
-        )
-    ):
+    except ValueError:
+        return False
+    return bool(
+        u.scheme == "https" and u.hostname and "@" not in u.netloc
+        and not any(c in uri for c in ("#", "?", " ", "\\", "*"))
+    )
+
+
+def app_registration(owner, name, uri):
+    if not name.strip() or len(name) > 70 or not valid_redirect_uri(uri):
         raise Invalid("请填写应用名和完整的 HTTPS 回调地址，不含查询参数或片段")
     if not review.developer(owner):
         raise Invalid("请先申请成为开发者")
@@ -85,6 +80,7 @@ def authorize():
     if (
         any(len(params.getlist(k)) != 1 for k in params)
         or not app
+        or not valid_redirect_uri(app[1])
         or app[1] != params.get("redirect_uri")
         or not scopes
         or not set(scopes) <= SCOPES.keys()
@@ -167,13 +163,15 @@ def token():
     try:
         with database_cursor(write=True) as (_, cur):
             if f.get("grant_type") == "authorization_code":
+                if not valid_redirect_uri(f.get("redirect_uri")):
+                    return jsonify(error="invalid_grant"), 400
                 data = store.consume(cur, "oauth", f.get("code", ""))
                 verifier = f.get("code_verifier", "")
                 proof = (
                     base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
                 )
                 cur.execute(
-                    """SELECT l.epoch FROM game_profiles p JOIN player_logins l ON l.account_id=p.account_id
+                    """SELECT l.epoch,a.redirect_uri FROM game_profiles p JOIN player_logins l ON l.account_id=p.account_id
                       JOIN oauth_apps a ON a.client_id=%s WHERE p.profile_id=%s FOR UPDATE""",
                     (client, data["profile"]),
                 )
@@ -182,7 +180,7 @@ def token():
                     or data["redirect"] != f.get("redirect_uri")
                     or not VERIFY.fullmatch(verifier)
                     or not secrets.compare_digest(proof, data["challenge"])
-                    or cur.fetchone() != (data["epoch"],)
+                    or cur.fetchone() != (data["epoch"], data["redirect"])
                 ):
                     return jsonify(error="invalid_grant"), 400
                 return _issue(cur, client, data["profile"], data["scope"])

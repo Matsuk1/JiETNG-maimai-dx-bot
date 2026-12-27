@@ -1,6 +1,6 @@
 # JiETNG Player API v3
 
-<a href="/player/developer" target="_self">開発目的を記入して申請</a>し、管理者の承認後にアプリを登録して、クライアント ID とリダイレクト URI を用意します。リダイレクト URI は登録内容と完全一致させてください。HTTPS を使用し、クエリ、フラグメント、ワイルドカードは含めません。開発用の localhost では HTTP も利用できます。
+<a href="/player/developer" target="_self">開発目的を記入して申請</a>し、管理者の承認後にアプリを登録して、クライアント ID とリダイレクト URI を用意します。リダイレクト URI は登録内容と完全一致させてください。HTTPS を使用し、クエリ、フラグメント、ワイルドカードは含めません。
 
 読み取り専用アプリは審査不要です。`notices.vote`, `sync` または `records.write` には<a href="/player/developer" target="_self">書き込み権限の申請</a>が必要です。利用目的を記入してください。審査はアプリと権限ごとに行われ、承認後もプレイヤーの同意が必要です。
 

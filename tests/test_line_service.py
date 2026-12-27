@@ -246,7 +246,7 @@ def test_liff_only_exchanges_the_verified_identity(client, monkeypatch):
         line,
         "core",
         Mock(
-            return_value=Mock(status_code=200, json=lambda: {"redirect": "/linebot/settings?token=temporary"})
+            return_value=Mock(status_code=200, json=lambda: {"redirect": "/player/settings"})
         ),
     )
     verify = Mock(side_effect=ValueError("invalid"))
@@ -257,7 +257,7 @@ def test_liff_only_exchanges_the_verified_identity(client, monkeypatch):
     verify.side_effect = None
     verify.return_value = UID
     response = client.post("/linebot/liff/session", json=data)
-    assert response.json["redirect"] == "/linebot/settings?token=temporary"
+    assert response.json["redirect"] == "/player/settings"
     line.core.assert_called_once_with("channels/line/access", subject=UID, action="settings")
     assert response.headers["Cache-Control"] == "no-store"
     entry = client.get("/linebot/liff/?action=login")

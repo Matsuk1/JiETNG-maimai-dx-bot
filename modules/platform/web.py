@@ -160,7 +160,7 @@ def binding_entry():
 @web.get("/player/session")
 def browser_session():
     if service.require_session():
-        if request.args.get("form") in ("bind", "connect"):
+        if request.args.get("form") in ("bind", "connect", "settings"):
             return jsonify(signed_in=True,csrf=generate_csrf())
         return jsonify(signed_in=True)
     return jsonify(signed_in=False, csrf=generate_csrf())
@@ -429,8 +429,7 @@ def action():
             parent = "security"
         if op=="bind":
             return binding_form(p,parent)
-        entry = entry_keys(service.summary(p))[op]
-        return redirect(service.action_url(p, op) + f"&source=player&from_page={parent}&entry={entry}", 303)
+        return redirect(url_for("website_settings", from_page=parent if parent != "settings" else None), 303)
     elif op == "sync":
         service.sync(p)
     elif op == "disconnect":

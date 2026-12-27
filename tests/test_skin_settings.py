@@ -3,6 +3,7 @@
 import asyncio
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from flask import Flask
@@ -31,13 +32,12 @@ def settings_app(tmp_path, monkeypatch):
 
     monkeypatch.setattr("modules.accounts.account_id_for", lambda uid: "ac91a8bc-44b8-440e-9e79-68580363ef95")
 
-    monkeypatch.setattr(settings, "get_user_id_from_settings_token", lambda token: "user")
-    monkeypatch.setattr(settings, "user_exists", lambda uid: True)
+    monkeypatch.setattr(settings.service, "browser_profile", lambda: SimpleNamespace(id="profile", uid="user"))
     monkeypatch.setattr(settings, "get_user", lambda uid: user)
     monkeypatch.setattr(settings, "BG_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "edit_user_value", lambda uid, key, value: user.update({key: value}))
     monkeypatch.setattr(settings, "list_import_tokens", lambda uid: [])
-    app.add_url_rule('/linebot/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
+    app.add_url_rule('/account/settings', view_func=settings.website_settings, methods=['GET', 'POST'])
     return app, user
 
 
@@ -45,8 +45,9 @@ def test_settings_roundtrip_and_invalid_skin_fallback(tmp_path, monkeypatch):
     app, user = settings_app(tmp_path, monkeypatch)
     client = app.test_client()
     response = client.post(
-        '/linebot/settings?token=test',
+        '/account/settings',
         data=dict(
+            profile_id='profile',
             image_skin='glass',
             language='zh',
             bg_enabled_hidden='1',
@@ -58,7 +59,7 @@ def test_settings_roundtrip_and_invalid_skin_fallback(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert user['image_skin'] == 'glass'
     assert user['bg_files'] == ['sample.png'] and user['bg_blur'] == 12
-    html = client.get('/linebot/settings?token=test').get_data(as_text=True)
+    html = client.get('/account/settings').get_data(as_text=True)
     assert 'value="glass" data-uses-background="true" checked' in html
     assert 'id="import-token-create-btn"' in html
     assert 'portal-icon-action' in html
@@ -71,7 +72,7 @@ def test_settings_roundtrip_and_invalid_skin_fallback(tmp_path, monkeypatch):
     assert 'class="btn-danger import-token-revoke-btn portal-icon-action portal-icon-danger"' in html
     assert "copyBtn.textContent = t.importTokenCopy" not in html
     assert "el.textContent = pt.revokeBtn" not in html
-    client.post('/linebot/settings?token=test', data={'image_skin': '../../private'})
+    client.post('/account/settings', data={'profile_id': 'profile', 'image_skin': '../../private'})
     assert user['image_skin'] == 'origin'
 
 
@@ -151,7 +152,7 @@ def test_skin_translations_on_initial_load_without_interaction(tmp_path, monkeyp
             page = browser.new_page()
             page.route('**/*', lambda route: route.abort())
             user['language'] = language
-            html = client.get('/linebot/settings?token=test').get_data(as_text=True)
+            html = client.get('/account/settings').get_data(as_text=True)
             page.set_content(html, wait_until='domcontentloaded')
             # set_content uses about:blank and the request route intentionally blocks network access.
             for sheet in (
@@ -203,17 +204,18 @@ def test_skin_translations_on_initial_load_without_interaction(tmp_path, monkeyp
 
 
 def test_account_settings_navigation_uses_known_entries_and_parents(tmp_path, monkeypatch):
-    app, _ = settings_app(tmp_path, monkeypatch)
+    app, user = settings_app(tmp_path, monkeypatch)
     client = app.test_client()
-    for source, origin, entry, title, parent in [
-        ('player', 'profiles', 'imports', '管理导入', '/player/security'),
-        ('player', 'security', 'preferences', '偏好设置', '/player/security'),
-        ('player', '//example.org', 'connect', '设置', '/player/security'),
-        ('line', 'profiles', 'preferences', '设置', '/'),
+    for origin, entry, title, parent in [
+        ('profiles', 'preferences', '管理导入', '/player/settings'),
+        ('security', 'imports', '偏好设置', '/player/security'),
+        ('//example.org', 'connect', '偏好设置', '/player/settings'),
     ]:
+        if title == "偏好设置":
+            user.update(sega_id="test", sega_pwd="fixture", version="jp")
         html = client.get(
-            '/linebot/settings',
-            query_string=dict(token='test', source=source, from_page=origin, entry=entry),
+            '/account/settings',
+            query_string=dict(from_page=origin, entry=entry),
         ).get_data(as_text=True)
         assert f'<h1>{title}</h1>' in html
         assert f'class="go-back" href="{parent}"' in html
@@ -225,11 +227,11 @@ def test_score_access_keeps_existing_opt_out_and_can_be_changed(tmp_path, monkey
 
     app, user = settings_app(tmp_path, monkeypatch)
     client = app.test_client()
-    url = "/linebot/settings?token=test"
+    url = "/account/settings"
     user["allow_mention_score_query"] = False
     for enabled in (False, True, False):
         if enabled != user["allow_mention_score_query"]:
-            result = client.post(url, data={"allow_mention_score_query": "1"} if enabled else {})
+            result = client.post(url, data={"profile_id": "profile", "allow_mention_score_query": "1" if enabled else "0"})
             assert result.status_code == 200
         assert user["allow_mention_score_query"] is enabled
         page = html.fromstring(client.get(url).text)

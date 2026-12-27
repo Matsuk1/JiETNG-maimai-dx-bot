@@ -40,7 +40,12 @@ STRINGS = {
     "获取第一条成绩": ("取得第一筆成績", "最初のスコアを取得", "첫 기록 가져오기", "Read your first score"),
     "应用与权限": ("應用程式與權限", "アプリと権限", "앱 및 권한", "Apps and scopes"),
     "注册应用": ("註冊應用程式", "アプリ登録", "앱 등록", "Register an app"),
-    "开发者审核通过后创建应用。使用 HTTPS 回调，本机调试可用 http://localhost 或 http://127.0.0.1。回调不能含查询参数或片段。": ("開發者審核通過後建立應用程式。使用 HTTPS 回呼，本機測試可用 http://localhost 或 http://127.0.0.1。回呼不可含查詢參數或片段。", "開発者審査後にアプリを登録します。コールバックは HTTPS、本機では http://localhost または http://127.0.0.1 も使えます。クエリとフラグメントは指定できません。", "개발자 승인 후 앱을 만드세요. HTTPS 콜백을 사용하세요. 로컬에서는 http://localhost 또는 http://127.0.0.1 도 가능합니다. 쿼리와 프래그먼트는 제외하세요.", "After developer approval, register an HTTPS callback without a query or fragment. For local testing, HTTP is allowed on localhost and 127.0.0.1."),
+    "开发者审核通过后创建应用。回调地址仅支持 HTTPS，不能包含查询参数或片段。": (
+        "開發者審核通過後建立應用程式。回呼網址僅支援 HTTPS，不可包含查詢參數或片段。",
+        "開発者審査の承認後にアプリを登録します。コールバックにはクエリやフラグメントを含まない HTTPS の URL を指定してください。",
+        "개발자 승인 후 앱을 등록하세요. 콜백 주소는 HTTPS만 지원하며 쿼리 매개변수와 프래그먼트를 포함할 수 없습니다.",
+        "Register your app after developer approval. Redirect URIs must use HTTPS and contain no query string or fragment.",
+    ),
     "请求用户授权": ("請求使用者授權", "ユーザーに認可を求める", "사용자 승인 요청", "Request authorization"),
     "设置 CLIENT_ID 和 REDIRECT_URI。下面用 Python 生成授权链接，只申请 records。每次都要重新生成 state 和 verifier，保存在当前会话中。": ("設定 CLIENT_ID 和 REDIRECT_URI。用 Python 產生授權連結，只申請 records。每次都重新產生 state 和 verifier，保存在目前工作階段。", "CLIENT_ID と REDIRECT_URI を設定します。次の Python 例は records のみを要求します。毎回 state と verifier を生成し、セッションに保存します。", "CLIENT_ID와 REDIRECT_URI를 설정하세요. Python 예제에서는 records만 요청합니다. 매번 state와 verifier를 생성하고 세션에 보관하세요.", "Set CLIENT_ID and REDIRECT_URI. This Python example requests only records. Generate fresh state and verifier values and store them in the current session."),
     "验证回调": ("驗證回呼", "コールバックの検証", "콜백 확인", "Validate the callback"),
@@ -634,12 +639,6 @@ STRINGS = {
     '授权已撤销': ('已撤銷授權', '連携を解除しました', '권한을 철회했습니다', 'Access revoked'),
     '删除应用': ('刪除應用程式', 'アプリを削除', '앱 삭제', 'Delete app'),
     '授权时显示给玩家的名称': ('授權時顯示給玩家的名稱', '許可画面に表示する名前', '권한 요청 시 표시되는 이름', 'Name shown to players'),
-    '使用完整的 HTTPS 地址，不含参数或片段。本机调试可用 HTTP。': (
-        '請填入完整的 HTTPS 網址，不含參數或片段。本機測試可用 HTTP。',
-        'クエリやフラグメントを含まない HTTPS の URL を入力してください。ローカル開発では HTTP も使えます。',
-        '쿼리나 프래그먼트 없이 전체 HTTPS 주소를 입력하세요. 로컬 개발 시 HTTP도 가능합니다.',
-        'Use an HTTPS URL without a query or fragment. Local development also supports HTTP.',
-    ),
     '接入 OAuth': ('串接 OAuth', 'OAuth の設定手順', 'OAuth 연동', 'Set up OAuth'),
     '请求授权': ('請求授權', '認可リクエスト', '권한 요청', 'Request access'),
     '创建应用，复制 Client ID。每次授权生成新的 state 和 PKCE 验证码。': (
