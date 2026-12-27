@@ -204,7 +204,8 @@ def test_guide_has_direct_bot_links_for_visitors_and_players(monkeypatch):
                 assert result.status_code == 200
                 html = result.text
                 assert locale.translate("添加好友", lang) in html
-                assert "tool-note" not in html and "/more/privacy" in html
+                assert "tool-note" not in html and "/more/privacy" not in html
+                assert 'href="/player/privacy"' in html
                 section = html.split('class="guide-clients">', 1)[1].split("</div>", 1)[0]
                 assert re.findall(r'<a href="([^"]+)"', section) == [
                     "https://line.me/R/ti/p/@299bylay",
@@ -229,7 +230,8 @@ def test_privacy_notice_uses_the_player_shell_and_preserves_old_urls(monkeypatch
         monkeypatch.setattr(service, "require_session", lambda aid=aid: aid)
         for lang in locale.HTML:
             for suffix in ("", ".html", "/"):
-                result = client.get(f"/{lang}/more/privacy{suffix}")
+                result = client.get(f"/{lang}/more/privacy{suffix}", follow_redirects=True)
+                assert [(r.status_code, r.location) for r in result.history] == [(308, "/player/privacy")]
                 assert result.status_code == 200
                 html = result.text
                 assert notice(lang)["introduction"] in html and f'data-parent="/{lang}/guide/getting-started"' in html
@@ -238,4 +240,8 @@ def test_privacy_notice_uses_the_player_shell_and_preserves_old_urls(monkeypatch
                 assert 'data-section="guide"' in html and "unbind" not in html
             fragment = client.get("/player/privacy", headers={"X-JiETNG-Fragment": "page", "Accept-Language": lang})
             assert "<html" not in fragment.text and notice(lang)["introduction"] in fragment.text
-    assert notice("ja")["introduction"] in client.get("/more/privacy").text
+            client.get(f"/{lang}/guide/getting-started")
+            assert notice(lang)["introduction"] in client.get("/player/privacy").text
+    assert notice("ja")["introduction"] in client.get("/more/privacy", follow_redirects=True).text
+    client.get("/player/guide")
+    assert notice("zh")["introduction"] in client.get("/player/privacy").text

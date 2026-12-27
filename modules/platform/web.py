@@ -588,9 +588,10 @@ def openapi():
 @web.get("/more/privacy.html")
 @web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/more/privacy", strict_slashes=False)
 @web.get("/<any(zh,en,ja,'zh-tw',ko):lang>/more/privacy.html")
-def privacy(lang="ja"):
-    g.player_locale = lang
-    return portal("privacy")
+def legacy_privacy(lang="ja"):
+    # Keep the language of a shared link without changing the account preference.
+    session["privacy_lang"] = lang
+    return redirect(url_for("player.portal", page="privacy"), code=308)
 
 
 @web.get("/guide/commands")
@@ -629,8 +630,16 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
         from languages.privacy import notice
         from modules.platform.locale import current
 
+        if "privacy_lang" in session:
+            g.player_locale = session["privacy_lang"]
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title, policy=notice(current()))
+    if page == "guide":
+        # A localized guide can differ from the visitor's browser language.
+        if request.view_args.get("lang"):
+            session["privacy_lang"] = g.player_locale
+        else:
+            session.pop("privacy_lang", None)
     if page in ("guide", "bookmarklet"):
         return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
                                fragment=partial(), developer_title=developer_title)
@@ -852,4 +861,5 @@ def language():
     from modules.platform.locale import set_language
 
     set_language(request.form.get("language"))
+    session.pop("privacy_lang", None)
     return "", 204

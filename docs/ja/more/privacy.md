@@ -1,3 +1,3 @@
 # JiETNG
 
-[プライバシーポリシー](https://jietng.org/ja/more/privacy)
+[プライバシーポリシー](https://jietng.org/player/privacy)

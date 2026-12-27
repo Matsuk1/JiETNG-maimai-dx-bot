@@ -548,7 +548,7 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
   function tabFor(url) {
     let path = url.pathname
     if (path === "/") path = "/player/overview"
-    if (path === "/player/privacy" || /\/more\/privacy(?:\.html|\/)?$/.test(path)) return helpTab
+    if (path === "/player/privacy") return helpTab
     if (path === "/player/bookmarklet" || path === "/player/guide" || path.endsWith("/guide/getting-started") || path === "/bookmarklet" || /^\/(?:zh|zh-tw|en|ko|ja)\/bookmarklet$/.test(path)) return helpTab
     if (!playerLinks) return null
     if (path === "/player/apps") path = "/player/security"
