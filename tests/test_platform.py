@@ -1807,6 +1807,7 @@ def test_developer_is_a_separate_sidebar_destination(app, monkeypatch):
     def sidebar(path, selected, parent):
         doc = etree.HTML(c.get(path).text)
         menu = doc.xpath('//*[@id="desk-menu"]')[0]
+        assert menu.xpath('.//nav[@class="desk-extra"]/a/@data-section') == ["commands", "developer", "api"]
         assert "/player/apps" not in menu.xpath('.//a/@href')
         assert menu.xpath('.//a[@aria-current="page"]/@href') == [selected]
         assert doc.xpath('//a[@class="go-back" and not(@hidden)]/@href') == parent

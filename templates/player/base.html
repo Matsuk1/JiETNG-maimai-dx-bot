@@ -55,8 +55,8 @@
     </nav>
     {% endif %}
     <nav class="desk-extra">
-      {% if menu %}<a data-section="developer" href="/player/developer" {{'aria-current=page' if page=='developer'}}>{{glyph('lock')}}{{t(developer_title)}}</a>{% endif %}
       <a data-section="commands" href="/player/commands" {{'aria-current=page' if page=='commands'}}>{{glyph('commands')}}{{t('命令介绍')}}</a>
+      {% if menu %}<a data-section="developer" href="/player/developer" {{'aria-current=page' if page=='developer'}}>{{glyph('lock')}}{{t(developer_title)}}</a>{% endif %}
       <a data-section="api" href="/player/api" {{'aria-current=page' if page=='api'}}>{{glyph('code')}}{{t('API 文档')}}</a>
     </nav>
     {% if site_enabled %}<a class="desk-help" data-section="guide" {% if page in ('guide','bookmarklet','privacy') %}aria-current="page"{% endif %} href="/player/guide">{{glyph('help')}}{{t('使用指南')}}</a>{% endif %}
