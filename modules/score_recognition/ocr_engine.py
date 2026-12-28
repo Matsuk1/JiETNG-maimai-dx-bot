@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ for _flag in ("PADDLE_PDX_CPU_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"
 
 os.environ.setdefault("FLAGS_enable_pir_api", "0")
 OCR_MODEL_NAMES = ("PP-OCRv6_small_det", "PP-OCRv6_small_rec")
+DIGIT_MODEL_DIR = Path(__file__).resolve().parent / "judgement_digits"
 MAX_PREPARED_PIXELS = 40_000_000
 SUB_JUDGEMENT_COLUMN_OCR_SCALE = 5
 
@@ -101,6 +103,13 @@ def prepare_ocr_image_data(source_image: Image.Image, field: str) -> Image.Image
 
 class PaddleOcrEngine:
     def __init__(self, lang: str = "japan") -> None:
+        if sys.platform == "darwin":
+            # On macOS, loading Paddle first can break torchvision's native NMS
+            # operator used by the judgement detector during a warm start.
+            try:
+                import torchvision  # noqa: F401
+            except (ImportError, OSError, RuntimeError):
+                logger.warning("[Recognize] Could not preload torchvision", exc_info=True)
         try:
             from paddleocr import PaddleOCR
         except ImportError as exc:
@@ -116,6 +125,8 @@ class PaddleOcrEngine:
         }
         self.model_names = (detection_model, recognition_model)
         self._direct_recognition_error_logged = False
+        self._digit_recognizer = None
+        self._digit_unavailable = False
         detection_max_side = int(os.getenv("JIETNG_OCR_DET_MAX_SIDE", "1280"))
         if detection_max_side < 32:
             raise ValueError("JIETNG_OCR_DET_MAX_SIDE must be at least 32")
@@ -157,14 +168,42 @@ class PaddleOcrEngine:
             )
             raise RuntimeError(f"OCR failed for {source_name}: {exc}") from exc
 
+    def read_digit_cells(self, images: list[Image.Image]) -> list[dict[str, Any]] | None:
+        """Only for numeric cabinet cells cut by the 40-point model."""
+        if not images:
+            return []
+        if self._digit_unavailable:
+            return self.read_cropped_lines(images)
+        try:
+            if self._digit_recognizer is None:
+                from paddleocr import TextRecognition
+
+                # Never substitute a downloaded general recognizer for the
+                # bundled 11-class CTC weights. The engine owns this predictor.
+                for name in ("inference.json", "inference.pdiparams", "inference.yml"):
+                    if not (DIGIT_MODEL_DIR / name).is_file():
+                        raise FileNotFoundError(DIGIT_MODEL_DIR / name)
+                self._digit_recognizer = TextRecognition(
+                    model_name=OCR_MODEL_NAMES[1],
+                    model_dir=str(DIGIT_MODEL_DIR),
+                    enable_mkldnn=OCR_ENABLE_MKLDNN,
+                    cpu_threads=OCR_CPU_THREADS,
+                )
+                logger.info("[Recognize] Loaded cabinet digit model from %s", DIGIT_MODEL_DIR)
+            return self._predict_lines(self._digit_recognizer, images)
+        except Exception as exc:
+            # Do not repeat a failed model load for every cell or request.
+            # A bad input batch alone must not disable future digit recognition.
+            self._digit_unavailable = self._digit_recognizer is None
+            logger.warning("[Recognize] Digit OCR unavailable, using general OCR: %s", exc)
+            return self.read_cropped_lines(images)
+
     def read_cropped_lines(
         self,
         images: list[Image.Image],
     ) -> list[dict[str, Any]] | None:
         """Run recognition directly when text bounds are already known."""
         try:
-            import numpy as np
-
             pipeline = getattr(self.ocr, "paddlex_pipeline", None)
             recognizer = None
             visited: set[int] = set()
@@ -176,12 +215,7 @@ class PaddleOcrEngine:
                 pipeline = getattr(pipeline, "_pipeline", None)
             if recognizer is None:
                 raise AttributeError("PaddleOCR text recognition model is unavailable")
-            outputs = list(
-                recognizer.predict(
-                    [np.asarray(image if image.mode == "RGB" else image.convert("RGB")) for image in images],
-                    batch_size=len(images),
-                )
-            )
+            return self._predict_lines(recognizer, images)
         except Exception as exc:
             if not self._direct_recognition_error_logged:
                 logger.warning(
@@ -191,6 +225,13 @@ class PaddleOcrEngine:
                 self._direct_recognition_error_logged = True
             return None
 
+    @staticmethod
+    def _predict_lines(recognizer: Any, images: list[Image.Image]) -> list[dict[str, Any]]:
+        # The digit checkpoint was evaluated with RGB inputs in this order.
+        outputs = recognizer.predict(
+            [np.asarray(image if image.mode == "RGB" else image.convert("RGB")) for image in images],
+            batch_size=len(images),
+        )
         results: list[dict[str, Any]] = []
         for output in outputs:
             payload = getattr(output, "json", None)
@@ -198,12 +239,14 @@ class PaddleOcrEngine:
                 payload = payload()
             if isinstance(payload, dict):
                 payload = payload.get("res", payload)
-            if not isinstance(payload, dict):
-                return None
+            if not isinstance(payload, dict) or "rec_text" not in payload:
+                raise ValueError("Invalid cropped OCR result")
             results.append(
                 {
                     "text": str(payload.get("rec_text", "")),
                     "score": float(payload.get("rec_score", 0.0)),
                 }
             )
-        return results if len(results) == len(images) else None
+        if len(results) != len(images):
+            raise ValueError("Cropped OCR result count does not match the input batch")
+        return results

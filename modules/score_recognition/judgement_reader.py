@@ -371,20 +371,65 @@ def recognize_judgement_cells_raw(
             crops.append(image.crop((cell_left, cell_top, cell_right, cell_bottom)))
             slots.append((row_name, column_name))
 
-    items = engine.read_cropped_lines(crops)
+    return _recognize_cell_batch(crops, slots, engine)
+
+
+def _recognize_cell_batch(
+    crops: list[Image.Image],
+    slots: list[tuple[str, str]],
+    engine: PaddleOcrEngine,
+    *,
+    pose_cells: bool = False,
+) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, float]]] | None:
+    """Use the resident Paddle recognizer once for the known cell bounds."""
+    if not crops:
+        return None
+    items = engine.read_digit_cells(crops) if pose_cells else engine.read_cropped_lines(crops)
     if items is None:
         return None
 
-    result: dict[str, dict[str, int]] = {row_name: {} for row_name in row_names}
-    confidences: dict[str, dict[str, float]] = {row_name: {} for row_name in row_names}
+    result: dict[str, dict[str, int]] = {}
+    confidences: dict[str, dict[str, float]] = {}
     for (row_name, column_name), item in zip(slots, items, strict=False):
         value = parse_column_int(str(item.get("text", "")))
         score = float(item.get("score", 0.0) or 0.0)
         if value is None or score < 0.90:
             continue
-        result[row_name][column_name] = value
-        confidences[row_name][column_name] = score
+        result.setdefault(row_name, {})[column_name] = value
+        confidences.setdefault(row_name, {})[column_name] = score
     return result, confidences
+
+
+def recognize_pose_cells(
+    cells: dict[tuple[str, str], Image.Image],
+    engine: PaddleOcrEngine,
+) -> tuple[dict, dict]:
+    """Use the digit model for the raw grid and for uncertain-cell retries."""
+    batch = _recognize_cell_batch(list(cells.values()), list(cells), engine, pose_cells=True)
+    if not batch:
+        return {}, {}
+    values, scores = batch
+    retry = {}
+    for (row, column), cell in cells.items():
+        if column in values.get(row, {}):
+            continue
+        if column == "good":
+            # On green counts, suppress neutral glare by isolating green chroma.
+            import numpy as np
+
+            r, g, b = np.asarray(cell, dtype=np.float32).transpose(2, 0, 1)
+            ink = np.clip((g - (r + b) / 2) * 3, 0, 255)
+            if ink.max() >= 60:
+                retry[row, column] = Image.fromarray(255 - ink.astype(np.uint8)).convert("RGB")
+                continue
+        retry[row, column] = ImageOps.autocontrast(cell.getchannel("B"), cutoff=1).convert("RGB")
+    if retry:
+        extra = _recognize_cell_batch(list(retry.values()), list(retry), engine, pose_cells=True)
+        if extra:
+            for row, counts in extra[0].items():
+                values.setdefault(row, {}).update(counts)
+                scores.setdefault(row, {}).update(extra[1][row])
+    return values, scores
 
 
 def recognize_judgement_from_table(
@@ -493,6 +538,7 @@ def recognize_judgement_by_columns(
     layout_hint: str | None = None,
     confidence_out: dict[str, dict[str, float]] | None = None,
     target_rows: Iterable[str] | None = None,
+    target_cells: set[tuple[str, str]] | None = None,
 ) -> dict[str, dict[str, int]] | None:
     if isinstance(table_image_source, Image.Image):
         image = table_image_source.convert("RGB")
@@ -586,6 +632,8 @@ def recognize_judgement_by_columns(
     confidences: dict[str, dict[str, float]] = {row_name: {} for row_name in row_names}
 
     for index, column_name in enumerate(column_names):
+        if target_cells is not None and not any(c == column_name for _, c in target_cells):
+            continue
         pad_x = max(5, int(width * 0.004))
         left = max(0, col_bounds[index] + pad_x)
         right = min(width, col_bounds[index + 1] - pad_x)
@@ -662,6 +710,8 @@ def recognize_judgement_by_columns(
         cell_top = max(0, int(round(center_y - row_gap * 0.32)))
         cell_bottom = min(height, int(round(center_y + row_gap * 0.32)))
         for index, column_name in enumerate(column_names):
+            if target_cells is not None and (row_name, column_name) not in target_cells:
+                continue
             # MISS is especially prone to reading the hollow "0" as "8" when
             # OCR sees the whole column. Missing values are also rescanned as
             # isolated cells so small colored digits are not silently zeroed.
@@ -763,8 +813,17 @@ def recognize_judgement_by_columns(
                 confidences[row_name].setdefault(column_name, 0.0)
 
     for row_name in tuple(result):
+        if target_cells is not None and not all((row_name, c) in target_cells for c in column_names):
+            # A partial retry can legitimately return a lone zero. A complete
+            # retry still needs the original empty-row and spurious GOOD filters.
+            result[row_name] = {
+                column: value
+                for column, value in result[row_name].items()
+                if (row_name, column) in target_cells and confidences[row_name].get(column, 0) > 0
+            }
+            continue
         values = result[row_name]
-        if (
+        if not any(values.values()) or (
             values.get("critical_perfect", 0) == 0
             and values.get("perfect", 0) == 0
             and values.get("great", 0) == 0
@@ -773,12 +832,7 @@ def recognize_judgement_by_columns(
         ):
             del result[row_name]
 
-    result = {
-        row: values
-        for row, values in result.items()
-        if row in target_row_set
-        if values and any(int(value or 0) != 0 for value in values.values())
-    }
+    result = {row: values for row, values in result.items() if row in target_row_set and values}
     if confidence_out is not None:
         confidence_out.clear()
         confidence_out.update(

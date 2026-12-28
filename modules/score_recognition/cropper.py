@@ -41,6 +41,7 @@ from modules.score_recognition.photo_fields import (
     main_screen_model_field_boxes,
     relative_box,
 )
+from modules.score_recognition.pose_grid import MIN_VISIBILITY
 
 _CROPPER_MODEL = None
 _CROPPER_MODEL_UNAVAILABLE = False
@@ -48,7 +49,7 @@ _MAIN_SCREEN_MODEL = None
 _MAIN_SCREEN_MODEL_UNAVAILABLE = False
 _MODEL_LOCK = threading.Lock()
 _MODELS_LAST_USED = 0.0
-CROPPER_IDLE_SECONDS = max(0, float(os.getenv("JIETNG_CROPPER_IDLE_SECONDS", "300")))
+CROPPER_IDLE_SECONDS = max(0, float(os.getenv("JIETNG_CROPPER_IDLE_SECONDS", "0")))
 
 PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE = max(
     0.0,
@@ -57,13 +58,15 @@ PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE = max(
 
 PHOTO_CROP_STRONG_KEYPOINT_CONFIDENCE = 0.85
 PHOTO_CROP_TOP_EDGE_MARGIN_RATIO = 0.02
+_TABLE_PREDICT_OPTIONS = {"rect": False, "max_det": 1, "device": "cpu"}
 
 
 def _warm_cropper_predictor(loader) -> None:
     model = loader()
     if model is None:
         raise RuntimeError('YOLO cropper model is unavailable')
-    model.predict(np.zeros((640, 640, 3), dtype=np.uint8), imgsz=640, conf=0.15, verbose=False)
+    options = _TABLE_PREDICT_OPTIONS if loader is _load_cropper_model else {}
+    model.predict(np.zeros((640, 640, 3), dtype=np.uint8), imgsz=640, conf=0.15, verbose=False, **options)
 
 
 def warm_cropper_models() -> None:
@@ -85,20 +88,24 @@ def warm_cropper_models() -> None:
             _MODELS_LAST_USED = time.monotonic()
 
 
-def cleanup_cropper_memory() -> bool:
-    """Recycle only previously loaded YOLO models and immediately rebuild them."""
+def cleanup_cropper_memory(*, pressure: bool = False) -> bool:
+    """Under pressure drop references only. The caller collects all models together."""
     global _CROPPER_MODEL, _MAIN_SCREEN_MODEL, _MODELS_LAST_USED
     global _CROPPER_MODEL_UNAVAILABLE, _MAIN_SCREEN_MODEL_UNAVAILABLE
-    if CROPPER_IDLE_SECONDS <= 0 or not _MODEL_LOCK.acquire(blocking=False):
+    if not pressure and CROPPER_IDLE_SECONDS <= 0:
+        return False
+    if not _MODEL_LOCK.acquire(blocking=False):
         return False
     try:
-        if time.monotonic() - _MODELS_LAST_USED < CROPPER_IDLE_SECONDS:
+        if not pressure and time.monotonic() - _MODELS_LAST_USED < CROPPER_IDLE_SECONDS:
             return False
         if _CROPPER_MODEL is None and _MAIN_SCREEN_MODEL is None:
             return False
         reload_cropper = _CROPPER_MODEL is not None
         reload_main = _MAIN_SCREEN_MODEL is not None
         _CROPPER_MODEL = _MAIN_SCREEN_MODEL = None
+        if pressure:
+            return True
         gc.collect()
         try:
             failed = False
@@ -181,7 +188,7 @@ def _load_main_screen_model():
     return _MAIN_SCREEN_MODEL
 
 
-def _predict_keypoints(loader, image):
+def _predict_keypoints(loader, image, **options):
     """Keep weights warm without retaining a photo through the last YOLO batch."""
     global _MODELS_LAST_USED
     with _MODEL_LOCK:
@@ -190,7 +197,7 @@ def _predict_keypoints(loader, image):
             model = loader()
             if model is None:
                 return None
-            prediction = model.predict(image, imgsz=640, conf=0.15, verbose=False)[0]
+            prediction = model.predict(image, imgsz=640, conf=0.15, verbose=False, **options)[0]
             return getattr(prediction, "keypoints", None)
         except Exception:
             logging.getLogger(__name__).debug("Pose prediction unavailable", exc_info=True)
@@ -286,63 +293,70 @@ def _warp_main_screen_quad(image: Image.Image, points: np.ndarray) -> Image.Imag
     )
 
 
-def _cropper_pose_table(image: Image.Image) -> tuple[Box | None, Image.Image | None]:
-    keypoints = _predict_keypoints(_load_cropper_model, image)
-    confidence_tensor = getattr(keypoints, "conf", None)
-    height = image.height
-    candidates: list[tuple[float, Box, np.ndarray]] = []
-    saw_low_confidence_candidate = False
-    for index, points, box, aspect in _pose_candidates(keypoints, image.size):
-        center_y_ratio = ((box.top + box.bottom) / 2) / max(1, height)
-        if center_y_ratio > 0.42 or aspect < 1.45:
-            continue
-
-        if confidence_tensor is not None:
-            point_confidences = np.asarray(
-                confidence_tensor[index].cpu(),
-                dtype=np.float32,
-            ).reshape(-1)
-            confidences_are_valid = len(point_confidences) == 4 and np.isfinite(point_confidences).all()
-            has_low_confidence_point = (
-                not confidences_are_valid
-                or float(point_confidences.min()) < PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE
-            )
-            clipped_top_edge = False
-            if confidences_are_valid and has_low_confidence_point:
-                low_indices = np.flatnonzero(point_confidences < PHOTO_CROP_MIN_KEYPOINT_CONFIDENCE)
-                top_edge_limit = height * PHOTO_CROP_TOP_EDGE_MARGIN_RATIO
-                clipped_top_edge = (
-                    len(low_indices) > 0
-                    and set(low_indices.tolist()).issubset({0, 1})
-                    and bool(np.all(points[low_indices, 1] <= top_edge_limit))
-                    and bool(np.all(point_confidences[2:] >= PHOTO_CROP_STRONG_KEYPOINT_CONFIDENCE))
-                )
-            if has_low_confidence_point and not clipped_top_edge:
-                saw_low_confidence_candidate = True
-                continue
-            confidence = float(point_confidences.mean())
-        else:
-            confidence = 0.5
-
-        score = confidence * 10.0 + (1.0 - abs(center_y_ratio - 0.14)) + min(aspect, 4.0) * 0.25
-        candidates.append((score, box, points))
-
-    for _, box, points in sorted(candidates, key=lambda item: item[0], reverse=True):
-        warped = _warp_quad(image, points)
-        if warped is not None:
-            return box, warped
-    if saw_low_confidence_candidate:
-        raise LowConfidencePhotoCropError("judgement-table keypoint confidence is too low")
-    return None, None
-
-
 def detect_sub_judgement_table_with_cropper_model(
     image: Image.Image,
-) -> tuple[Box | None, Box | None, str, Image.Image | None]:
-    table_box, table_image = _cropper_pose_table(image)
-    if table_box is None or table_image is None:
-        return None, None, "cropper_pt_missing", None
-    return table_box, table_box, "cropper_pt_pose_warp", table_image
+) -> tuple[Box | None, np.ndarray | None, str, Image.Image | None]:
+    """Retain the original grid coordinates alongside the rectified table for fallback OCR."""
+    keypoints = _predict_keypoints(_load_cropper_model, image, **_TABLE_PREDICT_OPTIONS)
+    missing = (None, None, "cropper_pt_missing", None)
+    xy = getattr(keypoints, "xy", None)
+    if xy is None or not len(xy):
+        return missing
+    # max_det=1. The first four points are the frame; the remaining 36
+    # intersections use the original photo coordinates, not the warped crop.
+    xy = np.asarray(xy[0].cpu(), dtype=np.float32)
+    if xy.shape not in ((4, 2), (40, 2)) or not np.isfinite(xy[:4]).all():
+        return missing
+    if getattr(keypoints, "conf", None) is None:
+        return missing
+    confidence = np.asarray(keypoints.conf[0].cpu(), dtype=np.float32).reshape(-1)
+    if len(confidence) != len(xy) or not np.isfinite(confidence[:4]).all():
+        return missing
+    points = xy[:4]
+    grid = None
+    if len(xy) == 40:
+        grid = np.column_stack((xy[4:], confidence[4:])).reshape(6, 6, 3)
+        grid[~np.isfinite(grid).all(axis=2)] = 0
+
+    low = confidence[:4] <= MIN_VISIBILITY
+    if low.any():
+        top_margin = image.height * PHOTO_CROP_TOP_EDGE_MARGIN_RATIO
+        clipped_top = not low[2:].any() and np.all(points[low, 1] <= top_margin)
+        numeric = _numeric_envelope(grid, clipped_top)
+        if numeric is not None:
+            points = numeric
+        elif not (clipped_top and np.all(confidence[2:4] >= PHOTO_CROP_STRONG_KEYPOINT_CONFIDENCE)):
+            raise LowConfidencePhotoCropError("judgement-table keypoint confidence is too low")
+
+    box = _box_from_quad(points, image.width, image.height)
+    center_y_ratio = (box.top + box.bottom) / (2 * image.height)
+    if box.height <= 0 or center_y_ratio > 0.42 or box.width / box.height < 1.45:
+        return missing
+    warped = _warp_quad(image, points)
+    if warped is None:
+        return missing
+    return box, grid, "cropper_pt_pose_warp", warped
+
+
+def _numeric_envelope(grid, clipped_top):
+    if grid is None:
+        return None
+    visible = grid[:, :, 2] > MIN_VISIBILITY
+    if not visible.all() and not clipped_top:
+        return None
+    borders = np.flatnonzero(visible[:, 0] & visible[:, -1])
+    if len(borders) < 2 or not _has_visible_grid(grid):
+        return None
+    first, last = borders[0], borders[-1]
+    return grid[[first, first, last, last], [0, -1, -1, 0], :2]
+
+
+def _has_visible_grid(grid):
+    if grid is None:
+        return False
+    visible = grid[:, :, 2] > MIN_VISIBILITY
+    pairs = visible[:, :-1] & visible[:, 1:]
+    return bool((pairs[:-1] & pairs[1:]).any())
 
 
 def enhance_judgement_table_for_ocr(image: Image.Image) -> Image.Image:
@@ -437,10 +451,11 @@ def crop_result_fields_in_memory(
     main_screen_only = image.height <= image.width * 1.16
     sub_judgement_table = None
     sub_judgement_image = None
+    grid = None
     sub_judgement_detector = "blue_grid"
     if not main_screen_only:
         try:
-            candidate, _, detector, warped_table = detect_sub_judgement_table_with_cropper_model(image)
+            candidate, grid, detector, warped_table = detect_sub_judgement_table_with_cropper_model(image)
         except LowConfidencePhotoCropError:
             logging.getLogger(__name__).info(
                 "[Recognize] Judgement-table crop confidence too low; switching directly to DX NET"
@@ -448,7 +463,7 @@ def crop_result_fields_in_memory(
             if debug_images is not None:
                 debug_images["screen"] = image.copy()
             return _dxnet_fields_in_memory(image)
-        if is_complete_sub_judgement_table(candidate):
+        if is_complete_sub_judgement_table(candidate) or _has_visible_grid(grid):
             sub_judgement_table = candidate
             sub_judgement_image = warped_table
             sub_judgement_detector = detector
@@ -528,6 +543,9 @@ def crop_result_fields_in_memory(
             debug_images["main_screen_rectified"] = main_screen_image.copy()
         if sub_judgement_table is not None:
             debug_images["sub_screen"] = image.crop(sub_judgement_table.to_tuple())
+
+    if sub_judgement_image is not None and grid is not None:
+        fields["sub_judgement_table"]["grid_points"] = grid.tolist()
 
     return {
         "main_screen": {

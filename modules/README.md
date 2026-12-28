@@ -125,21 +125,25 @@ successful optimization. Run during a quiet period: this loads another OCR
 engine alongside the service.
 
 
-## 空闲内存回收
+## 模型常驻与内存回收
 
-服务启动时预热主 OCR、两套 YOLO 和 Playwright。YOLO 执行一次空白图片推理，Playwright 在自己的渲染线程执行一次微型截图，使模型预测器、浏览器和页面在接收业务任务前就绪。
+服务启动时默认预热主 OCR、机台判定数字识别、两套 YOLO 裁切模型和 Playwright。识别模型由同一个服务进程复用。整组模型的默认回收条件是可用内存低于 768 MiB。进程 RSS 包含网站、曲库和其他缓存，默认仅用于观测。
 
-以下组件默认空闲 300 秒后回收，并立即重建已加载的组件，无需等待下一次请求。重建完成后重新计时；启动失败、未加载的组件由后续请求按需重试。设置对应环境变量为 `0` 可关闭空闲回收；修改后重启服务生效。
+每次识别结束并关闭图片后检查一次内存，后台每 120 秒也检查一次。取主机可用内存与 Docker 容器剩余额度的较小值。容器设置了上限时，将非活跃文件缓存计入可回收空间。无法读取任何指标时跳过压力回收。
 
-| 环境变量 | 回收内容 |
-| --- | --- |
-| `JIETNG_OCR_IDLE_SECONDS` | 释放主 OCR 引擎引用、执行垃圾回收并立即重建 |
-| `JIETNG_CROPPER_IDLE_SECONDS` | 释放已加载的 YOLO 裁切模型引用、执行垃圾回收并立即重新加载，包含裁切预览使用的模型 |
-| `JIETNG_RENDERER_IDLE_SECONDS` | 在渲染线程内关闭 Chromium 和 Playwright、清空 Base64 素材缓存并立即重建浏览器与页面 |
+内存紧张时释放已加载的 PaddleOCR 和 YOLO 引用，执行一次垃圾回收，后续请求按需加载。后台清理跳过正在执行的识别和裁切。底层推理库可能保留已分配的内存，进程 RSS 不一定立即下降。
 
-OCR/YOLO 由现有 120 秒周期清理触发，因此通常在空闲 300–420 秒后回收；模型锁被占用时跳过。Playwright 在渲染队列等待超时后自行回收，正在执行的渲染不会中断。识别或渲染失败也会更新空闲计时。渲染线程等待期间不保留上一次任务的 HTML 和截图 Future。
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `JIETNG_OCR_MIN_AVAILABLE_MB` | 768 | 可用内存保护阈值，单位为 MiB |
+| `JIETNG_OCR_ENGINE_MAX_REQUESTS` | 0 | 达到指定识别次数后释放 PaddleOCR |
+| `JIETNG_OCR_ENGINE_MAX_RSS_MB` | 0 | 识别结束时按进程 RSS 释放 PaddleOCR |
+| `JIETNG_OCR_ENGINE_IDLE_RESET_RSS_MB` | 0 | 后台检查时按进程 RSS 释放 PaddleOCR |
+| `JIETNG_OCR_IDLE_SECONDS` | 0 | 内存充足时定期重建空闲的主 OCR 引擎 |
+| `JIETNG_CROPPER_IDLE_SECONDS` | 0 | 内存充足时定期重建已加载的空闲 YOLO 模型 |
+| `JIETNG_RENDERER_IDLE_SECONDS` | 300，平台部署为 1800 | 在渲染线程内回收并重建空闲的 Playwright 浏览器 |
 
-主 OCR/YOLO 的 Python 引用释放不保证底层推理库立即归还全部 RSS；浏览器进程退出会释放其进程资源。重建期间到达的请求会等待对应组件锁或渲染队列；重建失败会记录日志，并由后续请求重试。重建会恢复模型和浏览器的基础内存占用。
+各项设为 `0` 可关闭该项。升级时同步更新 Compose 配置，移除旧的 `JIETNG_OCR_ENGINE_IDLE_RESET_RSS_MB=1800`，重新创建核心容器后生效。可通过 `OCR memory` 日志查看可用内存与连续请求计数，通过 `OCR engine reset` 查看回收原因和释放的模型。
 
 ## OCR 检测尺寸与日志
 

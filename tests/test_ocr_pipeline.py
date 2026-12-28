@@ -175,7 +175,8 @@ class EngineFailureTests(unittest.TestCase):
             }
         ]
         with (
-            patch.dict(sys.modules, paddleocr=SimpleNamespace(PaddleOCR=factory)),
+            # Do not unload freshly imported native Torch modules when patch.dict restores sys.modules.
+            patch.dict(sys.modules, paddleocr=SimpleNamespace(PaddleOCR=factory), torchvision=SimpleNamespace()),
             patch.dict('os.environ', JIETNG_OCR_DET_MAX_SIDE='1280'),
         ):
             engine = PaddleOcrEngine()
@@ -226,7 +227,7 @@ class CpuRuntimeTests(unittest.TestCase):
 
         factory = Mock()
         with (
-            patch.dict(sys.modules, paddleocr=SimpleNamespace(PaddleOCR=factory)),
+            patch.dict(sys.modules, paddleocr=SimpleNamespace(PaddleOCR=factory), torchvision=SimpleNamespace()),
             patch.object(ocr, 'OCR_CPU_THREADS', 8),
             patch.object(ocr, 'OCR_ENABLE_MKLDNN', True),
         ):

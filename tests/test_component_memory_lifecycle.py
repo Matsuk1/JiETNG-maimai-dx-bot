@@ -1,4 +1,4 @@
-"""Idle cleanup must preserve active work and immediately rebuild loaded components."""
+"""Model residency, pressure relief and opt-in idle refresh."""
 
 import threading
 import unittest
@@ -51,6 +51,7 @@ class ModelIdleTests(unittest.TestCase):
             stack.enter_context(patch.object(recognizer, '_OCR_LAST_USED', 100))
             stack.enter_context(patch.object(recognizer, 'OCR_IDLE_SECONDS', 300))
             stack.enter_context(patch.object(recognizer, '_process_rss_mb', return_value=100))
+            stack.enter_context(patch.object(recognizer, '_available_memory_mb', return_value=2400))
             clock = stack.enter_context(patch.object(recognizer.time, 'monotonic', return_value=399))
             # Don't touch other components' live state in this unit test.
             stack.enter_context(patch.object(recognizer.sys, 'modules', {}))
@@ -107,6 +108,8 @@ class StartupWarmupTests(unittest.TestCase):
             recognizer.initialize_score_recognizer()
             engine.return_value.read.assert_called_once()
             assert engine.return_value.read.call_args.args[0].size == (320, 80)
+            engine.return_value.read_digit_cells.assert_called_once()
+            assert engine.return_value.read_digit_cells.call_args.args[0][0].size == (96, 32)
 
     def test_yolo_warmup_initializes_both_predictors(self):
         from modules.score_recognition import cropper

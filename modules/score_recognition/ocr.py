@@ -23,6 +23,7 @@ from modules.score_recognition.judgement_reader import (
     FULL_TABLE_MIN_CONFIDENCE,
     recognize_judgement_by_columns,
     recognize_judgement_from_table,
+    recognize_pose_cells,
 )
 from modules.score_recognition.ocr_engine import PaddleOcrEngine, prepare_ocr_image_data
 from modules.score_recognition.ocr_text import (
@@ -34,6 +35,7 @@ from modules.score_recognition.ocr_text import (
     parse_sub_judgement,
     parse_sub_judgement_items,
 )
+from modules.score_recognition.pose_grid import clipped_rows, crop_grid_cells
 from shared.score_rules import JUDGEMENT_ROWS as JUDGEMENT_ROW_NAMES
 from shared.score_rules import JUDGEMENT_VALUES as JUDGEMENT_VALUE_NAMES
 
@@ -68,6 +70,105 @@ def parse_result(fields: dict[str, dict[str, Any]]) -> dict[str, Any]:
         parsed["sub_judgement_confidence"] = sub_judgement_field.get("column_confidences")
     parsed["raw"] = raw
     return parsed
+
+
+def _read_judgements(source, field_meta, engine, debug_input):
+    points = field_meta.get("grid_points")
+    if points is None or field_meta.get("layout_hint") == "dxnet":
+        return _table_ocr(field_meta, engine, debug_input)
+
+    # A cropped-off row has no pixels to retry. A five-row OCR pass would read
+    # the first visible row twice or move it to the wrong judgement type.
+    clipped = clipped_rows(points)
+    try:
+        cells = crop_grid_cells(source, points)
+        values, scores = recognize_pose_cells(cells, engine)
+    except Exception:
+        logger.exception("[Recognize] Grid OCR failed, retrying with table OCR")
+        values, scores = {}, {}
+    missing = tuple(
+        row for row in JUDGEMENT_ROW_NAMES
+        if row not in clipped and len(values.get(row, {})) < len(JUDGEMENT_VALUE_NAMES)
+    )
+    if not missing:
+        return values, scores, "paddle_grid", False
+
+    try:
+        fallback, confidences, backend, retried = _table_ocr(
+            field_meta, engine, debug_input, retry_rows=missing, grid_values=values
+        )
+    except Exception:
+        if not values:
+            raise
+        logger.exception("[Recognize] Table retry failed, retaining visible grid cells")
+        return values, scores, "paddle_grid", False
+    for row in missing:
+        for column, value in (fallback or {}).get(row, {}).items():
+            confidence = confidences.get(row, {}).get(column, 0.0)
+            # The legacy reader uses zero with zero confidence as a placeholder.
+            if column not in values.get(row, {}) and confidence > 0:
+                values.setdefault(row, {})[column] = value
+                scores.setdefault(row, {})[column] = confidence
+    return values, scores, "paddle_grid+" + backend, retried
+
+
+def _table_ocr(field_meta, engine, debug_input, *, retry_rows=JUDGEMENT_ROW_NAMES, grid_values=None):
+    table_image = field_meta["image"]
+    field = "sub_judgement_table"
+    column_confidences: dict[str, dict[str, float]] = {}
+    table_confidences: dict[str, dict[str, float]] = {}
+    table_values = recognize_judgement_from_table(
+        table_image,
+        engine,
+        layout_hint=field_meta.get("layout_hint"),
+        confidence_out=table_confidences,
+    )
+    pending = {
+        (row, column)
+        for row in retry_rows
+        for column in JUDGEMENT_VALUE_NAMES
+        if column not in (grid_values or {}).get(row, {})
+        and (
+            column not in (table_values or {}).get(row, {})
+            or table_confidences.get(row, {}).get(column, 0.0) < FULL_TABLE_MIN_CONFIDENCE
+        )
+    }
+    missing_rows = tuple(row for row in retry_rows if any(r == row for r, _ in pending))
+    column_values = None
+    table_backend = "full_table_ocr"
+    if missing_rows:
+        table_backend = "full_table_with_column_retry"
+        fallback_image = table_image
+        if field_meta.get("layout_hint") not in FIXED_TABLE_LAYOUT_HINTS:
+            fallback_image = prepare_ocr_image_data(table_image, field)
+        if debug_input:
+            fallback_image.save(debug_input / f"{field}.png")
+        column_values = recognize_judgement_by_columns(
+            fallback_image,
+            debug_input / "sub_judgement_columns" if debug_input else None,
+            engine,
+            layout_hint=field_meta.get("layout_hint"),
+            confidence_out=column_confidences,
+            target_rows=missing_rows,
+            target_cells=pending if grid_values is not None else None,
+        )
+    column_values = column_values or {}
+    for row_name, row_values in (table_values or {}).items():
+        target_values = column_values.setdefault(row_name, {})
+        target_confidences = column_confidences.setdefault(row_name, {})
+        for column_name, value in row_values.items():
+            table_score = table_confidences.get(row_name, {}).get(
+                column_name,
+                0.0,
+            )
+            if column_name not in target_values or table_score >= target_confidences.get(
+                column_name, 0.0
+            ):
+                target_values[column_name] = value
+                target_confidences[column_name] = table_score
+    if grid_values is None:
+        column_values = normalize_judgement_table_values(column_values)
+    return column_values, column_confidences, table_backend, bool(missing_rows)
 
 
 def process_image_data(
@@ -116,59 +217,9 @@ def process_image_data(
         if not field_meta:
             continue
         if field == "sub_judgement_table":
-            table_image = field_meta["image"]
-            column_confidences: dict[str, dict[str, float]] = {}
-            table_confidences: dict[str, dict[str, float]] = {}
-            table_values = recognize_judgement_from_table(
-                table_image,
-                engine,
-                layout_hint=field_meta.get("layout_hint"),
-                confidence_out=table_confidences,
+            column_values, column_confidences, table_backend, retried = _read_judgements(
+                source_image, field_meta, engine, debug_input
             )
-            complete_rows = {
-                row_name
-                for row_name, row_values in (table_values or {}).items()
-                if all(
-                    name in row_values
-                    and table_confidences.get(row_name, {}).get(name, 0.0) >= FULL_TABLE_MIN_CONFIDENCE
-                    for name in JUDGEMENT_VALUE_NAMES
-                )
-            }
-            missing_rows = tuple(
-                row_name for row_name in JUDGEMENT_ROW_NAMES if row_name not in complete_rows
-            )
-            column_values = None
-            table_backend = "full_table_ocr"
-            if missing_rows:
-                table_backend = "full_table_with_column_retry"
-                fallback_image = table_image
-                if field_meta.get("layout_hint") not in FIXED_TABLE_LAYOUT_HINTS:
-                    fallback_image = prepare_ocr_image_data(table_image, field)
-                if debug_input:
-                    fallback_image.save(debug_input / f"{field}.png")
-                column_values = recognize_judgement_by_columns(
-                    fallback_image,
-                    debug_input / "sub_judgement_columns" if debug_input else None,
-                    engine,
-                    layout_hint=field_meta.get("layout_hint"),
-                    confidence_out=column_confidences,
-                    target_rows=missing_rows,
-                )
-            column_values = column_values or {}
-            for row_name, row_values in (table_values or {}).items():
-                target_values = column_values.setdefault(row_name, {})
-                target_confidences = column_confidences.setdefault(row_name, {})
-                for column_name, value in row_values.items():
-                    table_score = table_confidences.get(row_name, {}).get(
-                        column_name,
-                        0.0,
-                    )
-                    if column_name not in target_values or table_score >= target_confidences.get(
-                        column_name, 0.0
-                    ):
-                        target_values[column_name] = value
-                        target_confidences[column_name] = table_score
-            column_values = normalize_judgement_table_values(column_values)
             logger.debug(
                 "[Recognize] Judgement OCR result: backend=%s values=%s",
                 table_backend,
@@ -183,7 +234,7 @@ def process_image_data(
             if debug_metadata:
                 ocr_fields[field]["crop"] = debug_metadata["fields"][field]["path"]
                 ocr_fields[field]["prepared"] = (
-                    str(debug_input / f"{field}.png") if missing_rows else ocr_fields[field]["crop"]
+                    str(debug_input / f"{field}.png") if retried else ocr_fields[field]["crop"]
                 )
             field_seconds[field] = time.perf_counter() - field_started_at
             continue
@@ -214,7 +265,7 @@ def process_image_data(
         "layout": metadata.get("layout", "arcade"),
         "screen": metadata["screen"],
         "fields": {
-            name: {key: value for key, value in field.items() if key != "image"}
+            name: {key: value for key, value in field.items() if key not in ("image", "grid_points")}
             for name, field in metadata["fields"].items()
         },
     }

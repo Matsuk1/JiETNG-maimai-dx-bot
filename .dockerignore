@@ -4,6 +4,8 @@
 !modules/
 !modules/**/*.py
 !modules/score_recognition/*.pt
+!modules/score_recognition/judgement_digits/
+!modules/score_recognition/judgement_digits/inference.*
 !languages/
 !languages/*.py
 !templates/

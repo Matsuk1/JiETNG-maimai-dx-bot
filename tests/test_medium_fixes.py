@@ -246,7 +246,7 @@ class CropFallbackTests(unittest.TestCase):
             "detect_sub_judgement_table_with_cropper_model": Mock(
                 return_value=(
                     table if model else None,
-                    table if model else None,
+                    None,
                     "cropper_pt_pose_warp",
                     Image.new("RGB", (400, 150)) if model else None,
                 )

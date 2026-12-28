@@ -36,10 +36,13 @@ _ENGINE_LOCK = threading.Lock()
 _OCR_LOCK = threading.Lock()
 _ENGINE_REQUEST_COUNT = 0
 _OCR_LAST_USED = 0.0
-OCR_IDLE_SECONDS = max(0, float(os.getenv("JIETNG_OCR_IDLE_SECONDS", "300")))
-OCR_ENGINE_MAX_REQUESTS = int(os.getenv("JIETNG_OCR_ENGINE_MAX_REQUESTS", "60"))
-OCR_ENGINE_MAX_RSS_MB = float(os.getenv("JIETNG_OCR_ENGINE_MAX_RSS_MB", "1800"))
-OCR_ENGINE_IDLE_RESET_RSS_MB = float(os.getenv("JIETNG_OCR_ENGINE_IDLE_RESET_RSS_MB", "1400"))
+# A worker also holds the web app, song catalogue and render caches. Its
+# absolute RSS is not an estimate of the memory occupied by OCR.
+OCR_MIN_AVAILABLE_MB = float(os.getenv("JIETNG_OCR_MIN_AVAILABLE_MB", "768"))
+OCR_IDLE_SECONDS = max(0, float(os.getenv("JIETNG_OCR_IDLE_SECONDS", "0")))
+OCR_ENGINE_MAX_REQUESTS = int(os.getenv("JIETNG_OCR_ENGINE_MAX_REQUESTS", "0"))
+OCR_ENGINE_MAX_RSS_MB = float(os.getenv("JIETNG_OCR_ENGINE_MAX_RSS_MB", "0"))
+OCR_ENGINE_IDLE_RESET_RSS_MB = float(os.getenv("JIETNG_OCR_ENGINE_IDLE_RESET_RSS_MB", "0"))
 
 
 def _process_rss_mb() -> float | None:
@@ -49,6 +52,48 @@ def _process_rss_mb() -> float | None:
         return round(psutil.Process(os.getpid()).memory_info().rss / (1024**2), 1)
     except Exception:
         return None
+
+
+def _container_available_bytes(root: Path) -> int | None:
+    """Docker memory headroom, excluding reclaimable inactive file cache."""
+    try:
+        if (root / "memory.max").is_file():
+            limit = (root / "memory.max").read_text().strip()
+            if limit == "max":
+                return None
+            usage = int((root / "memory.current").read_text())
+            cache_key = "inactive_file"
+        else:
+            root = root / "memory"
+            limit = (root / "memory.limit_in_bytes").read_text()
+            usage = int((root / "memory.usage_in_bytes").read_text())
+            cache_key = "total_inactive_file"
+        remaining = int(limit) - usage
+    except (OSError, ValueError):
+        return None
+    try:
+        for line in (root / "memory.stat").read_text().splitlines():
+            if line.startswith(cache_key + " "):
+                remaining += min(usage, max(0, int(line.split()[-1])))
+                break
+    except (OSError, ValueError):
+        pass
+    return max(0, remaining)
+
+
+def _available_memory_mb() -> float | None:
+    samples = []
+    try:
+        import psutil
+
+        samples.append(psutil.virtual_memory().available)
+    except Exception:
+        pass
+    if sys.platform == "linux":
+        available = _container_available_bytes(Path("/sys/fs/cgroup"))
+        if available is not None:
+            samples.append(available)
+    return round(min(samples) / 1024**2, 1) if samples else None
 
 
 def _validate_recognized_judgement(
@@ -318,49 +363,73 @@ def _engine() -> Any:
         return _ENGINE
 
 
-def _reset_ocr_engine(reason: str, rss_mb: float | None = None) -> bool:
+def _manage_model_memory(*, periodic: bool, rss_before: float | None = None) -> bool:
+    """Called under _OCR_LOCK after closing the frame or by the idle cleaner."""
     global _ENGINE, _ENGINE_REQUEST_COUNT
-    with _ENGINE_LOCK:
-        if _ENGINE is None:
-            return False
-        _ENGINE = None
-        _ENGINE_REQUEST_COUNT = 0
-    collected = gc.collect()
-    logger.info(
-        "[Recognize] OCR engine reset: reason=%s rss=%sMB collected=%s",
-        reason,
-        rss_mb,
-        collected,
-    )
-    return True
+    rss_mb = _process_rss_mb()
+    available = _available_memory_mb()
+    pressure = OCR_MIN_AVAILABLE_MB > 0 and available is not None and available < OCR_MIN_AVAILABLE_MB
+    if not periodic:
+        logger.info(
+            "[Recognize] OCR memory: rss_before=%sMB rss_after=%sMB requests=%s available=%sMB",
+            rss_before,
+            rss_mb,
+            _ENGINE_REQUEST_COUNT,
+            available,
+        )
+
+    # Preview requests can load only the cropper. Never import it for cleanup.
+    cropper = sys.modules.get("modules.score_recognition.cropper")
+    released_cropper = False
+    if cropper is not None and (periodic or pressure):
+        released_cropper = cropper.cleanup_cropper_memory(pressure=pressure)
+
+    reason = None
+    rss_limit = OCR_ENGINE_IDLE_RESET_RSS_MB if periodic else OCR_ENGINE_MAX_RSS_MB
+    if pressure:
+        reason = "memory_pressure"
+    elif periodic and OCR_IDLE_SECONDS > 0 and time.monotonic() - _OCR_LAST_USED >= OCR_IDLE_SECONDS:
+        reason = "idle_timeout"
+    elif not periodic and OCR_ENGINE_MAX_REQUESTS > 0 and _ENGINE_REQUEST_COUNT >= OCR_ENGINE_MAX_REQUESTS:
+        reason = "request_threshold"
+    elif rss_limit > 0 and rss_mb is not None and rss_mb >= rss_limit:
+        reason = "idle_rss_threshold" if periodic else "rss_threshold"
+
+    released_engine = False
+    if reason:
+        with _ENGINE_LOCK:
+            if _ENGINE is not None:
+                _ENGINE = None
+                _ENGINE_REQUEST_COUNT = 0
+                released_engine = True
+    if released_engine or (pressure and released_cropper):
+        collected = gc.collect()
+        logger.info(
+            "[Recognize] OCR engine reset: reason=%s rss=%sMB available=%sMB paddle=%s yolo=%s collected=%s",
+            reason,
+            rss_mb,
+            available,
+            released_engine,
+            released_cropper,
+            collected,
+        )
+    if released_engine and reason == "idle_timeout":
+        # Preserve opt-in scheduled refresh, never rebuild under pressure.
+        try:
+            _engine()
+        except Exception:
+            logger.exception("[Recognize] Idle OCR rebuild failed; next request will retry")
+    return released_engine or released_cropper
 
 
 def cleanup_score_recognizer_memory() -> bool:
-    """Recycle only loaded components; never import models just to clean up."""
-    cleaned = False
-    for module_name, callback in (('modules.score_recognition.cropper', 'cleanup_cropper_memory'),):
-        module = sys.modules.get(module_name)
-        if module is not None:
-            cleaned = getattr(module, callback)() or cleaned
+    """Skip the entire pipeline while a recognition or preview is running."""
     if not _OCR_LOCK.acquire(blocking=False):
-        return cleaned
+        return False
     try:
-        rss_mb = _process_rss_mb()
-        idle = OCR_IDLE_SECONDS > 0 and time.monotonic() - _OCR_LAST_USED >= OCR_IDLE_SECONDS
-        high_rss = (
-            OCR_ENGINE_IDLE_RESET_RSS_MB > 0 and rss_mb is not None and rss_mb >= OCR_ENGINE_IDLE_RESET_RSS_MB
-        )
-        if _ENGINE is not None and (idle or high_rss):
-            cleaned = _reset_ocr_engine('idle_timeout' if idle else 'idle_rss_threshold', rss_mb) or cleaned
-            if idle:
-                try:
-                    _engine()
-                    logger.info('[Recognize] Rebuilt idle OCR engine')
-                except Exception:
-                    logger.exception('[Recognize] Idle OCR rebuild failed; next request will retry')
+        return _manage_model_memory(periodic=True)
     finally:
         _OCR_LOCK.release()
-    return cleaned
 
 
 def initialize_score_recognizer() -> None:
@@ -369,7 +438,11 @@ def initialize_score_recognizer() -> None:
 
     with _OCR_LOCK, Image.new("RGB", (320, 80), "white") as sample:
         ImageDraw.Draw(sample).text((12, 10), "100.1234%", font=ImageFont.load_default(size=40), fill="black")
-        _engine().read(sample)
+        engine = _engine()
+        engine.read(sample)
+        with Image.new("RGB", (96, 32), "white") as digits:
+            ImageDraw.Draw(digits).text((12, 1), "123", font=ImageFont.load_default(size=24), fill="black")
+            engine.read_digit_cells([digits])
 
 
 def build_score_crop_preview_image(
@@ -405,19 +478,26 @@ def recognize_score_image_bytes(
     ver: str = "jp",
     layout_override: str | None = None,
 ) -> dict[str, Any]:
+    global _ENGINE_REQUEST_COUNT, _OCR_LAST_USED
     # Waiting requests retain only compressed bytes, never full RGB frames.
     lock_started_at = time.perf_counter()
     with _OCR_LOCK:
         lock_wait_seconds = time.perf_counter() - lock_started_at
         if lock_wait_seconds >= 1.0:
             logger.info("[Recognize] OCR lock wait: %.3fs", lock_wait_seconds)
-        with closing(decode_score_image(image_bytes, line_like_preprocess=line_like_preprocess)) as image:
-            return _recognize_decoded_image(image, fields, layout_override)
+        rss_before = _process_rss_mb()
+        try:
+            with closing(decode_score_image(image_bytes, line_like_preprocess=line_like_preprocess)) as image:
+                result = _recognize_decoded_image(image, fields, layout_override)
+            if _ENGINE is not None:
+                _ENGINE_REQUEST_COUNT += 1
+            return result
+        finally:
+            _OCR_LAST_USED = time.monotonic()
+            _manage_model_memory(periodic=False, rss_before=rss_before)
 
 
 def _recognize_decoded_image(image, fields, layout_override):
-    global _ENGINE_REQUEST_COUNT, _OCR_LAST_USED
-    rss_before = _process_rss_mb()
     ocr_fields, _, process_image_data = _load_ocr_module()
     selected_fields = tuple(fields or ocr_fields)
 
@@ -433,36 +513,20 @@ def _recognize_decoded_image(image, fields, layout_override):
         )
 
     try:
-        try:
-            result = process(layout_override)
-        except Exception as primary_error:
-            if layout_override is not None:
-                raise
-            from modules.score_recognition.dxnet_fields import is_dxnet_result_screenshot
+        return process(layout_override)
+    except Exception as primary_error:
+        if layout_override is not None:
+            raise
+        from modules.score_recognition.dxnet_fields import is_dxnet_result_screenshot
 
-            if is_dxnet_result_screenshot(image):
-                raise
-            try:
-                result = process("dxnet")
-            except Exception:
-                raise primary_error from None
-            logger.info(
-                "[Recognize] DX NET OCR fallback completed after photo OCR error: %s",
-                type(primary_error).__name__,
-            )
-    finally:
-        _OCR_LAST_USED = time.monotonic()
-    _ENGINE_REQUEST_COUNT += 1
-    rss_after = _process_rss_mb()
-    if rss_before is not None or rss_after is not None:
+        if is_dxnet_result_screenshot(image):
+            raise
+        try:
+            result = process("dxnet")
+        except Exception:
+            raise primary_error from None
         logger.info(
-            "[Recognize] OCR memory: rss_before=%sMB rss_after=%sMB requests=%s",
-            rss_before,
-            rss_after,
-            _ENGINE_REQUEST_COUNT,
+            "[Recognize] DX NET OCR fallback completed after photo OCR error: %s",
+            type(primary_error).__name__,
         )
-    if OCR_ENGINE_MAX_REQUESTS > 0 and _ENGINE_REQUEST_COUNT >= OCR_ENGINE_MAX_REQUESTS:
-        _reset_ocr_engine("request_threshold", rss_after)
-    elif OCR_ENGINE_MAX_RSS_MB > 0 and rss_after is not None and rss_after >= OCR_ENGINE_MAX_RSS_MB:
-        _reset_ocr_engine("rss_threshold", rss_after)
     return result

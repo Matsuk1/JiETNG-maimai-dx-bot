@@ -94,6 +94,98 @@ def test_ocr_lock_includes_decode_and_cleanup_on_failure(monkeypatch):
         image.getpixel((0, 0))
 
 
+@pytest.fixture
+def warm_models(monkeypatch):
+    from modules.score_recognition import cropper
+
+    monkeypatch.setattr(cropper, "_CROPPER_MODEL", object())
+    monkeypatch.setattr(cropper, "_MAIN_SCREEN_MODEL", object())
+    monkeypatch.setattr(recognizer, "_ENGINE", object())
+    monkeypatch.setattr(recognizer, "_ENGINE_REQUEST_COUNT", 59)
+    monkeypatch.setattr(recognizer, "_OCR_LAST_USED", 0)
+    monkeypatch.setattr(recognizer, "_process_rss_mb", lambda: 2900)
+    monkeypatch.setattr(recognizer, "_available_memory_mb", lambda: 2551)
+    monkeypatch.setattr(recognizer, "_load_ocr_module", Mock(side_effect=AssertionError("unexpected load")))
+    monkeypatch.setattr(recognizer, "_recognize_decoded_image", lambda *_: {"parsed": {}})
+    monkeypatch.setattr(recognizer.gc, "collect", Mock(return_value=0))
+    return cropper
+
+
+def test_ocr_stays_resident_past_old_request_and_rss_limits(warm_models, monkeypatch):
+    engine = recognizer._ENGINE
+    model = warm_models._CROPPER_MODEL
+    for available in (2551, 768, None):
+        monkeypatch.setattr(recognizer, "_available_memory_mb", Mock(return_value=available))
+        recognizer.recognize_score_image_bytes(png())
+        assert not recognizer.cleanup_score_recognizer_memory()
+        assert recognizer._engine() is engine
+        assert warm_models._CROPPER_MODEL is model
+    assert recognizer._ENGINE_REQUEST_COUNT == 62
+    recognizer.gc.collect.assert_not_called()
+
+
+def test_pressure_skips_active_ocr_then_drops_models_without_reloading(warm_models, monkeypatch):
+    monkeypatch.setattr(recognizer, "_available_memory_mb", lambda: 512)
+    monkeypatch.setattr(recognizer, "OCR_IDLE_SECONDS", 1)
+    monkeypatch.setattr(warm_models, "CROPPER_IDLE_SECONDS", 1)
+    with recognizer._OCR_LOCK:
+        assert not recognizer.cleanup_score_recognizer_memory()
+        assert warm_models._MAIN_SCREEN_MODEL is not None
+        assert recognizer._ENGINE is not None
+    assert recognizer.cleanup_score_recognizer_memory()
+    assert recognizer._ENGINE is warm_models._MAIN_SCREEN_MODEL is warm_models._CROPPER_MODEL is None
+    assert recognizer._ENGINE_REQUEST_COUNT == 0
+    assert not recognizer.cleanup_score_recognizer_memory()
+    recognizer.gc.collect.assert_called_once()
+    recognizer._load_ocr_module.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", [True, False])
+def test_pressure_check_runs_after_frame_closes(warm_models, monkeypatch, failure):
+    frame = Image.new("RGB", (1, 1))
+    monkeypatch.setattr(recognizer, "decode_score_image", lambda *a, **kw: frame)
+
+    def available():
+        with pytest.raises(ValueError, match="closed"):
+            frame.getpixel((0, 0))
+        return 128
+
+    monkeypatch.setattr(recognizer, "_available_memory_mb", available)
+    if failure:
+        monkeypatch.setattr(recognizer, "_recognize_decoded_image", Mock(side_effect=RuntimeError("fail")))
+        with pytest.raises(RuntimeError, match="fail"):
+            recognizer.recognize_score_image_bytes(b"test")
+    else:
+        assert recognizer.recognize_score_image_bytes(b"test") == {"parsed": {}}
+    assert recognizer._ENGINE is warm_models._CROPPER_MODEL is None
+
+
+def test_ocr_container_headroom(tmp_path):
+    read = recognizer._container_available_bytes
+    assert read(tmp_path) is None
+    v1 = tmp_path / "memory"
+    v1.mkdir()
+    (v1 / "memory.limit_in_bytes").write_text("1000")
+    (v1 / "memory.usage_in_bytes").write_text("900")
+    (v1 / "memory.stat").write_text("total_inactive_file 300\n")
+    assert read(tmp_path) == 400
+    (tmp_path / "memory.max").write_text("max\n")
+    assert read(tmp_path) is None
+    (tmp_path / "memory.max").write_text("1000")
+    (tmp_path / "memory.current").write_text("950")
+    assert read(tmp_path) == 50
+    (tmp_path / "memory.stat").write_text("file 450\ninactive_file 250\n")
+    assert read(tmp_path) == 300
+
+
+def test_ocr_uses_smaller_of_container_and_host_headroom(monkeypatch):
+    monkeypatch.setattr(recognizer.sys, "platform", "linux")
+    monkeypatch.setattr("psutil.virtual_memory", lambda: SimpleNamespace(available=2048 * 1024**2))
+    for mb in (512, 4096):
+        monkeypatch.setattr(recognizer, "_container_available_bytes", Mock(return_value=mb * 1024**2))
+        assert recognizer._available_memory_mb() == min(mb, 2048)
+
+
 def test_candidate_search_keeps_stable_best_matches(monkeypatch):
     module = judgement_inference
     monkeypatch.setattr(module, "calc_judgement_achievement_range", lambda *_: {"minimum": 99, "maximum": 99})
