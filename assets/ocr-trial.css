@@ -8,21 +8,36 @@
 .trial [hidden],.trial-output:empty,.trial-response:empty { display:none!important }
 .trial a,.trial-paper a { color:var(--orange-dark); text-decoration:none }
 .trial-drop,.trial-pick { display:grid; gap:7px; place-items:center; align-content:center }
-.trial-drop { position:relative; min-height:192px; padding:12px; background:var(--band,var(--paper-2)); border:1px dashed var(--line); border-radius:9px; cursor:pointer; overflow:hidden }
+.trial-drop { position:relative; min-height:clamp(178px,26vh,235px); padding:16px; background:color-mix(in srgb,var(--tint) 34%,var(--panel)); border:1px dashed color-mix(in srgb,var(--orange) 60%,var(--line)); border-radius:12px; cursor:pointer; overflow:hidden }
 .trial-drop:is(:hover,:focus-within,.over) { border-color:var(--orange); background:var(--tint) }
 .trial-drop img { width:100%; max-height:270px; object-fit:contain; border-radius:6px }
-.trial-drop .binding-icon { width:26px; height:26px; color:var(--orange-dark); margin-bottom:4px }
-.trial-change { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; align-items:center; border-radius:7px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:8px 12px; font-size:13px }
-.trial-change .binding-icon { width:15px; height:15px; margin:0 }
-.trial-permission label { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5; cursor:pointer }
-.trial-permission input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; margin:1px 0 0; accent-color:var(--orange-dark) }
-.trial-permission p { margin:5px 0 0 28px }
+.trial .trial-scan { padding:clamp(18px,4vw,28px); gap:20px; border-radius:14px; box-shadow:0 4px 18px #30251506 }
+.trial .trial-drop:has(img:not([hidden])) { border:1px solid var(--line); background:var(--paper-2); padding:6px }
+.trial .trial-art { width:68px; height:56px; margin-bottom:4px; color:var(--orange-dark) }
+.trial .trial-pick { text-align:center; gap:5px }
+.trial-pick b { font-size:16px; color:var(--orange-dark) }
+.trial-pick small { font-size:12px }
+.trial-change { position:absolute; right:10px; bottom:10px; display:flex; gap:6px; align-items:center; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:8px 12px; font-size:13px; box-shadow:0 2px 6px #1616160a }
+.trial-change .binding-icon { width:15px; height:15px }
+.trial-permission { position:relative }
+.trial-permission label { display:flex; flex-direction:row-reverse; align-items:center; justify-content:space-between; gap:14px; font-size:15px; line-height:1.4; cursor:pointer }
+.trial .trial-permission input[type=checkbox] { appearance:none; display:block; position:relative; flex:none; width:42px; height:24px; min-height:0; margin:0; padding:0; background:var(--edge-strong,#c8cdd1); border:none; border-radius:99px; cursor:pointer }
+.trial .trial-permission input:checked { background:var(--orange-dark) }
+.trial .trial-permission input::after { content:""; display:block; width:18px; height:18px; background:var(--paper); border-radius:50%; position:absolute; top:3px; left:3px; box-shadow:0 1px 3px #0002 }
+.trial .trial-permission input:checked::after { transform:translateX(18px) }
+.trial-permission p { margin:5px 0 0; text-wrap:pretty }
+.trial-permission a { white-space:nowrap }
 .trial button { display:flex; min-height:42px; padding:8px 12px; gap:8px; justify-content:center; align-items:center; font-size:14px; font-weight:600 }
-.trial .trial-scan button { background:var(--orange-dark); color:var(--paper); width:100% }
-.trial .trial-scan button:disabled:not([aria-busy]) { background:var(--paper-2); color:var(--muted); opacity:1 }
-.trial button[aria-busy] { cursor:wait }
+.trial .trial-scan button { position:relative; overflow:hidden; background:var(--orange-dark); color:var(--paper); width:100%; min-height:48px; border:none; border-radius:10px; font-size:15px; font-variant-numeric:tabular-nums; opacity:1 }
+.trial .trial-scan button:is([data-state="idle"],[data-state="uploading"]) { background:color-mix(in srgb,var(--line) 74%,var(--panel)); color:var(--muted); cursor:default }
+.trial .trial-scan button[data-state="uploading"] { color:var(--ink); cursor:progress }
+.trial .trial-scan button[data-state="uploading"] svg { display:none }
+.trial .trial-scan button[data-state="uploading"]::after { content:attr(data-progress); position:absolute; inset:0; display:grid; place-items:center; background:var(--orange-dark); color:var(--paper); clip-path:inset(0 calc(100% - var(--progress)) 0 0) }
 @media (prefers-reduced-motion:no-preference) {
-  .trial button[aria-busy] svg { animation:trial-pulse .85s ease-in-out infinite alternate }
+  .trial .trial-scan button[data-state="uploading"]::after { transition:clip-path .16s linear }
+  .trial .trial-scan button[data-state="scanning"] svg { animation:trial-pulse .85s ease-in-out infinite alternate }
+  .trial-permission input::after { transition:transform .18s ease }
+  .trial-drop,.trial-permission input { transition:background-color .18s ease,border-color .18s ease }
   @keyframes trial-pulse { to {opacity:.3} }
 }
 .trial .trial-error,.trial-cell.uncertain b { color:var(--orange-dark) }

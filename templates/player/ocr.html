@@ -1,21 +1,33 @@
 <section class="trial" data-trial>
   <form method="post" action="/player/ocr" enctype="multipart/form-data" class="trial-scan"
+        data-upload="/player/ocr/upload" data-uploading="{{t('正在上传')}}" data-failed="{{t('上传失败，请重新选择图片。')}}"
         data-limit="{{image_limit}}" data-size="{{t('图片太大，请压缩后重试。')}}"
         data-bad="{{t('无法读取图片，请选择 HEIC、HEIF、JPG、PNG 或 WebP。')}}" data-error="{{t('操作未完成，请刷新页面后重试。')}}">
     {{csrf()}}
-    <header><h2>{{t('识别成绩图')}}</h2><p>{{t('上传机台照片或成绩截图，逐格核对判定。不会写入个人成绩。')}}</p></header>
+    <header><h2>{{t('识别成绩图')}}</h2><p>{{t('选图后自动上传。点击识别后可逐格核对，不会写入个人成绩。')}}</p></header>
     <label class="trial-drop">
       <input name="image" type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" aria-label="{{t('选择图片')}}">
       <img hidden alt="">
-      <span class="trial-pick">{{glyph('image')}}<b>{{t('选择图片')}}</b><small>HEIC · HEIF · JPG · PNG · WebP &nbsp;≤ {{image_limit // 1048576}} MB</small></span>
-      <span class="trial-pick trial-ready" hidden>{{glyph('image')}}<b>{{t('图片已选择，可直接识别')}}</b><small>{{t('此浏览器无法预览该格式。')}}</small></span>
+      <span class="trial-pick">
+        <svg class="trial-art" viewBox="0 0 72 60" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
+          <rect x="9" y="10" width="46" height="37" rx="6" transform="rotate(-10 32 28)" fill="var(--tint)" stroke="var(--orange)" opacity=".6"/>
+          <rect x="17" y="14" width="46" height="37" rx="6" fill="var(--panel)"/>
+          <circle cx="31" cy="26" r="3.5"/><path d="m18 44 11-9 8 6 12-13 13 14"/>
+          <circle cx="58" cy="45" r="11" fill="currentColor" stroke="var(--panel)" stroke-width="2.5"/>
+          <path d="M58 49v-8m-3 3 3-3 3 3" stroke="var(--panel)"/>
+        </svg>
+        <b>{{t('选择图片')}}</b><small>HEIC / HEIF · JPG · PNG · WebP &nbsp;≤ {{image_limit // 1048576}} MB</small>
+      </span>
+      <span class="trial-pick trial-ready" hidden>{{glyph('image')}}<b>{{t('已选择图片')}}</b><small>{{t('此浏览器无法预览该格式。')}}</small></span>
       <span class="trial-change" hidden>{{glyph('sync')}}{{t('更换图片')}}</span>
     </label>
     <div class="trial-permission">
-      <label><input type="checkbox" name="training" value="yes" checked aria-describedby="training-info"><b>{{t('允许将本次图片用于 OCR 模型训练')}}</b></label>
-      <p id="training-info">{{t('图片、识别结果和反馈保留 30 天。请遮挡个人信息。取消勾选仍可识别。')}} <a href="/player/privacy" target="_blank" rel="noopener">{{t('隐私政策')}}</a></p>
+      <label><input type="checkbox" name="training" value="yes" checked aria-describedby="training-info"><b>{{t('允许用于 OCR 训练')}}</b></label>
+      <p id="training-info">{{t('开启后，图片、结果和反馈保留 30 天。请先遮挡个人信息。')}} <a href="/player/privacy" target="_blank" rel="noopener">{{t('隐私政策')}}</a></p>
     </div>
-    <button type="submit" class="rec-button" disabled>{{glyph('scan')}}<span>{{t('开始识别')}}</span><span hidden>{{t('正在识别…')}}</span></button>
+    <button type="submit" class="rec-button" disabled data-state="idle" aria-live="polite">
+      {{glyph('scan')}}<span>{{t('开始识别')}}</span><span hidden>{{t('正在识别…')}}</span><span hidden></span>
+    </button>
     <p class="trial-error" role="alert" hidden></p>
   </form>
   <div class="trial-output" aria-live="polite"></div>

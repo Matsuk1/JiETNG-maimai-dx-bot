@@ -71,6 +71,10 @@ def login_options():
 def headers(response):
     if request.endpoint != "player.cover":
         response.headers["Cache-Control"] = "no-store"
+    if request.endpoint == "player.portal" and request.method == "GET" and response.mimetype == "text/html":
+        # The player loads OCR through in-page navigation as well as a direct URL.
+        # Keep third-party proxy scripts out of these same-origin-only documents.
+        response.cache_control.no_transform = True
     # HTTPS form submissions need a same-origin Referer for Flask-WTF.
     response.headers["Referrer-Policy"] = "same-origin"
     return response
@@ -612,6 +616,13 @@ for legacy_path, public_page in (
         for suffix in ("", ".html", "/"):
             web.add_url_rule(f"{prefix}/{legacy_path}{suffix}", endpoint="legacy_" + legacy_path.replace("/", "_"),
                              view_func=document)
+
+
+@web.route("/player/ocr/upload", methods=["POST", "DELETE"])
+def trial_upload():
+    from modules.platform.ocr_trial import upload
+
+    return upload()
 
 
 @web.post("/player/ocr")

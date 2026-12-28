@@ -65,6 +65,8 @@ def test_anonymous_trial_page_and_fragment(browser):
     names = set()
     for language in ("zh", "zh-TW", "ja", "en", "ko"):
         r = client.get("/player/ocr", headers={"Accept-Language": language})
+        assert r.cache_control.no_store and r.cache_control.no_transform
+        assert "script-src 'self';" in r.headers["Content-Security-Policy"]
         doc = html.fromstring(r.text)
         assert doc.xpath('//a[@href="/player/ocr"][@aria-current="page"]')
         assert doc.xpath('//a[@href="https://zenodo.org/records/25712716"]')
@@ -222,3 +224,48 @@ def test_retry_is_limited_to_input_decode_before_inference(browser):
     assert not trial_samples.ROOT.exists()
     missing = client.post("/player/ocr", data=dict(csrf_token=csrf))
     assert missing.status_code == 400 and "code" not in missing.json
+
+
+def test_upload_is_session_scoped_single_use_and_separate_from_training(browser):
+    client, csrf = browser
+    resp = client.post("/player/ocr/upload", data=dict(csrf_token=csrf, image=(BytesIO(photo()), "test.jpg"), training="yes"))
+    token = resp.json["upload"]
+    assert resp.cache_control.no_store
+    trial.recognizer.recognize_score_image_bytes.assert_not_called()
+    assert not trial_samples.ROOT.exists()
+    other = client.application.test_client()
+    page = html.fromstring(other.get("/player/ocr").text)
+    csrf2, = page.xpath('//input[@name="csrf_token"]/@value')
+    assert other.post("/player/ocr", data=dict(csrf_token=csrf2, upload=token)).status_code == 410
+    form = dict(csrf_token=csrf, upload=token)
+    assert client.post("/player/ocr", data=form).status_code == 200
+    assert not trial_samples.ROOT.exists()
+    assert client.post("/player/ocr", data=form).status_code == 410
+    trial.recognizer.recognize_score_image_bytes.assert_called_once()
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+def test_replaced_and_expired_uploads_never_scanned(browser, monkeypatch, cancel):
+    client, csrf = browser
+    if not cancel:
+        monkeypatch.setattr(trial, "UPLOAD_TTL", 0)
+    upload = client.post("/player/ocr/upload", data=dict(csrf_token=csrf, image=(BytesIO(photo()), "test.jpg")))
+    form = dict(csrf_token=csrf, upload=upload.json["upload"])
+    if cancel:
+        assert client.delete("/player/ocr/upload", data=form).status_code == 204
+    assert client.post("/player/ocr", data=form).status_code == 410
+    trial.recognizer.recognize_score_image_bytes.assert_not_called()
+
+
+def test_upload_limits_and_scan_consent(browser, monkeypatch):
+    client, csrf = browser
+
+    def upload():
+        return client.post("/player/ocr/upload", data=dict(csrf_token=csrf, image=(BytesIO(photo()), "test.jpg")))
+    with monkeypatch.context() as limited:
+        limited.setattr(trial, "UPLOAD_BUDGET", 0)
+        assert upload().status_code == 503
+    token = upload().json["upload"]
+    assert not trial_samples.ROOT.exists()
+    resp = client.post("/player/ocr", data=dict(csrf_token=csrf, upload=token, training="yes"))
+    assert 'name="receipt"' in resp.text

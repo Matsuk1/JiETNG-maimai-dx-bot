@@ -7,7 +7,30 @@ window.mountOcrTrial = function (root) {
   const submit = form.querySelector("button"), alert = form.querySelector(".trial-error")
   const output = trial.querySelector(".trial-output")
   const fallback = drop.querySelector(".trial-ready")
-  let selected, previewURL, selection = 0
+  const [idle, busy, progress] = submit.querySelectorAll("span")
+  const headers = {"X-JiETNG-Fragment":"ocr"}
+  const csrf = form.elements.csrf_token.value
+  let selected, previewURL, transfer, token, selection = 0
+  function state(name, percent = 0) {
+    submit.dataset.state = name
+    submit.disabled = name !== "ready"
+    submit.setAttribute("aria-busy", String(name === "uploading" || name === "scanning"))
+    idle.hidden = name === "scanning" || name === "uploading"
+    busy.hidden = name !== "scanning"
+    progress.hidden = name !== "uploading"
+    if (!progress.hidden) {
+      progress.textContent = form.dataset.uploading + " " + percent + "%"
+      submit.dataset.progress = progress.textContent
+      submit.style.setProperty("--progress", percent + "%")
+    }
+  }
+  function discard() {
+    transfer?.abort()
+    if (!token) return
+    const body = new URLSearchParams({csrf_token:csrf, upload:token})
+    token = null
+    fetch(form.dataset.upload, {method:"DELETE", body, headers, keepalive:true}).catch(() => {})
+  }
   try { if (localStorage.getItem("ocr-training") === "no") allow.checked = false } catch {}
   allow.onchange = () => {
     try { localStorage.setItem("ocr-training", allow.checked ? "yes" : "no") } catch {}
@@ -19,11 +42,12 @@ window.mountOcrTrial = function (root) {
   async function choose(image) {
     if (!image || file.disabled) return
     const current = ++selection
+    discard()
+    state("idle")
     URL.revokeObjectURL(previewURL)
     preview.onload = preview.onerror = null
     preview.removeAttribute("src")
     selected = null
-    submit.disabled = true
     fallback.hidden = preview.hidden = true
     drop.querySelector(".trial-change").hidden = true
     drop.querySelector(".trial-pick").hidden = false
@@ -43,25 +67,26 @@ window.mountOcrTrial = function (root) {
       URL.revokeObjectURL(url)
       if (current !== selection) return
       if (!show && !heif) return error(form.dataset.bad)
-      selected = image
+      selected = {image, heif, png: signature.startsWith("\x89PNG")}
       preview.hidden = !show
       fallback.hidden = show
-      submit.disabled = drop.querySelector(".trial-change").hidden = false
+      drop.querySelector(".trial-change").hidden = false
       drop.querySelector(".trial-pick").hidden = true
+      prepare(current)
     }
     preview.onload = () => ready(true)
     preview.onerror = () => ready(false)
     preview.src = url
   }
   file.required = false
+  file.onclick = () => { file.value = "" }
   file.onchange = () => choose(file.files[0])
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over") }
   drop.ondragleave = () => drop.classList.remove("over")
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files[0]) }
-  const headers = {"X-JiETNG-Fragment":"ocr"}
   // Use full decoded pixels, not the scaled CSS preview. The canvas also drops
   // container metadata that can prevent strict server decoders reading a photo.
-  async function flattenPreview() {
+  async function flattenPreview(lossless = false) {
     const w = preview.naturalWidth, h = preview.naturalHeight
     if (preview.hidden || !w || !h) return null
     const canvas = document.createElement("canvas")
@@ -74,43 +99,84 @@ window.mountOcrTrial = function (root) {
       ctx.fillStyle = "#fff"
       ctx.fillRect(0,0,canvas.width,canvas.height)
       ctx.drawImage(preview,0,0,canvas.width,canvas.height)
-      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/jpeg",0.97))
+      const encode = type => new Promise(resolve => canvas.toBlob(resolve,type,0.97))
+      if (lossless) {
+        const png = await encode("image/png")
+        if (png?.size && png.size <= Number(form.dataset.limit)) return png
+      }
+      const blob = await encode("image/jpeg")
       return blob?.size && blob.size <= Number(form.dataset.limit) ? blob : null
     } catch { return null }
     finally { canvas.width = canvas.height = 0 }
   }
-  form.onsubmit = async e => {
-    e.preventDefault()
-    if (!selected || submit.disabled) return
-    const data = new FormData(form)
-    function send(image) {
-      data.set("image", image, "score")
-      return fetch(form.action, {method:"POST", body:data, headers, redirect:"error"})
-    }
-    file.disabled = allow.disabled = submit.disabled = true
-    submit.setAttribute("aria-busy","true")
-    const [idle, busy] = submit.querySelectorAll("span")
-    idle.hidden = true
-    busy.hidden = false
-    output.replaceChildren()
+  function upload(image, current) {
+    return new Promise((resolve, reject) => {
+      const body = new FormData()
+      body.set("csrf_token", csrf)
+      body.set("image", image, "score")
+      const xhr = transfer = new XMLHttpRequest()
+      xhr.upload.onprogress = e => {
+        if (current === selection && e.lengthComputable && e.total) {
+          state("uploading", Math.min(99, Math.floor(100 * e.loaded / e.total)))
+        }
+      }
+      xhr.open("POST", form.dataset.upload)
+      xhr.responseType = "json"
+      xhr.timeout = 90000
+      xhr.onload = () => resolve({status:xhr.status, result:xhr.response || {}})
+      xhr.onerror = xhr.onabort = xhr.ontimeout = reject
+      xhr.onloadend = () => { if (transfer === xhr) transfer = null }
+      xhr.send(body)
+    })
+  }
+  async function prepare(current) {
+    state("uploading")
     error("")
     try {
       const large = preview.naturalWidth * preview.naturalHeight > 40000000
-      const resized = large ? await flattenPreview() : null
-      if (!trial.isConnected) return
-      let response = await send(resized || selected)
-      if (!trial.isConnected) return
-      if (!resized && response.status === 400) {
-        const failure = await response.json()
-        if (failure.code !== "image_decode_failed") return error(failure.error || form.dataset.error)
+      const prepared = large || selected.png || selected.heif ? await flattenPreview(selected.png) : null
+      if (current !== selection || !trial.isConnected) return
+      let reply = await upload(prepared || selected.image, current)
+      if (current !== selection || !trial.isConnected) return
+      if (!prepared && reply.status === 400 && reply.result.code === "image_decode_failed") {
         const copy = await flattenPreview()
-        if (!trial.isConnected) return
-        if (!copy) return error(failure.error)
-        response = await send(copy)
+        if (current !== selection || !trial.isConnected) return
+        if (copy) reply = await upload(copy, current)
       }
+      if (current !== selection || !trial.isConnected) return
+      if (reply.status !== 200 || !reply.result.upload) {
+        state("idle")
+        return error(reply.status === 413 ? form.dataset.size : reply.result.error || form.dataset.failed)
+      }
+      token = reply.result.upload
+      state("uploading", 100)
+      // Let the fill reach the right edge before changing the label.
+      await new Promise(resolve => setTimeout(resolve, 180))
+      if (current === selection && token) state("ready")
+    } catch {
+      if (current !== selection) return
+      state("idle")
+      error(form.dataset.failed)
+    }
+  }
+  form.onsubmit = async e => {
+    e.preventDefault()
+    if (!token || submit.disabled || !trial.isConnected) return
+    const data = new URLSearchParams({csrf_token:csrf, upload:token})
+    if (allow.checked) data.set("training","yes")
+    file.disabled = allow.disabled = true
+    state("scanning")
+    output.replaceChildren()
+    error("")
+    try {
+      const response = await fetch(form.action, {method:"POST", body:data, headers, redirect:"error"})
       if (!trial.isConnected) return
-      if (response.status === 413) return error(form.dataset.size)
+      if (response.status === 410) {
+        token = null
+        return prepare(selection)
+      }
       if (!response.ok) return error((await response.json()).error || form.dataset.error)
+      token = null
       const doc = new DOMParser().parseFromString(await response.text(), "text/html")
       const result = doc.querySelector(".trial-review")
       if (!result) throw new Error()
@@ -118,10 +184,8 @@ window.mountOcrTrial = function (root) {
       result.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"})
     } catch { error(form.dataset.error) }
     finally {
-      file.disabled = allow.disabled = submit.disabled = false
-      submit.removeAttribute("aria-busy")
-      idle.hidden = false
-      busy.hidden = true
+      file.disabled = allow.disabled = false
+      if (submit.dataset.state === "scanning") state(token ? "ready" : "idle")
     }
   }
   output.onchange = e => {

@@ -1,9 +1,11 @@
 """Browser-only OCR trial. No account write, no implicit training consent on the wire."""
 
 import logging
+import secrets
 import threading
+import time
 
-from flask import jsonify, render_template, request
+from flask import jsonify, render_template, request, session
 
 from modules.platform import service, store
 from modules.platform.locale import translate
@@ -14,6 +16,13 @@ from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 logger = logging.getLogger(__name__)
 _slot = threading.Lock()
+_upload_slot = threading.Lock()
+_pending_lock = threading.Lock()
+# One core worker, bounded private RAM only. No uploaded file is a training
+# sample until the visitor explicitly requests a scan with training enabled.
+_pending = {}
+UPLOAD_TTL = 300
+UPLOAD_BUDGET = 96 * 1024**2
 SLOTS = [(row, field) for row in JUDGEMENT_ROWS for field in JUDGEMENT_VALUES]
 
 
@@ -41,31 +50,84 @@ def report_for(result):
     )
 
 
-def scan():
+def _key(token):
+    return store.digest(session["csrf_token"] + ":" + token)
+
+
+def _remove(key):
+    with _pending_lock:
+        entry = _pending.pop(key, None)
+        if entry:
+            entry[2].cancel()
+            if entry[0] > time.monotonic():
+                return entry[1]
+    return None
+
+
+def _receive():
     from modules.application import SCORE_RECOGNITION_API_MAX_IMAGE_BYTES as maximum
 
-    try:
-        store.limit("trial-ocr:" + str(request.remote_addr), 5, 60)
-    except store.TooMany:
-        return jsonify(error=translate("操作过于频繁，请稍后再试")), 429
     uploaded = request.files.get("image")
     if not uploaded or len(request.files.getlist("image")) != 1:
         return jsonify(error=translate("请选择一张成绩图")), 400
-    if not _slot.acquire(blocking=False):
+    if not _upload_slot.acquire(blocking=False):
         return jsonify(error=translate("识别服务正忙，请稍后重试。")), 503
     try:
         data = uploaded.stream.read(maximum + 1)
         if len(data) > maximum:
             return jsonify(error="payload_too_large"), 413
-        try:
-            data = normalize_trial_photo(data)
-            verify_score_image(data)
-        except ScoreImageTooLargeError:
-            return jsonify(error="payload_too_large"), 413
-        except (ValueError, EOFError) as exc:
-            # Only the pre-inference failure is safe for the browser to retry.
-            logger.info("OCR trial input rejected (%s)", type(exc).__name__)
-            return jsonify(code="image_decode_failed", error=translate("图片解码失败，请重新保存图片或上传截图。")), 400
+        data = normalize_trial_photo(data)
+        verify_score_image(data)
+        return data
+    except ScoreImageTooLargeError:
+        return jsonify(error="payload_too_large"), 413
+    except (ValueError, EOFError) as exc:
+        logger.info("OCR trial input rejected (%s)", type(exc).__name__)
+        return jsonify(code="image_decode_failed", error=translate("图片解码失败，请重新保存图片或上传截图。")), 400
+    finally:
+        _upload_slot.release()
+
+
+def upload():
+    if request.method == "DELETE":
+        _remove(_key(request.form.get("upload", "")))
+        return "", 204
+    try:
+        store.limit("trial-upload:" + str(request.remote_addr), 12, 60)
+    except store.TooMany:
+        return jsonify(error=translate("操作过于频繁，请稍后再试")), 429
+    data = _receive()
+    if not isinstance(data, bytes):
+        return data
+    token = secrets.token_urlsafe(32)
+    key = _key(token)
+    with _pending_lock:
+        if len(_pending) >= 32 or sum(len(item[1]) for item in _pending.values()) + len(data) > UPLOAD_BUDGET:
+            return jsonify(error=translate("识别服务正忙，请稍后重试。")), 503
+        timer = threading.Timer(UPLOAD_TTL, _remove, args=(key,))
+        timer.daemon = True
+        _pending[key] = (time.monotonic() + UPLOAD_TTL, data, timer)
+        timer.start()
+    return jsonify(upload=token)
+
+
+def scan():
+    try:
+        store.limit("trial-ocr:" + str(request.remote_addr), 5, 60)
+    except store.TooMany:
+        return jsonify(error=translate("操作过于频繁，请稍后再试")), 429
+    if not _slot.acquire(blocking=False):
+        return jsonify(error=translate("识别服务正忙，请稍后重试。")), 503
+    try:
+        if "upload" in request.form:
+            data = _remove(_key(request.form["upload"]))
+            if data is None:
+                return jsonify(code="upload_expired"), 410
+        else:
+            # Pages opened before the split still submit their image on click.
+            data = _receive()
+            if not isinstance(data, bytes):
+                return data
         aid = service.require_session()
         region = store.profile(aid).region if aid else "jp"
         try:
