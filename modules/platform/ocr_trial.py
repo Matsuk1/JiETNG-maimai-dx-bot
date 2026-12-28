@@ -9,7 +9,7 @@ from modules.platform import service, store
 from modules.platform.locale import translate
 from modules.score_recognition import recognizer, trial_samples
 from modules.score_recognition.image_input import normalize_trial_photo, verify_score_image
-from modules.score_recognition.results import InvalidScoreImageError, ScoreImageTooLargeError
+from modules.score_recognition.results import ScoreImageTooLargeError
 from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 logger = logging.getLogger(__name__)
@@ -62,8 +62,10 @@ def scan():
             verify_score_image(data)
         except ScoreImageTooLargeError:
             return jsonify(error="payload_too_large"), 413
-        except InvalidScoreImageError:
-            return jsonify(error=translate("无法读取图片，请选择 HEIC、HEIF、JPG、PNG 或 WebP。")), 400
+        except (ValueError, EOFError) as exc:
+            # Only the pre-inference failure is safe for the browser to retry.
+            logger.info("OCR trial input rejected (%s)", type(exc).__name__)
+            return jsonify(code="image_decode_failed", error=translate("图片解码失败，请重新保存图片或上传截图。")), 400
         aid = service.require_session()
         region = store.profile(aid).region if aid else "jp"
         try:

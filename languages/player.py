@@ -34,6 +34,7 @@ STRINGS = {
     '无法读取图片，请选择 HEIC、HEIF、JPG、PNG 或 WebP。': ('無法讀取圖片，請選擇 HEIC、HEIF、JPG、PNG 或 WebP。', '画像を読み取れません。HEIC、HEIF、JPG、PNG、WebP を選択してください。', '이미지를 읽을 수 없습니다. HEIC, HEIF, JPG, PNG 또는 WebP를 선택하세요.', 'Can’t read this image. Choose a HEIC, HEIF, JPG, PNG or WebP file.'),
     '图片已选择，可直接识别': ('已選擇圖片，可直接辨識', '画像を選択しました。読み取りを開始できます', '이미지를 선택했습니다. 인식을 시작할 수 있습니다', 'Image selected and ready to scan'),
     '此浏览器无法预览该格式。': ('此瀏覽器無法預覽此格式。', 'このブラウザではプレビューできません。', '이 브라우저에서는 미리보기를 지원하지 않습니다.', 'This browser can’t preview this format.'),
+    '图片解码失败，请重新保存图片或上传截图。': ('無法解碼圖片，請重新儲存圖片或上傳截圖。', '画像を読み込めません。保存し直すか、スクリーンショットをお試しください。', '이미지를 읽을 수 없습니다. 다시 저장하거나 스크린샷을 올려 주세요.', 'Couldn’t decode this image. Save a new copy or upload a screenshot.'),
     'JiETNG 账号': ('JiETNG 帳號', 'JiETNG アカウント', 'JiETNG 계정', 'JiETNG account'),
     '下一步': ('下一步', '次へ', '다음', 'Continue'),
     '返回原 QQ 群完成绑定': ('回到原 QQ 群完成連結', '元の QQ グループで連携を完了', '원래 QQ 그룹에서 연동 완료', 'Finish linking in your QQ group'),

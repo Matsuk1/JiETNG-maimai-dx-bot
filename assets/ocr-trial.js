@@ -54,16 +54,39 @@ window.mountOcrTrial = function (root) {
     preview.src = url
   }
   file.required = false
-  file.onchange = () => { choose(file.files[0]); file.value = "" }
+  file.onchange = () => choose(file.files[0])
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over") }
   drop.ondragleave = () => drop.classList.remove("over")
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files[0]) }
   const headers = {"X-JiETNG-Fragment":"ocr"}
+  // Use full decoded pixels, not the scaled CSS preview. The canvas also drops
+  // container metadata that can prevent strict server decoders reading a photo.
+  async function flattenPreview() {
+    const w = preview.naturalWidth, h = preview.naturalHeight
+    if (preview.hidden || !w || !h) return null
+    const canvas = document.createElement("canvas")
+    try {
+      const scale = Math.min(1, 4096 / Math.max(w,h), Math.sqrt(12000000 / (w*h)))
+      canvas.width = Math.max(1,Math.round(w*scale))
+      canvas.height = Math.max(1,Math.round(h*scale))
+      const ctx = canvas.getContext("2d")
+      if (!ctx) return null
+      ctx.fillStyle = "#fff"
+      ctx.fillRect(0,0,canvas.width,canvas.height)
+      ctx.drawImage(preview,0,0,canvas.width,canvas.height)
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/jpeg",0.97))
+      return blob?.size && blob.size <= Number(form.dataset.limit) ? blob : null
+    } catch { return null }
+    finally { canvas.width = canvas.height = 0 }
+  }
   form.onsubmit = async e => {
     e.preventDefault()
     if (!selected || submit.disabled) return
     const data = new FormData(form)
-    data.set("image", selected, "score")
+    function send(image) {
+      data.set("image", image, "score")
+      return fetch(form.action, {method:"POST", body:data, headers, redirect:"error"})
+    }
     file.disabled = allow.disabled = submit.disabled = true
     submit.setAttribute("aria-busy","true")
     const [idle, busy] = submit.querySelectorAll("span")
@@ -72,7 +95,19 @@ window.mountOcrTrial = function (root) {
     output.replaceChildren()
     error("")
     try {
-      const response = await fetch(form.action, {method:"POST", body:data, headers, redirect:"error"})
+      const large = preview.naturalWidth * preview.naturalHeight > 40000000
+      const resized = large ? await flattenPreview() : null
+      if (!trial.isConnected) return
+      let response = await send(resized || selected)
+      if (!trial.isConnected) return
+      if (!resized && response.status === 400) {
+        const failure = await response.json()
+        if (failure.code !== "image_decode_failed") return error(failure.error || form.dataset.error)
+        const copy = await flattenPreview()
+        if (!trial.isConnected) return
+        if (!copy) return error(failure.error)
+        response = await send(copy)
+      }
       if (!trial.isConnected) return
       if (response.status === 413) return error(form.dataset.size)
       if (!response.ok) return error((await response.json()).error || form.dataset.error)

@@ -195,3 +195,30 @@ def test_trial_rejects_invalid_and_oversized_heic(browser, monkeypatch):
         assert resp.status_code == expected
     trial.recognizer.recognize_score_image_bytes.assert_not_called()
     assert not trial_samples.ROOT.exists()
+
+
+def test_multi_picture_jpeg_uses_only_primary_image(browser):
+    client, csrf = browser
+    data = BytesIO()
+    Image.new("RGB", (256, 144), "blue").save(
+        data, "MPO", save_all=True, append_images=[Image.new("RGB", (128, 72), "red")]
+    )
+    data.seek(0)
+    resp = client.post("/player/ocr", data=dict(csrf_token=csrf, image=(data, "chat.jpg")))
+    assert resp.status_code == 200
+    with Image.open(BytesIO(trial.recognizer.recognize_score_image_bytes.call_args.args[0])) as image:
+        assert image.format == "JPEG" and image.size == (256, 144)
+        assert image.getpixel((10, 40))[2] > 220
+
+
+def test_retry_is_limited_to_input_decode_before_inference(browser):
+    client, csrf = browser
+    png = BytesIO()
+    Image.new("RGB", (144, 256), "blue").save(png, "PNG")
+    broken = png.getvalue()[:-12]  # Complete pixels but missing the IEND chunk.
+    resp = client.post("/player/ocr", data=dict(csrf_token=csrf, image=(BytesIO(broken), "score"), training="yes"))
+    assert resp.status_code == 400 and resp.json["code"] == "image_decode_failed"
+    trial.recognizer.recognize_score_image_bytes.assert_not_called()
+    assert not trial_samples.ROOT.exists()
+    missing = client.post("/player/ocr", data=dict(csrf_token=csrf))
+    assert missing.status_code == 400 and "code" not in missing.json

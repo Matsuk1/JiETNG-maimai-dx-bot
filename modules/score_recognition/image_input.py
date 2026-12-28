@@ -26,15 +26,21 @@ def _check_dimensions(source: Image.Image) -> None:
 
 
 def normalize_trial_photo(data: bytes) -> bytes:
-    """Decode the primary HEIF photo for the web trial without changing the public OCR API."""
-    if data[4:8] != b"ftyp":
-        return data
-    from pillow_heif import HeifImageFile, get_file_mimetype
+    """Flatten the primary photo of HEIF and multi-picture JPEG files for the web trial."""
+    if data[4:8] == b"ftyp":
+        from pillow_heif import HeifImageFile, get_file_mimetype
 
-    if not get_file_mimetype(data).startswith(("image/heic", "image/heif")):
+        if not get_file_mimetype(data).startswith(("image/heic", "image/heif")):
+            return data
+        opener = HeifImageFile
+    elif data.startswith(b"\xff\xd8\xff") and b"MPF\0" in data:
+        opener = Image.open
+    else:
         return data
     try:
-        with BytesIO(data) as buf, closing(HeifImageFile(buf)) as photo, BytesIO() as out:
+        with BytesIO(data) as buf, closing(opener(buf)) as photo, BytesIO() as out:
+            if photo.format not in {"HEIF", "MPO"}:
+                return data
             _check_dimensions(photo)
             ImageOps.exif_transpose(photo, in_place=True)
             _check_dimensions(photo)
@@ -47,9 +53,9 @@ def normalize_trial_photo(data: bytes) -> bytes:
     except ScoreImageTooLargeError:
         raise
     except Image.DecompressionBombError as exc:
-        raise ScoreImageTooLargeError("HEIF dimensions exceed the pixel limit") from exc
+        raise ScoreImageTooLargeError("Photo dimensions exceed the pixel limit") from exc
     except (OSError, EOFError, ValueError, RuntimeError, SyntaxError) as exc:
-        raise InvalidScoreImageError("Could not decode HEIF photo") from exc
+        raise InvalidScoreImageError("Could not decode the primary photo") from exc
 
 
 def _open_score_image(data: bytes, stack: ExitStack) -> Image.Image:
