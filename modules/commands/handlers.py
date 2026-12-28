@@ -16,7 +16,7 @@ from modules.commands.command_parsers import (
     parse_plate_query,
 )
 from modules.commands.command_parsers import parse_level_rank_progress as _parse_level_rank_progress_text
-from modules.i18n import language_catalog
+from modules.i18n import get_user_language, language_catalog
 from modules.image_orchestrator import (
     generate_level_rank_progress,
     generate_level_records,
@@ -26,6 +26,7 @@ from modules.image_orchestrator import (
     random_song,
     search_song,
 )
+from modules.messages.image_errors import failure_reason, image_failure
 from modules.messages.results import account_action, calculation, service_status, status
 from modules.messages.text import input_error, segaid_error, song_error
 from modules.platform.actions import account_action_url
@@ -105,6 +106,12 @@ def cmd_song_info(ctx):
         if quoted_message_id:
             try:
                 image_bytes = download_attachment(quoted_message_id)
+            except (InvalidScoreImageError, OSError) as exc:
+                return image_failure(
+                    failure_reason(exc, "download"), "info", ctx.event.provider,
+                    get_user_language(ctx.user_id), group=bool(ctx.event.conversation),
+                )
+            try:
                 recognition = recognize_score_image_bytes(
                     image_bytes,
                     fields=("main_title",),

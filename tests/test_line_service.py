@@ -89,7 +89,7 @@ def test_core_cannot_replay_replies(client):
 
 def test_download_rejects_untrusted_paths_and_large_chunked_images(client, monkeypatch):
     path = "/internal/line/content"
-    response = Mock()
+    response = Mock(status_code=200)
     response.iter_content.return_value = [b"123", b"456"]
     get = Mock(return_value=nullcontext(response))
     monkeypatch.setattr(line.requests, "get", get)
@@ -101,6 +101,66 @@ def test_download_rejects_untrusted_paths_and_large_chunked_images(client, monke
     assert get.call_args.args[0] == "https://api-data.line.me/v2/bot/message/123/content"
     response.iter_content.return_value = [b"123"]
     assert client.post(path, json=dict(message_id="123"), headers=AUTH).data == b"123"
+
+
+@pytest.mark.parametrize("upstream,expected", [
+    (400, 410), (404, 410), (410, 410), (413, 413),
+    (202, 502), (302, 502), (403, 502), (429, 502), (503, 502),
+])
+def test_line_content_errors_do_not_become_images(client, monkeypatch, upstream, expected):
+    response = Mock(status_code=upstream)
+    monkeypatch.setattr(line.requests, "get", Mock(return_value=nullcontext(response)))
+    reply = client.post("/internal/line/content", json=dict(message_id="123"), headers=AUTH)
+    assert reply.status_code == expected
+    response.iter_content.assert_not_called()
+
+
+@pytest.mark.parametrize("code,title,alert", [
+    (410, "原图无法获取", False),
+    (413, "图片过大", False),
+    (502, "图片暂时无法下载", True),
+])
+def test_line_download_failure_gives_recovery_instead_of_running_ocr(monkeypatch, code, title, alert):
+    from modules.clients import using_client
+    from modules.clients.line import profile
+    from modules.clients.line.adapter import line_client
+    from modules.commands import recognition
+
+    response = Mock(status_code=code)
+    response.raise_for_status.side_effect = line.requests.HTTPError("gateway error")
+    monkeypatch.setattr(profile, "request_delivery", Mock(return_value=nullcontext(response)))
+    monkeypatch.setattr(recognition, "notify_admins_error", Mock())
+    monkeypatch.setattr(recognition, "recognize_score_image_bytes", Mock())
+    monkeypatch.setattr(recognition, "smart_reply", Mock())
+    with using_client(line_client, "zh"):
+        event = Mock(user_id="guest:test", source_type="user", reply_token="test", provider="line")
+        recognition._score_recognition_queue_task(event, "ocr", "123", details=True)
+    recognition.recognize_score_image_bytes.assert_not_called()
+    assert recognition.notify_admins_error.called == alert
+    recognition.smart_reply.assert_called_once()
+    message, = recognition.smart_reply.call_args.args[2]
+    assert message["title"] == title
+    assert "ocr -details" in message["text"]
+    assert "过期" not in message["text"] or code == 410
+
+
+def test_ocr_recovery_messages_are_localized():
+    from modules.i18n import language_codes
+    from modules.messages.image_errors import image_failure
+
+    for reason in ("unavailable", "too_large", "invalid", "download", "result"):
+        for provider in ("line", "qq", "discord"):
+            bodies = set()
+            for lang in language_codes():
+                message = image_failure(reason, "ocr", provider, lang, group=True)
+                assert message["title"] and message["text"]
+                if reason != "result":
+                    assert "ocr" in message["text"]
+                assert "{" not in message["text"]
+                if reason == "too_large":
+                    assert ("20 MB" if provider == "line" else "8 MB") in message["text"]
+                bodies.add(message["text"])
+            assert len(bodies) == len(language_codes())
 
 
 def test_outbound_allowlist_and_minimal_profile(client, monkeypatch):

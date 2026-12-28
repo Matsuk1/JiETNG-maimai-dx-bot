@@ -31,6 +31,10 @@ class Channel:
         async with self.http.post(self.url + path, **options, allow_redirects=False) as response:
             if response.status == 204:
                 return {}
+            if image and response.status in (413, 415):
+                result = await response.json()
+                if result.get("messages"):
+                    return result
             if response.status not in (200, 202):
                 raise RuntimeError(f"Channel HTTP {response.status}")
             return await response.json()

@@ -99,12 +99,22 @@ def outbound(operation):
             timeout=(5, 30),
             allow_redirects=False,
         ) as response:
-            response.raise_for_status()
+            # Only a complete response is an image. Do not forward upstream
+            # URLs, message IDs or error bodies to the core.
+            if response.status_code in (400, 404, 410):
+                return jsonify(error="content_unavailable"), 410
+            if response.status_code == 413:
+                abort(413)
+            if response.status_code != 200:
+                log.warning("LINE content download failed (HTTP %s)", response.status_code)
+                return jsonify(error="content_download_failed"), 502
             buf = bytearray()
             for chunk in response.iter_content(65536):
                 if len(buf) + len(chunk) > LIMIT:
                     abort(413)
                 buf.extend(chunk)
+        if not buf:
+            return jsonify(error="content_download_failed"), 502
         return Response(bytes(buf), mimetype="application/octet-stream")
     if operation == "push":
         msgs = data.get("messages")

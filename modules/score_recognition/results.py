@@ -52,3 +52,11 @@ class InvalidScoreImageError(ValueError):
 
 class UnsupportedScoreImageError(InvalidScoreImageError):
     """The uploaded image format is not supported by the OCR API."""
+
+
+class ScoreImageUnavailableError(InvalidScoreImageError):
+    """The original message no longer provides downloadable content."""
+
+
+class ScoreImageTooLargeError(InvalidScoreImageError):
+    """The attachment exceeds the channel's download limit."""

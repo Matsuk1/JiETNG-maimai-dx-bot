@@ -10,11 +10,12 @@ from modules.clients import download_attachment, show_loading
 from modules.commands.command_config import require_command_access
 from modules.commands.command_parsers import parse_fix_record_command
 from modules.commands.tasks import enqueue_command_task
-from modules.i18n import format_catalog, language_catalog
+from modules.i18n import format_catalog, get_user_language, language_catalog
 from modules.image_orchestrator import get_user_bg_filter
 from modules.images.recognition import generate_score_recognition_picture
 from modules.images.skins import DEFAULT_USER_SKIN, user_skin
 from modules.images.upload import upload_generated_image
+from modules.messages.image_errors import failure_reason, image_failure
 from modules.messages.replies import smart_reply
 from modules.messages.results import image_message, recognition, status
 from modules.messages.text import access_error
@@ -26,7 +27,10 @@ from modules.score_recognition.recognizer import (
     score_recognition_needs_manual_fix,
     validate_recognized_judgement,
 )
-from modules.score_recognition.results import expand_score_recognition_calc_variants
+from modules.score_recognition.results import (
+    InvalidScoreImageError,
+    expand_score_recognition_calc_variants,
+)
 from modules.user_db import get_user_field
 from modules.user_manager import get_user_timezone
 
@@ -104,6 +108,7 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
     user_id = event.user_id
     source_type = event.source_type
     request_started_at = time.perf_counter()
+    stage = "download"
     try:
         logger.info(
             "[Recognize] → OCR started: command=%s user_id=%s quoted_message_id=%s",
@@ -114,6 +119,7 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
         download_started_at = time.perf_counter()
         image_bytes = download_attachment(quoted_message_id)
         download_seconds = time.perf_counter() - download_started_at
+        stage = "recognition"
         if command == "crop":
             crop_img = build_score_crop_preview_image(
                 image_bytes,
@@ -122,6 +128,7 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
                 timezone_offset=get_user_timezone(user_id),
                 bg_filter=get_user_bg_filter(user_id),
             )
+            stage = "result"
             original_url, preview_url = asyncio.run(upload_generated_image(crop_img, user_id))
             if not original_url or not preview_url:
                 raise RuntimeError("Score crop preview upload failed")
@@ -143,6 +150,7 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
             result = recognize_score_image_bytes(image_bytes, ver=ver)
             result = validate_recognized_judgement(result, ver=ver, image_bytes=image_bytes)
             result_variants = expand_score_recognition_calc_variants(result)
+            stage = "result"
             if details or (
                 len(result_variants) == 1 and score_recognition_needs_manual_fix(result_variants[0])
             ):
@@ -165,21 +173,21 @@ def _score_recognition_queue_task(event, command: str, quoted_message_id: str, d
                 result.get("validation"),
             )
     except Exception as e:
-        logger.exception("[Recognize] ✗ OCR failed: user_id=%s error=%s", user_id, e)
-        notify_admins_error(
-            error_title="Score Recognition Failed",
-            error_details=f"{type(e).__name__}: {str(e)}\n\n{traceback.format_exc()}",
-            context={"Task": "recognize", "QuotedMessageId": quoted_message_id},
-            user_id=user_id,
-        )
-        reply_messages = [
-            status(
-                language_catalog("main.recognition_failed_title"),
-                language_catalog("main.recognition_failed_body"),
-                user_id,
-                tone="danger",
+        if isinstance(e, InvalidScoreImageError):
+            logger.info("[Recognize] Image rejected: stage=%s reason=%s", stage, type(e).__name__)
+        else:
+            logger.exception("[Recognize] OCR failed: stage=%s reason=%s", stage, type(e).__name__)
+            notify_admins_error(
+                error_title="Score Recognition Failed",
+                error_details=f"{type(e).__name__}: {str(e)}\n\n{traceback.format_exc()}",
+                context={"Task": "recognize", "Stage": stage, "QuotedMessageId": quoted_message_id},
+                user_id=user_id,
             )
-        ]
+        command_text = command + (" -details" if details else "")
+        reply_messages = [image_failure(
+            failure_reason(e, stage), command_text, event.provider, get_user_language(user_id),
+            group=bool(event.conversation),
+        )]
 
     try:
         reply_started_at = time.perf_counter()

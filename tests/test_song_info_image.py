@@ -44,6 +44,19 @@ class SongInfoImageTests(unittest.TestCase):
                 self.recognize.assert_called_once_with(b'image', fields=('main_title',))
                 self.search.assert_awaited_once_with('user', '白ゆき', 'jp')
 
+    def test_unavailable_photo_is_not_a_song_lookup_failure(self):
+        from modules.score_recognition.results import ScoreImageUnavailableError
+
+        self.download.side_effect = ScoreImageUnavailableError()
+        ctx = self.context("info", "photo-id")
+        ctx.event.provider, ctx.event.conversation = "line", None
+        with patch.object(handlers, "get_user_language", return_value="zh"):
+            item = handlers.cmd_song_info(ctx)
+        self.assertEqual(item["title"], "原图无法获取")
+        self.assertIn("info", item["text"])
+        self.recognize.assert_not_called()
+        self.search.assert_not_awaited()
+
     def test_text_search_and_bare_command(self):
         self.assertEqual(handlers.cmd_song_info(self.context('info 白ゆき', None)), 'song-result')
         self.download.assert_not_called()

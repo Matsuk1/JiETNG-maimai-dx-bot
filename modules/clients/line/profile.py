@@ -6,7 +6,7 @@ from modules.clients import fallback_nickname
 from modules.clients.line.delivery import deliver, request_delivery
 from modules.clients.line.identity import recipient
 from modules.images.inputs import read_asset
-from modules.score_recognition.results import InvalidScoreImageError
+from modules.score_recognition.results import ScoreImageTooLargeError, ScoreImageUnavailableError
 from modules.user_db import get_user_field
 from modules.user_manager import edit_user_value, get_user_nickname
 
@@ -15,12 +15,14 @@ logger = logging.getLogger(__name__)
 
 def download_line_message_content(message_id: str) -> bytes:
     with request_delivery("content", stream=True, message_id=message_id) as response:
+        if response.status_code == 410:
+            raise ScoreImageUnavailableError("LINE content is unavailable")
         try:
             if response.status_code == 413:
                 raise ValueError("Oversized content")
             return read_asset(response, max_bytes=20 * 1024**2)
         except ValueError as exc:
-            raise InvalidScoreImageError("LINE image exceeds the 20 MiB limit") from exc
+            raise ScoreImageTooLargeError("LINE image exceeds the 20 MiB limit") from exc
 
 
 def resolve_nickname(user_id, use_cache=True):

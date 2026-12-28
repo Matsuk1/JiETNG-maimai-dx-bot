@@ -169,26 +169,38 @@ _QUOTE_TTL = 180
 _IMAGE_COMMAND = re.compile(SCREENSHOT_COMMAND, re.I)
 
 
+class AttachmentError(ValueError):
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
 def download_image(url):
     parsed = urlsplit(url)
     if parsed.scheme != "https" or parsed.netloc.lower() not in IMAGE_HOSTS:
         raise ValueError("Unsupported QQ attachment")
     with requests.get(url, stream=True, timeout=(3, 8), allow_redirects=False) as response:
         mime = response.headers.get("Content-Type", "").partition(";")[0].lower()
-        if (
-            response.status_code != 200
-            or mime not in {"image/png", "image/jpeg", "image/webp", "application/octet-stream"}
-            or int(response.headers.get("Content-Length", 0)) > IMAGE_LIMIT
-        ):
-            raise ValueError("Unsupported QQ image")
+        if response.status_code in (403, 404, 410):
+            raise AttachmentError("unavailable")
+        if response.status_code == 413:
+            raise AttachmentError("too_large")
+        if response.status_code != 200:
+            raise AttachmentError("download")
+        if mime not in {"image/png", "image/jpeg", "image/webp", "application/octet-stream"}:
+            raise AttachmentError("invalid")
+        if int(response.headers.get("Content-Length", 0)) > IMAGE_LIMIT:
+            raise AttachmentError("too_large")
         data = bytearray()
         deadline = time.monotonic() + 12
         for chunk in response.iter_content(65536):
-            if len(data) + len(chunk) > IMAGE_LIMIT or time.monotonic() > deadline:
-                raise ValueError("QQ image too large")
+            if time.monotonic() > deadline:
+                raise AttachmentError("download")
+            if len(data) + len(chunk) > IMAGE_LIMIT:
+                raise AttachmentError("too_large")
             data.extend(chunk)
         if not data:
-            raise ValueError("Empty QQ image")
+            raise AttachmentError("download")
         return bytes(data)
 
 
@@ -256,17 +268,13 @@ def process(call, event, private):
         if url:
             try:
                 extras["image"] = download_image(url)
+            except AttachmentError as exc:
+                extras["image_error"] = exc.reason
             except (ValueError, requests.RequestException):
-                send(target, mid, {"text": "无法读取图片，请重新发送 PNG 或 JPG 截图。", "images": []})
-                return
-        try:
-            reply = call(
-                "qq", subject, text, private, None if private else chat, display, message_id=mid, **extras
-            )
-        except requests.HTTPError as exc:
-            if not url or exc.response is None or exc.response.status_code not in (400, 413, 415):
-                raise
-            reply = {"text": "请发送不超过 8 MB 的有效成绩截图。", "images": []}
+                extras["image_error"] = "download"
+        reply = call(
+            "qq", subject, text, private, None if private else chat, display, message_id=mid, **extras
+        )
         if reply.get("text") or reply.get("images") or reply.get("buttons"):
             send(target, mid, reply)
             delivery.info("QQ reply scope=%s images=%d elapsed=%.3fs",
@@ -302,6 +310,8 @@ def enqueue(call, event, private, *, sent_at=None):
                     event = (subject, chat, mid, pending or "ocr", display, *meta)
             elif is_ocr(text):
                 _screenshots.cancel(room, subject)
+        elif meta and "image_error" in meta[0]:
+            _screenshots.cancel(room, subject)
         elif is_ocr(text):
             _screenshots.wait_for_image(room, subject, mid, text, sent_at=sent_at)
         try:
@@ -391,6 +401,8 @@ def webhook(call):
         image = attachment(d, (private, chat, subject), mid, text.lstrip("/").strip())
         if image:
             extras["attachment"] = image
+        elif is_ocr(text) and isinstance(d.get("message_reference"), dict) and d["message_reference"].get("message_id"):
+            extras["image_error"] = "unavailable"
         elif full_group and not text and d.get("attachments"):
             text = "[attachment]"
             extras["media"] = "attachment"

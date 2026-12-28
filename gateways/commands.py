@@ -18,6 +18,10 @@ HELP_NAMES.update(help="help_index", artist="search_by_artist", designer="search
 def execute(call, provider, *, on_accepted=None, **payload):
     prefix = "channels/" + provider
     response = call(prefix + "/commands", **payload)
+    if payload.get("image") and response.status_code in (413, 415):
+        result = response.json()
+        if result.get("messages"):
+            return result
     if on_accepted and (response.status_code == 202 or
                         (response.status_code == 200 and response.json().get("messages"))):
         on_accepted()

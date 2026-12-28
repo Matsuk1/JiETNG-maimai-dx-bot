@@ -461,3 +461,24 @@ def test_discord_score_targets_are_private_and_survive_confirmation():
             await client.close()
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("error,reason", [
+    (discord.NotFound(NS(status=404, reason="Missing"), "missing"), "unavailable"),
+    (discord.Forbidden(NS(status=403, reason="Forbidden"), "blocked"), "unavailable"),
+    (asyncio.TimeoutError(), "download"), (OSError(), "download"),
+    (None, "too_large"),
+])
+def test_discord_ocr_recovery_preserves_private_response(error, reason):
+    async def scenario():
+        channel = NS(run=AsyncMock(return_value=("再送", None)))
+        send = AsyncMock()
+        image = NS(content_type="image/png", size=5 if error else 9000000, read=AsyncMock(side_effect=error))
+        event = dict(subject="42", scope="group", ephemeral=True)
+        await deliver(channel, event, "ocr -flex", image, send, ephemeral=True)
+        channel.run.assert_awaited_once_with(dict(event, image_error=reason), "ocr -details", None)
+        assert "再送" in str(send.await_args)
+        if not error:
+            image.read.assert_not_awaited()
+
+    asyncio.run(scenario())

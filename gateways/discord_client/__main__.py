@@ -122,10 +122,12 @@ class Gateway(discord.Client):
                 if (isinstance(source, discord.Message) and source.author.id == message.author.id
                         and source.channel.id == message.channel.id):
                     attachment = next(iter(source.attachments), None)
+                if not attachment:
+                    event["image_error"] = "unavailable"
             else:
                 attachment = self.screenshots.latest(message.channel.id, message.author.id, sent_at=sent_time(message))
         if is_ocr(command):
-            if attachment:
+            if attachment or event.get("image_error"):
                 self.screenshots.cancel(message.channel.id, message.author.id)
             elif event["scope"] == "user":
                 self.screenshots.wait_for_image(

@@ -2,7 +2,9 @@
 
 import asyncio
 import logging
+import re
 
+import aiohttp
 import discord
 from discord import app_commands
 
@@ -10,7 +12,7 @@ from gateways import plain
 from gateways.recent_images import OCR_WINDOW, is_ocr
 from gateways.service_status import snapshot
 from shared.catalog import select_text
-from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, discord_public, short_name
+from shared.channel_protocol import CHAT_COMMANDS, CHAT_RANKS, SCREENSHOT_LIMIT, discord_public, short_name
 from shared.chat_guide import command_link, label
 
 log = logging.getLogger("jietng.gateway")
@@ -373,19 +375,32 @@ def binding_prompt(subject, binding, lang):
     return actions
 
 
+async def read_attachment(attachment):
+    if attachment.size > SCREENSHOT_LIMIT:
+        return None, "too_large"
+    if attachment.size <= 0 or attachment.content_type not in {"image/png", "image/jpeg", "image/webp"}:
+        return None, "invalid"
+    try:
+        data = await attachment.read()
+    except (discord.NotFound, discord.Forbidden):
+        return None, "unavailable"
+    except (discord.HTTPException, aiohttp.ClientError, OSError, asyncio.TimeoutError):
+        return None, "download"
+    if not data:
+        return None, "download"
+    if len(data) > SCREENSHOT_LIMIT:
+        return None, "too_large"
+    return data, None
+
+
 async def deliver(channel, event, command, attachment, send, *, ephemeral=False):
     try:
         content = None
+        command = re.sub(r"^/?ocr\s+-flex$", "ocr -details", command, flags=re.I)
         if attachment:
-            if not (
-                0 < attachment.size <= 8388608
-                and attachment.content_type in {"image/png", "image/jpeg", "image/webp"}
-            ):
-                await send("PNG / JPEG / WebP · ≤ 8 MiB")
-                return True
-            content = await attachment.read()
-            if not content or len(content) > 8388608:
-                raise ValueError("Invalid attachment")
+            content, reason = await read_attachment(attachment)
+            if reason:
+                event = dict(event, image_error=reason)
         body, url = await asyncio.wait_for(channel.run(event, command, content), timeout=155)
     except Exception as exc:
         log.warning("Core request failed (%s)", type(exc).__name__)
@@ -431,7 +446,7 @@ def sent_time(message):
 
 
 async def private_command(ctx, channel, event, command, attachment, screenshots):
-    if screenshots is None or not is_ocr(command):
+    if screenshots is None or not is_ocr(command) or event.get("image_error"):
         return await private_reply(ctx, channel, event, command, attachment)
     room, sender = ctx.channel.id, ctx.user.id
     when = sent_time(ctx)
@@ -468,6 +483,8 @@ def private_prompt(channel, event, command, attachment, locale=None, *, screensh
             request = interaction_event(ctx)
             if event.get("target"):
                 request["target"] = event["target"]
+            if event.get("image_error"):
+                request["image_error"] = event["image_error"]
             await private_command(ctx, channel, request, command, attachment, screenshots)
 
     button.callback = reveal

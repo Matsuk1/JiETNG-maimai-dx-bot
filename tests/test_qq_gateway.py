@@ -655,3 +655,31 @@ def test_qq_group_score_target_reaches_core(bot, monkeypatch):
     worker(*args)
     assert core.call_args.kwargs["target"] == "other"
     assert core.call_args.kwargs["text"] == "b50"
+
+
+@pytest.mark.parametrize("upstream,reason", [
+    (403, "unavailable"), (404, "unavailable"), (410, "unavailable"),
+    (413, "too_large"), (429, "download"), (503, "download"), (None, "unavailable"),
+])
+def test_qq_ocr_recovery_preserves_scope_without_forwarding_urls(bot, monkeypatch, upstream, reason):
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(qq, "_recent_images", OrderedDict())
+    url = "https://gchat.qpic.cn/img?secret=private"
+    get = Mock(return_value=nullcontext(Mock(status_code=upstream, headers={})))
+    monkeypatch.setattr(qq.requests, "get", get)
+    core, send = Mock(), Mock()
+    core.return_value.status_code = 200
+    core.return_value.json.return_value = dict(language="ja", messages=[dict(type="status", title="画像", text="再送")])
+    monkeypatch.setattr(app, "core", core)
+    monkeypatch.setattr(qq, "send", send)
+    fields = (dict(attachments=[dict(content_type="image/png", url=url)]) if upstream
+              else dict(message_reference=dict(message_id="missing")))
+    assert event(bot, content="<@!123> /ocr", **fields).status_code == 200
+    worker, *args = qq._lanes[0].submit.call_args.args
+    worker(*args)
+    assert get.called == bool(upstream)
+    assert core.call_args.kwargs["image_error"] == reason
+    assert core.call_args.kwargs["scope"] == "group"
+    assert "secret" not in str(core.call_args)
+    assert "再送" in send.call_args.args[2]["text"]

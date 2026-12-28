@@ -15,6 +15,7 @@ from modules.event_tracker import track_event
 from modules.messages import replies
 from modules.messages.actions import handle_action, valid_action
 from modules.messages.events import handle_location_message, handle_text_message
+from modules.messages.image_errors import image_failure
 from modules.messages.text import system_error
 from modules.platform import chat_images, control
 from modules.platform.actions import issue_action
@@ -220,6 +221,22 @@ def invoke(provider):
         other = accounts.by_identity(provider, target) if target else None
         interaction.has_target = bool(target)
         interaction.target = other.user_id if other else None
+
+        def reject_image(reason, code=200):
+            item = image_failure(reason, " ".join(text.lower().split()), provider, language, group=scope != "user")
+            if decision:
+                control.outgoing(provider, data, decision.name, [item])
+            result = dict(language=language, messages=[item])
+            if code != 200:
+                result["error"] = "image_too_large" if code == 413 else "invalid_image"
+            return jsonify(result), code
+
+        if "image_error" in data:
+            if (provider not in ("qq", "discord") or quote is not None or request.mimetype == "multipart/form-data"
+                    or data["image_error"] not in ("unavailable", "download", "too_large", "invalid")
+                    or not re.fullmatch(SCREENSHOT_COMMAND, text.strip(), re.I)):
+                abort(400)
+            return reject_image(data["image_error"])
         if request.mimetype == "multipart/form-data":
             from modules.score_recognition.image_input import verify_score_image
             from modules.score_recognition.results import InvalidScoreImageError
@@ -229,11 +246,11 @@ def invoke(provider):
             limit = SCREENSHOT_LIMIT
             content = request.files["image"].read(limit + 1)
             if len(content) > limit:
-                abort(413)
+                return reject_image("too_large", 413)
             try:
                 verify_score_image(content)
             except InvalidScoreImageError:
-                abort(415)
+                return reject_image("invalid", 415)
             if decision:
                 chat_images.enqueue(event_id, 0, content)
             quote = UploadedImage(content)

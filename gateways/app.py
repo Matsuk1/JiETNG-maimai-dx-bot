@@ -26,7 +26,7 @@ def require(name):
 
 
 def call(provider, subject, text, private, conversation=None, display=None, *, message_id=None, image=None,
-         target=None, mentioned=True, media=None):
+         target=None, mentioned=True, media=None, image_error=None):
     if len(os.environ["CHANNEL_KEY"]) < 32:
         abort(503)
     context = {}
@@ -78,6 +78,8 @@ def call(provider, subject, text, private, conversation=None, display=None, *, m
     if provider == "qq":
         if image is not None:
             fields["image"] = image
+        elif image_error:
+            fields["image_error"] = image_error
         if target and not action:
             fields["target"] = target
     data = commands.execute(
