@@ -1,0 +1,47 @@
+{% from 'player/controls.html' import glyph %}
+<form class="trial-review" method="post" action="/player/ocr/review"
+      data-correct="{{t('已确认全部正确')}}" data-errors="{{t('已标记为识别有误')}}" data-local="{{t('仅在本页标记，未保存样本。')}}"
+      data-removed="{{t('已删除训练样本')}}" data-error="{{t('操作未完成，请刷新页面后重试。')}}">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+  {% if receipt %}<input type="hidden" name="receipt" value="{{receipt}}">{% endif %}
+  <header>
+    <div class="trial-status {{'passed' if report.passed}}">
+      {{glyph('check' if report.passed else 'warning')}}
+      {{t('校验通过' if report.passed else '未定位到判定表，请换一张完整的成绩图。' if not report.count else '校验未通过' if report.failed else '请核对结果')}}
+      <strong>{{t('已切割')}} {{report.count}} / 25</strong>
+    </div>
+    {% if report.title or report.achievement is number %}
+    <div class="trial-score"><h2>{{report.title or '—'}}</h2>
+      {% if report.achievement is number %}<b>{{'%.4f'|format(report.achievement)}}%</b>{% endif %}
+    </div>
+    {% endif %}
+  </header>
+  {% if report.count %}
+  <p>{{t('图下为每格初读数字。点击标记错格，问号表示需核对，横线表示未读到。')}}</p>
+  <table>
+    <thead><tr><th></th>{% for name in ['CP','P','GREAT','GOOD','MISS'] %}<th scope="col">{{name}}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in report.cells|batch(5) %}
+      <tr><th scope="row">{{row[0].row|upper}}</th>
+        {% for cell in row %}
+        <td><label class="trial-cell {{'uncertain' if cell.check}}">
+          <input type="checkbox" name="mistake" value="{{cell.row}}.{{cell.column}}" aria-label="{{cell.row|upper}} {{cell.column|upper}} {{cell.text or '—'}}">
+          {% if cell.image %}<img src="data:image/png;base64,{{cell.image}}" alt="">{% else %}<span></span>{% endif %}
+          <b>{{cell.text or '—'}}{{'?' if cell.text and cell.check}}</b>
+        </label></td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="trial-verdict">
+    <button name="verdict" value="correct">{{glyph('check')}}{{t('全部正确')}}</button>
+    <button name="verdict" value="errors">{{glyph('warning')}}{{t('识别有误')}}</button>
+  </div>
+  {% endif %}
+  <p role="status" class="trial-response"></p>
+  <div class="trial-sample">
+    <small>{{t('已保存训练样本' if receipt else '样本未保存' if consent else '仅本次识别，未保存样本。')}}</small>
+    {% if receipt %}<button name="verdict" value="delete">{{t('删除样本')}}</button>{% endif %}
+  </div>
+</form>

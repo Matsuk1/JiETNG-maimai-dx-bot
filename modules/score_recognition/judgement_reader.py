@@ -352,6 +352,8 @@ def recognize_judgement_cells_raw(
     col_bounds: list[int],
     row_gap: float,
     engine: PaddleOcrEngine,
+    *,
+    samples=None,
 ) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, float]]] | None:
     """Recognize isolated numeric cells without enhancement or value repair."""
     row_names = JUDGEMENT_ROW_NAMES
@@ -371,7 +373,7 @@ def recognize_judgement_cells_raw(
             crops.append(image.crop((cell_left, cell_top, cell_right, cell_bottom)))
             slots.append((row_name, column_name))
 
-    return _recognize_cell_batch(crops, slots, engine)
+    return _recognize_cell_batch(crops, slots, engine, samples=samples)
 
 
 def _recognize_cell_batch(
@@ -380,11 +382,25 @@ def _recognize_cell_batch(
     engine: PaddleOcrEngine,
     *,
     pose_cells: bool = False,
+    samples=None,
 ) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, float]]] | None:
     """Use the resident Paddle recognizer once for the known cell bounds."""
     if not crops:
         return None
     items = engine.read_digit_cells(crops) if pose_cells else engine.read_cropped_lines(crops)
+    if samples is not None:
+        # Keep the first independent read, before thresholding, retries or chart corrections.
+        from base64 import b64encode
+        from io import BytesIO
+
+        for i, ((row, column), crop) in enumerate(zip(slots, crops, strict=True)):
+            item = items[i] if items and len(items) == len(slots) else {}
+            with BytesIO() as buffer:
+                crop.save(buffer, format="PNG", exif=b"", icc_profile=None)
+                samples.append(dict(
+                    row=row, column=column, image=b64encode(buffer.getvalue()).decode("ascii"),
+                    text=str(item.get("text") or "")[:12], confidence=float(item.get("score") or 0),
+                ))
     if items is None:
         return None
 
@@ -403,9 +419,10 @@ def _recognize_cell_batch(
 def recognize_pose_cells(
     cells: dict[tuple[str, str], Image.Image],
     engine: PaddleOcrEngine,
+    samples=None,
 ) -> tuple[dict, dict]:
     """Use the digit model for the raw grid and for uncertain-cell retries."""
-    batch = _recognize_cell_batch(list(cells.values()), list(cells), engine, pose_cells=True)
+    batch = _recognize_cell_batch(list(cells.values()), list(cells), engine, pose_cells=True, samples=samples)
     if not batch:
         return {}, {}
     values, scores = batch
@@ -531,20 +548,7 @@ def recognize_judgement_from_table(
     return result or None
 
 
-def recognize_judgement_by_columns(
-    table_image_source: str | Path | Image.Image,
-    output_dir: str | Path | None,
-    engine: PaddleOcrEngine,
-    layout_hint: str | None = None,
-    confidence_out: dict[str, dict[str, float]] | None = None,
-    target_rows: Iterable[str] | None = None,
-    target_cells: set[tuple[str, str]] | None = None,
-) -> dict[str, dict[str, int]] | None:
-    if isinstance(table_image_source, Image.Image):
-        image = table_image_source.convert("RGB")
-    else:
-        with Image.open(table_image_source) as source:
-            image = source.convert("RGB")
+def _table_layout(image, engine, layout_hint, output_dir):
     width, height = image.size
     prefer_isolated_cells = False
     if layout_hint == "dxnet":
@@ -592,6 +596,38 @@ def recognize_judgement_by_columns(
     elif layout_hint not in FIXED_TABLE_LAYOUT_HINTS:
         row_centers, col_bounds = layout
 
+    return row_centers, col_bounds, detect_row_labels, prefer_isolated_cells
+
+
+def read_table_samples(image, engine, layout_hint, samples):
+    """Read separate crops for layouts normally recognized by table or column."""
+    centers, bounds, _, _ = _table_layout(image, engine, layout_hint, None)
+    if len(centers) != 5 or len(bounds) != 6:
+        return
+    gap = (centers[-1] - centers[0]) / 4
+    if gap <= 0:
+        return
+    recognize_judgement_cells_raw(image, centers, bounds, gap, engine, samples=samples)
+
+
+def recognize_judgement_by_columns(
+    table_image_source: str | Path | Image.Image,
+    output_dir: str | Path | None,
+    engine: PaddleOcrEngine,
+    layout_hint: str | None = None,
+    confidence_out: dict[str, dict[str, float]] | None = None,
+    target_rows: Iterable[str] | None = None,
+    target_cells: set[tuple[str, str]] | None = None,
+) -> dict[str, dict[str, int]] | None:
+    if isinstance(table_image_source, Image.Image):
+        image = table_image_source.convert("RGB")
+    else:
+        with Image.open(table_image_source) as source:
+            image = source.convert("RGB")
+    width, height = image.size
+    row_centers, col_bounds, detect_row_labels, prefer_isolated_cells = _table_layout(
+        image, engine, layout_hint, output_dir
+    )
     row_names = JUDGEMENT_ROW_NAMES
     column_names = JUDGEMENT_VALUE_NAMES
     target_row_set = (

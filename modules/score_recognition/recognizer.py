@@ -161,6 +161,7 @@ def validate_recognized_judgement(
                 image_bytes,
                 ver=ver,
                 layout_override="dxnet",
+                **({"include_cells": True} if "cell_samples" in result else {}),
             )
             fallback_raw = deepcopy(fallback.get("parsed") or {})
             fallback = _validate_recognized_judgement(
@@ -477,6 +478,8 @@ def recognize_score_image_bytes(
     line_like_preprocess: bool = False,
     ver: str = "jp",
     layout_override: str | None = None,
+    *,
+    include_cells: bool = False,
 ) -> dict[str, Any]:
     global _ENGINE_REQUEST_COUNT, _OCR_LAST_USED
     # Waiting requests retain only compressed bytes, never full RGB frames.
@@ -488,7 +491,7 @@ def recognize_score_image_bytes(
         rss_before = _process_rss_mb()
         try:
             with closing(decode_score_image(image_bytes, line_like_preprocess=line_like_preprocess)) as image:
-                result = _recognize_decoded_image(image, fields, layout_override)
+                result = _recognize_decoded_image(image, fields, layout_override, include_cells)
             if _ENGINE is not None:
                 _ENGINE_REQUEST_COUNT += 1
             return result
@@ -497,12 +500,14 @@ def recognize_score_image_bytes(
             _manage_model_memory(periodic=False, rss_before=rss_before)
 
 
-def _recognize_decoded_image(image, fields, layout_override):
+def _recognize_decoded_image(image, fields, layout_override, include_cells=False):
     ocr_fields, _, process_image_data = _load_ocr_module()
     selected_fields = tuple(fields or ocr_fields)
 
     def process(layout=None):
         kwargs = {"engine_factory": _engine}
+        if include_cells:
+            kwargs["include_cells"] = True
         if layout is not None:
             kwargs["layout_override"] = layout
         return process_image_data(

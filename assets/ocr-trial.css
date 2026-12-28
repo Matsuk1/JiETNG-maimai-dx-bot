@@ -1,0 +1,67 @@
+.shell:has(.page-ocr) { --content:700px }
+.trial, .trial form, .trial header, .trial-paper { display:grid; min-width:0; gap:16px }
+.trial form,.trial-paper { border:1px solid var(--line); padding:clamp(16px,3vw,26px); border-radius:10px; background:var(--panel) }
+.trial header,.trial-paper { gap:7px }
+.trial :is(h2,p),.trial-paper { margin:0 }
+.trial h2 { color:var(--ink); font-size:18px; line-height:1.45; overflow-wrap:anywhere }
+.trial p,.trial small,.trial-paper small { font-size:13px; font-weight:400; line-height:1.6; color:var(--muted) }
+.trial [hidden],.trial-output:empty,.trial-response:empty { display:none!important }
+.trial a,.trial-paper a { color:var(--orange-dark); text-decoration:none }
+.trial-drop,.trial-pick { display:grid; gap:7px; place-items:center; align-content:center }
+.trial-drop { position:relative; min-height:192px; padding:12px; background:var(--band,var(--paper-2)); border:1px dashed var(--line); border-radius:9px; cursor:pointer; overflow:hidden }
+.trial-drop:is(:hover,:focus-within,.over) { border-color:var(--orange); background:var(--tint) }
+.trial-drop img { width:100%; max-height:270px; object-fit:contain; border-radius:6px }
+.trial-drop .binding-icon { width:26px; height:26px; color:var(--orange-dark); margin-bottom:4px }
+.trial-change { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; align-items:center; border-radius:7px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:8px 12px; font-size:13px }
+.trial-change .binding-icon { width:15px; height:15px; margin:0 }
+.trial-permission label { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5; cursor:pointer }
+.trial-permission input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; margin:1px 0 0; accent-color:var(--orange-dark) }
+.trial-permission p { margin:5px 0 0 28px }
+.trial button { display:flex; min-height:42px; padding:8px 12px; gap:8px; justify-content:center; align-items:center; font-size:14px; font-weight:600 }
+.trial .trial-scan button { background:var(--orange-dark); color:var(--paper); width:100% }
+.trial .trial-scan button:disabled:not([aria-busy]) { background:var(--paper-2); color:var(--muted); opacity:1 }
+.trial button[aria-busy] { cursor:wait }
+@media (prefers-reduced-motion:no-preference) {
+  .trial button[aria-busy] svg { animation:trial-pulse .85s ease-in-out infinite alternate }
+  @keyframes trial-pulse { to {opacity:.3} }
+}
+.trial .trial-error,.trial-cell.uncertain b { color:var(--orange-dark) }
+.trial-paper div,.trial-paper a,.trial-score,.trial-sample,.trial-status { display:flex; align-items:center; gap:10px; justify-content:space-between }
+.trial-paper a { line-height:1.45; font-size:16px; font-weight:650 }
+.trial-paper svg { flex:none }
+.trial-paper div { font-size:13px; font-weight:600 }
+.trial-paper small { font-size:12px; overflow-wrap:anywhere }
+.trial-review { scroll-margin-top:14px }
+.trial-status { justify-content:flex-start; color:var(--orange-dark); font-size:14px; font-weight:600 }
+.trial-status svg { flex:none }
+.trial-status strong { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums }
+.trial-status.passed { color:var(--success,#288261) }
+.trial-score { flex-wrap:wrap; font-size:21px }
+.trial table { margin:0; width:100%; table-layout:fixed; border-collapse:separate; border-spacing:4px; color:var(--ink) }
+.trial :is(th,td) { padding:0; border:0; text-align:center; font-size:clamp(10px,2.6vw,12px) }
+.trial th { height:22px; color:var(--muted) }
+.trial th[scope=row] { text-align:left }
+.trial thead th:nth-child(4) { color:#bd4585 }
+.trial thead th:nth-child(5) { color:var(--success,#288261) }
+.trial-cell { position:relative; display:grid; gap:5px; justify-items:center; background:var(--paper-2); border:1px solid transparent; border-radius:6px; padding:5px 2px; font-size:15px; font-variant-numeric:tabular-nums; line-height:1.2; overflow-wrap:anywhere }
+.trial-cell :is(img,span) { display:block; width:100%; aspect-ratio:2.4; object-fit:contain; border-radius:3px }
+.trial-cell:focus-within,.trial-cell:hover { border-color:var(--orange) }
+.trial-cell:has(:checked) { background:var(--tint); border-color:var(--orange-dark); color:var(--orange-dark) }
+.trial .trial-cell input,.trial .trial-drop input { opacity:0; position:absolute; inset:0; z-index:1; width:100%; height:100%; min-height:0; margin:0; padding:0; cursor:pointer }
+.trial-verdict { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.trial-verdict button { background:var(--panel); color:var(--ink); border:1px solid var(--line) }
+.trial-verdict button:first-child { color:var(--success,#288261) }
+.trial-verdict button:last-child { color:var(--orange-dark) }
+.trial-verdict button:hover { background:var(--paper-2) }
+.trial-sample { border-top:1px solid var(--line); padding-top:10px }
+.trial-sample button { color:var(--orange-dark); background:transparent; min-height:36px; font-size:13px; padding:3px; flex:none }
+@media(max-width:500px) {
+  .trial .trial-review { padding:14px 10px }
+  .trial table { border-spacing:2px }
+  .trial th:first-child { width:39px }
+  .trial-cell { font-size:13px }
+  .trial-verdict button { padding-inline:4px; font-size:13px; gap:3px }
+}
+.trial-paper a span { text-wrap:balance }
+.trial-status strong { color:inherit }
+.trial-cell:has(:checked)::after { content:"×"; position:absolute; top:-4px; right:-3px; border-radius:50%; width:15px; height:15px; line-height:14px; text-align:center; background:var(--orange-dark); color:var(--paper); font-size:14px; font-weight:700 }

@@ -549,7 +549,7 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
     let path = url.pathname
     if (path === "/") path = "/player/overview"
     if (["/player/privacy","/player/bookmarklet","/player/guide"].includes(path)) return helpTab
-    if (!playerLinks) return null
+    if (!playerLinks && path !== "/player/ocr") return null
     if (path === "/player/apps") path = "/player/security"
     return tabs.find(tab => tab.pathname === path) || sections.find(link => link.pathname === path)
   }
@@ -628,6 +628,7 @@ if (nav && !document.querySelector(".account-editor") && window.fetch && window.
       }
       if (!restore || !history.state?.roster) next.classList.add("page-change")
       oldPage.replaceWith(next)
+      window.mountOcrTrial?.(next)
       const installer = next.querySelector("[data-bookmarklet]")
       if (installer) installBookmarklet(installer)
       showVerification()

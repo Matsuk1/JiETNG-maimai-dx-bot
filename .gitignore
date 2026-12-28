@@ -105,3 +105,6 @@ artifacts/skin-preview/
 /deploy/private/
 /artifacts/jietng-platform-*/
 /rich-menu-candidate.json
+
+# Private web OCR samples
+data/ocr-training/

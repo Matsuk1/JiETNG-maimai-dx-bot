@@ -21,6 +21,7 @@ from modules.score_recognition.cropper import crop_result_fields_in_memory, iter
 from modules.score_recognition.judgement_grid import FIXED_TABLE_LAYOUT_HINTS
 from modules.score_recognition.judgement_reader import (
     FULL_TABLE_MIN_CONFIDENCE,
+    read_table_samples,
     recognize_judgement_by_columns,
     recognize_judgement_from_table,
     recognize_pose_cells,
@@ -72,17 +73,23 @@ def parse_result(fields: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return parsed
 
 
-def _read_judgements(source, field_meta, engine, debug_input):
+def _read_judgements(source, field_meta, engine, debug_input, samples=None):
     points = field_meta.get("grid_points")
     if points is None or field_meta.get("layout_hint") == "dxnet":
-        return _table_ocr(field_meta, engine, debug_input)
+        result = _table_ocr(field_meta, engine, debug_input)
+        if samples is not None:
+            try:
+                read_table_samples(field_meta["image"], engine, field_meta.get("layout_hint"), samples)
+            except Exception:
+                logger.warning("[Recognize] Cell preview unavailable for table layout")
+        return result
 
     # A cropped-off row has no pixels to retry. A five-row OCR pass would read
     # the first visible row twice or move it to the wrong judgement type.
     clipped = clipped_rows(points)
     try:
         cells = crop_grid_cells(source, points)
-        values, scores = recognize_pose_cells(cells, engine)
+        values, scores = recognize_pose_cells(cells, engine, samples)
     except Exception:
         logger.exception("[Recognize] Grid OCR failed, retrying with table OCR")
         values, scores = {}, {}
@@ -179,6 +186,7 @@ def process_image_data(
     debug_output_dir: str | Path | None = None,
     engine_factory=None,
     layout_override: str | None = None,
+    include_cells: bool = False,
 ) -> dict[str, Any]:
     """Run the production OCR pipeline entirely in memory."""
     started_at = time.perf_counter()
@@ -211,6 +219,7 @@ def process_image_data(
     ocr_fields: dict[str, dict[str, Any]] = {}
     field_seconds: dict[str, float] = {}
 
+    samples = [] if include_cells else None
     for field in selected_fields:
         field_started_at = time.perf_counter()
         field_meta = metadata["fields"].get(field)
@@ -218,7 +227,7 @@ def process_image_data(
             continue
         if field == "sub_judgement_table":
             column_values, column_confidences, table_backend, retried = _read_judgements(
-                source_image, field_meta, engine, debug_input
+                source_image, field_meta, engine, debug_input, samples
             )
             logger.debug(
                 "[Recognize] Judgement OCR result: backend=%s values=%s",
@@ -276,6 +285,7 @@ def process_image_data(
             "fields": field_seconds,
             "total": time.perf_counter() - started_at,
         },
+        **({"cell_samples": samples} if include_cells else {}),
         "source": "memory",
         "crop_metadata": debug_metadata or public_metadata,
         "ocr_fields": ocr_fields,

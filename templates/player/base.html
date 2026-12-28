@@ -18,7 +18,9 @@
 <script defer src="/static/portal-actions.js?v=1"></script>
 <link rel="stylesheet" href="/static/score-sheet.css?v=2">
 <script defer src="/static/score-sheet.js?v=2"></script>
-<script defer src="/static/player.js?v=30"></script>
+<link rel="stylesheet" href="/static/ocr-trial.css?v=1">
+<script defer src="/static/ocr-trial.js?v=1"></script>
+<script defer src="/static/player.js?v=31"></script>
 <link rel="stylesheet" href="/static/console.css?v=17">
 <link rel="stylesheet" href="/static/page-title.css?v=1">
 {% block extra_head %}{% endblock %}
@@ -55,6 +57,7 @@
     </nav>
     {% endif %}
     <nav class="desk-extra">
+      <a data-section="ocr" href="/player/ocr" {{'aria-current=page' if page=='ocr'}}>{{glyph('scan')}}{{t('OCR 尝鲜')}}</a>
       <a data-section="commands" href="/player/commands" {{'aria-current=page' if page=='commands'}}>{{glyph('commands')}}{{t('命令介绍')}}</a>
       {% if menu %}<a data-section="developer" href="/player/developer" {{'aria-current=page' if page=='developer'}}>{{glyph('lock')}}{{t(developer_title)}}</a>{% endif %}
       <a data-section="api" href="/player/api" {{'aria-current=page' if page=='api'}}>{{glyph('code')}}{{t('API 文档')}}</a>

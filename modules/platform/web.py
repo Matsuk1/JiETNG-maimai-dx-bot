@@ -52,6 +52,7 @@ PAGES = {
     "guide": "使用指南",
     "privacy": "隐私政策",
     "commands": "命令介绍",
+    "ocr": "OCR 尝鲜",
     "bookmarklet": "书签工具",
 }
 AUTH = {"login": "登录", "register": "创建账号", "recover": "找回账号", "enter": "确认登录"}
@@ -613,6 +614,20 @@ for legacy_path, public_page in (
                              view_func=document)
 
 
+@web.post("/player/ocr")
+def trial_scan():
+    from modules.platform.ocr_trial import scan
+
+    return scan()
+
+
+@web.post("/player/ocr/review")
+def trial_review():
+    from modules.platform.ocr_trial import review
+
+    return review()
+
+
 @web.get("/")
 @web.get("/player/<page>")
 def portal(page="overview", notice=None, settings_error=None, created=None, game_tab=False, edit_mail=False):
@@ -633,6 +648,12 @@ def portal(page="overview", notice=None, settings_error=None, created=None, game
                 session["privacy_lang"] = lang
             else:
                 session.pop("privacy_lang", None)
+    if page == "ocr":
+        from modules.application import SCORE_RECOGNITION_API_MAX_IMAGE_BYTES
+
+        return render_template("player/portal.html", page=page, title=PAGES[page], aid=aid,
+                               fragment=partial(), developer_title=developer_title,
+                               image_limit=SCORE_RECOGNITION_API_MAX_IMAGE_BYTES)
     if page == "commands":
         from modules.platform.command_docs import reference
         from modules.platform.locale import current

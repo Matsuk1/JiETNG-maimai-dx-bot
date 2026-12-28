@@ -46,7 +46,13 @@ def shutdown_runtime():
 
 
 def custom_cleanup():
-    """Release idle caches."""
+    """Release idle caches and expired samples."""
+    from modules.score_recognition import trial_samples
+
+    try:
+        trial_samples.cleanup()
+    except OSError:
+        logger.exception("[System] OCR sample cleanup failed")
     try:
         # 清理用户昵称缓存
         cleaned_nicknames = cleanup_user_caches(user_manager_module)
