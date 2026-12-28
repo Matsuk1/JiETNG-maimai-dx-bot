@@ -1,13 +1,14 @@
 <section class="trial" data-trial>
   <form method="post" action="/player/ocr" enctype="multipart/form-data" class="trial-scan"
         data-limit="{{image_limit}}" data-size="{{t('图片太大，请压缩后重试。')}}"
-        data-bad="{{t('无法读取图片，请选择 JPG、PNG 或 WebP。')}}" data-error="{{t('操作未完成，请刷新页面后重试。')}}">
+        data-bad="{{t('无法读取图片，请选择 HEIC、HEIF、JPG、PNG 或 WebP。')}}" data-error="{{t('操作未完成，请刷新页面后重试。')}}">
     {{csrf()}}
     <header><h2>{{t('识别成绩图')}}</h2><p>{{t('上传机台照片或成绩截图，逐格核对判定。不会写入个人成绩。')}}</p></header>
     <label class="trial-drop">
-      <input name="image" type="file" required accept="image/jpeg,image/png,image/webp" aria-label="{{t('选择图片')}}">
+      <input name="image" type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" aria-label="{{t('选择图片')}}">
       <img hidden alt="">
-      <span class="trial-pick">{{glyph('image')}}<b>{{t('选择图片')}}</b><small>JPG · PNG · WebP &nbsp;≤ {{image_limit // 1048576}} MB</small></span>
+      <span class="trial-pick">{{glyph('image')}}<b>{{t('选择图片')}}</b><small>HEIC · HEIF · JPG · PNG · WebP &nbsp;≤ {{image_limit // 1048576}} MB</small></span>
+      <span class="trial-pick trial-ready" hidden>{{glyph('image')}}<b>{{t('图片已选择，可直接识别')}}</b><small>{{t('此浏览器无法预览该格式。')}}</small></span>
       <span class="trial-change" hidden>{{glyph('sync')}}{{t('更换图片')}}</span>
     </label>
     <div class="trial-permission">

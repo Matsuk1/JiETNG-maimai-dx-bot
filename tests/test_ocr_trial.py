@@ -157,3 +157,41 @@ def test_net_trial_scans_25_crops_in_one_batch():
     engine.read_cropped_lines.assert_called_once()
     assert [(s["row"], s["column"]) for s in samples] == trial.SLOTS
     assert [s["text"] for s in samples] == list(map(str, range(25)))
+
+
+def heic_photo():
+    import pillow_heif
+
+    out = BytesIO()
+    photo = Image.new("RGB", (144, 256), "blue")
+    photo.getexif()[270] = "private caption"
+    pillow_heif.from_pillow(photo).save(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("brand", [b"heic", b"mif1"])
+def test_trial_accepts_heif_without_filename_or_mime(browser, brand):
+    client, csrf = browser
+    data = heic_photo()
+    image = BytesIO(data[:8] + brand + data[12:])
+    resp = client.post("/player/ocr", data=dict(csrf_token=csrf, image=(image, "score", "application/octet-stream")))
+    assert resp.status_code == 200 and resp.text.count('name="mistake"') == 25
+    normalized = trial.recognizer.recognize_score_image_bytes.call_args.args[0]
+    with Image.open(BytesIO(normalized)) as decoded:
+        assert decoded.format == "JPEG" and decoded.size == (144, 256)
+        assert not decoded.getexif()
+        assert decoded.getpixel((40, 50))[2] > 220
+    assert not trial_samples.ROOT.exists()
+
+
+def test_trial_rejects_invalid_and_oversized_heic(browser, monkeypatch):
+    from modules.score_recognition import image_input
+
+    client, csrf = browser
+    photo = heic_photo()
+    monkeypatch.setattr(image_input, "MAX_SCORE_IMAGE_PIXELS", 100)
+    for data, expected in [(photo[:32], 400), (photo, 413)]:
+        resp = client.post("/player/ocr", data=dict(csrf_token=csrf, training="yes", image=(BytesIO(data), "IMG.HEIC")))
+        assert resp.status_code == expected
+    trial.recognizer.recognize_score_image_bytes.assert_not_called()
+    assert not trial_samples.ROOT.exists()

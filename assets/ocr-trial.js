@@ -6,7 +6,8 @@ window.mountOcrTrial = function (root) {
   const drop = form.querySelector(".trial-drop"), preview = drop.querySelector("img")
   const submit = form.querySelector("button"), alert = form.querySelector(".trial-error")
   const output = trial.querySelector(".trial-output")
-  let selected, previewURL
+  const fallback = drop.querySelector(".trial-ready")
+  let selected, previewURL, selection = 0
   try { if (localStorage.getItem("ocr-training") === "no") allow.checked = false } catch {}
   allow.onchange = () => {
     try { localStorage.setItem("ocr-training", allow.checked ? "yes" : "no") } catch {}
@@ -15,26 +16,41 @@ window.mountOcrTrial = function (root) {
     alert.textContent = text
     alert.hidden = !text
   }
-  function choose(image) {
+  async function choose(image) {
     if (!image || file.disabled) return
+    const current = ++selection
     URL.revokeObjectURL(previewURL)
+    preview.onload = preview.onerror = null
+    preview.removeAttribute("src")
     selected = null
     submit.disabled = true
-    preview.hidden = true
+    fallback.hidden = preview.hidden = true
     drop.querySelector(".trial-change").hidden = true
     drop.querySelector(".trial-pick").hidden = false
+    output.replaceChildren()
     if (image.size > Number(form.dataset.limit)) return error(form.dataset.size)
-    if (!/^image\/(jpeg|png|webp)$/i.test(image.type)) return error(form.dataset.bad)
     error("")
+    // Files and Photos may omit the MIME type or supply a generic one.
+    let signature
+    try {
+      signature = String.fromCharCode(...new Uint8Array(await image.slice(0,12).arrayBuffer()))
+    } catch { if (current === selection) error(form.dataset.bad); return }
+    if (current !== selection) return
+    const heif = /^ftyp(hei[cxms]|hev[cxms]|mif1|msf1)$/.test(signature.slice(4))
+    if (!heif && !/^(\xff\xd8\xff|\x89PNG\r\n\x1a\n|RIFF[\s\S]{4}WEBP)/.test(signature)) return error(form.dataset.bad)
     const url = previewURL = URL.createObjectURL(image)
-    preview.onload = () => {
+    function ready(show) {
       URL.revokeObjectURL(url)
+      if (current !== selection) return
+      if (!show && !heif) return error(form.dataset.bad)
       selected = image
-      submit.disabled = preview.hidden = drop.querySelector(".trial-change").hidden = false
+      preview.hidden = !show
+      fallback.hidden = show
+      submit.disabled = drop.querySelector(".trial-change").hidden = false
       drop.querySelector(".trial-pick").hidden = true
-      output.replaceChildren()
     }
-    preview.onerror = () => { URL.revokeObjectURL(url); error(form.dataset.bad) }
+    preview.onload = () => ready(true)
+    preview.onerror = () => ready(false)
     preview.src = url
   }
   file.required = false

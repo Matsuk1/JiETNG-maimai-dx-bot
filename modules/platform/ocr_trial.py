@@ -8,8 +8,8 @@ from flask import jsonify, render_template, request
 from modules.platform import service, store
 from modules.platform.locale import translate
 from modules.score_recognition import recognizer, trial_samples
-from modules.score_recognition.image_input import verify_score_image
-from modules.score_recognition.results import InvalidScoreImageError
+from modules.score_recognition.image_input import normalize_trial_photo, verify_score_image
+from modules.score_recognition.results import InvalidScoreImageError, ScoreImageTooLargeError
 from shared.score_rules import JUDGEMENT_ROWS, JUDGEMENT_VALUES
 
 logger = logging.getLogger(__name__)
@@ -58,9 +58,12 @@ def scan():
         if len(data) > maximum:
             return jsonify(error="payload_too_large"), 413
         try:
+            data = normalize_trial_photo(data)
             verify_score_image(data)
+        except ScoreImageTooLargeError:
+            return jsonify(error="payload_too_large"), 413
         except InvalidScoreImageError:
-            return jsonify(error=translate("无法读取图片，请选择 JPG、PNG 或 WebP。")), 400
+            return jsonify(error=translate("无法读取图片，请选择 HEIC、HEIF、JPG、PNG 或 WebP。")), 400
         aid = service.require_session()
         region = store.profile(aid).region if aid else "jp"
         try:
