@@ -436,6 +436,11 @@ async def generate_records(user_id, id_use, type="best50", command="", ver="jp")
 
 @user_image
 async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ver="jp"):
+    # The friend endpoint only returns all-time scores across all difficulties.
+    # Those rows are neither ordered by play time nor a bounded recent list.
+    if type == "rct50":
+        return text_message(get_multilingual_text(language_catalog("messages.friend_recent_unavailable"), user_id))
+
     _udata = get_user(user_id)
     if not _udata or 'sega_id' not in _udata or 'sega_pwd' not in _udata:
         return segaid_error(user_id)

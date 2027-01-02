@@ -466,6 +466,11 @@ def process(event):
 def run(event):
     try:
         process(event)
+    except requests.HTTPError as exc:
+        response = exc.response
+        origin = "LINE" if str(getattr(response, "url", "")).startswith(API) else "upstream"
+        log.error("LINE event failed (%s, %s, HTTP %s)", event.get("type"), origin,
+                  getattr(response, "status_code", None))
     except Exception as exc:
         log.error("LINE event failed (%s, %s)", event.get("type"), type(exc).__name__)
     finally:
@@ -481,7 +486,18 @@ def enqueue(event):
         return True
     src = event.get("source") or {}
     chat = src.get("groupId") or src.get("roomId") or src.get("userId")
-    _lanes[hash(str(chat)) % len(_lanes)].submit(run, event)
+    handler = run
+    if event.get("type") in ("message", "postback"):
+        stamp = event.get("timestamp")
+        handler = commands.queued_handler(run, _slots, stamp / 1000 if isinstance(stamp, int) else None)
+    try:
+        _lanes[hash(str(chat)) % len(_lanes)].submit(handler, event)
+    except RuntimeError:
+        _slots.release()
+        if isinstance(key, str) and key:
+            with _lock:
+                _seen.pop(key, None)
+        return False
     return True
 
 

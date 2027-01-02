@@ -482,3 +482,19 @@ def test_discord_ocr_recovery_preserves_private_response(error, reason):
             image.read.assert_not_awaited()
 
     asyncio.run(scenario())
+
+
+def test_discord_discards_old_messages_before_dispatch():
+    from datetime import datetime, timedelta, timezone
+
+    async def scenario():
+        client = NS(user=object(), handle_message=AsyncMock())
+        now = datetime.now(timezone.utc)
+        message = NS(webhook_id=None, author=NS(bot=False), created_at=now - timedelta(minutes=2))
+        await Gateway.on_message(client, message)
+        client.handle_message.assert_not_awaited()
+        message.created_at = now
+        await Gateway.on_message(client, message)
+        client.handle_message.assert_awaited_once_with(message)
+
+    asyncio.run(scenario())

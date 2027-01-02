@@ -1,12 +1,15 @@
 """Read player profiles and score records from the official site."""
 
 import asyncio
+import logging
 import re
 from urllib.parse import parse_qs, quote, urlsplit
 
 from modules.maimai.charts import DIFFICULTIES, chart_type_from_icons, score_record
 from modules.maimai.transport import _create_session, _mobile_base, fetch_dom
 from modules.maimai_utils import get_rating_image_path, normalize
+
+logger = logging.getLogger(__name__)
 
 
 def _music_icon(icon_paths, default='back'):
@@ -75,33 +78,32 @@ async def get_maimai_info(cookies: dict, ver="jp"):
         trophy_blocks = trophy_dom.xpath(
             '//div[contains(@class, "trophy_inner_block") and contains(@class, "f_13")]'
         )
+        trophy_content = ""
         if trophy_blocks:
-            trophy_block = trophy_blocks[0]
-            trophy_texts = trophy_block.xpath('.//text()')
-            trophy_content = trophy_texts[1] if len(trophy_texts) > 1 else "ERROR"
-        else:
-            trophy_content = "ERROR"
+            trophy_content = " ".join(t.strip() for t in trophy_blocks[0].itertext() if t.strip())
 
-        # 根据 rating 数值选择本地 rating block 图片
-        rating_str = rating[0].strip() if rating else "0"
-        try:
-            rating_int = int(rating_str)
-        except ValueError:
-            rating_int = 0
-        rating_block_path = get_rating_image_path(rating_int)
+        name = user_name[0].strip() if user_name else ""
+        rating_str = rating[0].strip() if rating else ""
+        if not name or not re.fullmatch(r"[0-9]{1,5}", rating_str):
+            logger.warning("[Maimai] Invalid player page: region=%s", ver)
+            return {}
 
         user_info = {
-            "name": user_name[0] if user_name else "NAME_ERROR",
-            "rating_block_path": rating_block_path,
+            "name": name,
+            "rating_block_path": get_rating_image_path(int(rating_str)),
             "rating": rating_str,
-            "cource_rank_url": cource_rank_url[0] if cource_rank_url else "N/A",
-            "class_rank_url": class_rank_url[0] if class_rank_url else "N/A",
-            "icon_url": icon_url[0] if icon_url else "N/A",
-            "nameplate_url": nameplate_url[0] if nameplate_url else "N/A",
-            "trophy_url": f"https://maimaidx.jp/maimai-mobile/img/trophy_{trophy_type}.png",
-            "trophy_content": trophy_content if trophy_content else "N/A",
         }
-
+        for key, values in (
+            ("cource_rank_url", cource_rank_url),
+            ("class_rank_url", class_rank_url),
+            ("icon_url", icon_url),
+            ("nameplate_url", nameplate_url),
+        ):
+            if values and values[0].strip():
+                user_info[key] = values[0].strip()
+        if trophy_content:
+            user_info["trophy_content"] = trophy_content
+            user_info["trophy_url"] = f"https://maimaidx.jp/maimai-mobile/img/trophy_{trophy_type}.png"
         return user_info
 
 

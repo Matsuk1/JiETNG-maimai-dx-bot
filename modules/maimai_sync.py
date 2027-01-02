@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 from datetime import datetime
 from uuid import uuid4
@@ -140,21 +141,28 @@ async def sync_maimai_user_data(user_id, ver="jp", *, verified_session=None):
         get_recent_records(cookies, ver),
     )
 
-    if user_info == "MAINTENANCE" or maimai_records == "MAINTENANCE" or recent_records == "MAINTENANCE":
+    if "MAINTENANCE" in (user_info, maimai_records, recent_records) or (
+        isinstance(user_info, dict) and user_info.get("error") == "MAINTENANCE"
+    ):
         return failure(
             "Maintenance", "The official website is under maintenance. Please try again later.", 503
         )
 
+    # An error page can be HTTP 200. Never replace a known-good snapshot
+    # with placeholders or publish a mix of old and new score tables.
+    profile = user_info if isinstance(user_info, dict) else {}
+    name = profile.get("name")
     func_status = {
-        "User Info": bool(user_info and user_info.get("rating") not in (None, "ERROR")),
-        "Best Records": bool(maimai_records),
-        "Recent Records": bool(recent_records),
+        "User Info": bool(
+            isinstance(name, str) and name.strip() and name.strip() not in {"NAME_ERROR", "ERROR", "N/A"}
+            and re.fullmatch(r"[0-9]{1,5}", str(profile.get("rating")))
+        ),
+        "Best Records": isinstance(maimai_records, list) and bool(maimai_records),
+        "Recent Records": isinstance(recent_records, list) and bool(recent_records),
     }
-    error = not all(func_status.values())
-    if error:
+    if not all(func_status.values()):
         logger.warning("[Sync] Incomplete game data: %s", func_status)
-        if verified_session is not None:
-            return failure("Data fetch incomplete", "Incomplete data after binding.", 502)
+        return failure("Data fetch incomplete", "Incomplete data. Previous data was retained.", 502)
 
     # Network requests run outside the transaction. Lock only during the final
     # binding check and writes so an in-flight sync cannot undo a disconnect.
@@ -167,31 +175,31 @@ async def sync_maimai_user_data(user_id, ver="jp", *, verified_session=None):
             user_data.get(key) != binding.get(key) for key in ("game_revision", "sega_id", "version", "aime")
         ):
             return failure("Account changed", "Game account changed during sync.", 409)
-        if maimai_records:
-            write_record(user_id, maimai_records, cursor=cursor)
-        if recent_records:
-            write_record(user_id, recent_records, recent=True, cursor=cursor)
-        if func_status["User Info"]:
-            user_data["personal_info"] = user_info
-            if not error:
-                user_data["last_update"] = current_time
-                remember_rating(user_id, user_info["rating"], cursor=cursor)
-            save_user(user_id, user_data, cursor=cursor, raise_on_error=True)
+        write_record(user_id, maimai_records, cursor=cursor)
+        write_record(user_id, recent_records, recent=True, cursor=cursor)
+        # Rank badges and titles may be absent. Preserve them on refresh,
+        # but never carry another player's decorations across a rebind.
+        previous = {} if verified_session is not None else user_data.get("personal_info") or {}
+        valid_fields = {
+            key: value for key, value in profile.items()
+            if value is not None and value not in ("", "ERROR", "NAME_ERROR", "N/A")
+        }
+        user_data["personal_info"] = {**previous, **valid_fields}
+        user_data["last_update"] = current_time
+        remember_rating(user_id, profile["rating"], cursor=cursor)
+        save_user(user_id, user_data, cursor=cursor, raise_on_error=True)
 
     elapsed_time = time.time() - start_time
-    username = user_data.get('personal_info', {}).get('name', 'N/A')
-    rating = user_data.get('personal_info', {}).get('rating', 'N/A')
-
     return {
-        "success": not error,
-        "error": None if not error else "Data fetch incomplete",
-        "message": "Sync completed successfully." if not error else "Sync completed with incomplete data.",
-        "status_code": 200 if not error else 502,
+        "success": True,
+        "error": None,
+        "message": "Sync completed successfully.",
+        "status_code": 200,
         "user_id": user_id,
         "version": ver,
-        "username": username,
-        "rating": rating,
-        "last_update": current_time if not error else user_data.get("last_update"),
+        "username": profile["name"],
+        "rating": profile["rating"],
+        "last_update": current_time,
         "elapsed_time": elapsed_time,
         "func_status": func_status,
         "best_count": len(maimai_records) if maimai_records else 0,

@@ -482,6 +482,8 @@ MESSAGE_TEXTS = {
     'friend_list_alt_text': 'ゲーム内フレンド',
     'friend_rcd_error_text': '指定されたユーザーはフレンドに登録されていません。',
     'friend_rcd_group_warning_text': 'フレンド成績コマンドは個人チャット専用です。ボットに直接メッセージを送信してください。',
+    'friend_recent_unavailable': 'フレンドのプレイ履歴は取得できません。ベストスコアは fr フレンドコード b50 で確認できます。',
+    'sync_incomplete': 'ゲームデータをすべて取得できなかったため、前回のデータを保持しました。しばらくしてから再度お試しください。',
     'friend_rcd_text': '{name} のデータ',
     'info_error_text': 'プレイヤー情報がありません。先にスコアを同期してください。',
     'input_error_text': 'コマンドを認識できませんでした。help で使い方と例を確認できます。',

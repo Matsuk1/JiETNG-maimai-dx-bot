@@ -19,17 +19,34 @@ from modules.maimai_manager import login_to_maimai
 from modules.maimai_sync import sync_maimai_user_data
 from modules.messages.replies import smart_reply
 from modules.messages.results import friends, status, sync_result
-from modules.messages.text import friend_error, get_friend_list_alt_text, maintenance_error, sega_auth_error, segaid_error
+from modules.messages.text import (
+    friend_error,
+    get_friend_list_alt_text,
+    maintenance_error,
+    sega_auth_error,
+    segaid_error,
+)
 from modules.platform.game_friends import GameFriends
 from modules.user_db import get_user
 
 logger = logging.getLogger(__name__)
 
 
-async def maimai_update(user_id, ver="jp", *, include_image=True):
+async def maimai_update(user_id, ver="jp", *, include_image=True, trigger=None):
     previous_rating = ((get_user(user_id) or {}).get("personal_info") or {}).get("rating")
-    result = await sync_maimai_user_data(user_id, ver)
+    try:
+        result = await sync_maimai_user_data(user_id, ver)
+    except Exception as exc:
+        if trigger:
+            track_event("sync_task", user_id=user_id, metadata={
+                "success": False, "trigger": trigger, "error": type(exc).__name__,
+            })
+        raise
 
+    if trigger:
+        track_event("sync_task", user_id=user_id, metadata={
+            "success": bool(result.get("success")), "trigger": trigger, "error": result.get("error"),
+        })
     if result.get("error") == "Authentication failed":
         return sega_auth_error(user_id)
     if result.get("error") == "Account not bound":
@@ -38,6 +55,14 @@ async def maimai_update(user_id, ver="jp", *, include_image=True):
         return login_rate_limit_message(user_id)
     if result.get("error") == "Maintenance":
         return maintenance_error(user_id)
+
+    if not result.get("success"):
+        return status(
+            language_catalog("main.query_failed_title"),
+            language_catalog("messages.sync_incomplete"),
+            user_id,
+            tone="warning",
+        )
 
     extra_messages = []
 
@@ -67,22 +92,10 @@ async def maimai_update(user_id, ver="jp", *, include_image=True):
     return messages
 
 
-def _run_update(user_id, ver, trigger, *, include_image):
-    try:
-        reply = asyncio.run(maimai_update(user_id, ver, include_image=include_image))
-    except Exception as exc:
-        track_event(
-            "sync_task",
-            user_id=user_id,
-            metadata={"success": False, "trigger": trigger, "error": str(exc)[:200]},
-        )
-        raise
-    track_event("sync_task", user_id=user_id, metadata={"success": True, "trigger": trigger})
-    return reply
-
-
 def async_maimai_update_task(ctx):
-    reply = _run_update(ctx.user_id, ctx.mai_ver, "user", include_image=ctx.source_type == "user")
+    reply = asyncio.run(maimai_update(
+        ctx.user_id, ctx.mai_ver, include_image=ctx.source_type == "user", trigger="user"
+    ))
     if ctx.reply_token:
         smart_reply(ctx.user_id, ctx.reply_token, reply, source_type=ctx.source_type)
 

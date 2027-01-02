@@ -480,6 +480,8 @@ MESSAGE_TEXTS = {
     'friend_list_alt_text': '遊戲好友',
     'friend_rcd_error_text': '指定使用者不在你的好友列表中。',
     'friend_rcd_group_warning_text': '好友成績命令只能在私聊使用。請直接向機器人發送消息。',
+    'friend_recent_unavailable': '遊戲好友不提供最近遊玩紀錄。請使用 fr 好友碼 b50 查詢好友的最佳成績。',
+    'sync_incomplete': '未能取得完整的遊戲資料，已保留上次同步的資料。請稍後重試。',
     'friend_rcd_text': '{name} 的資料',
     'info_error_text': '尚未取得玩家資料。請先同步成績。',
     'input_error_text': '無法辨識此指令。傳送 help 查看用法及範例。',

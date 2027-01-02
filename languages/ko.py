@@ -461,6 +461,8 @@ TEXTS = {
         'friend_list_alt_text': '게임 친구',
         'friend_rcd_error_text': '선택한 친구의 기록을 조회할 수 없습니다.',
         'friend_rcd_group_warning_text': '친구 기록은 개인 채팅에서만 확인할 수 있습니다.',
+        'friend_recent_unavailable': '게임 친구의 최근 플레이 기록은 조회할 수 없습니다. fr 친구코드 b50으로 최고 기록을 확인하세요.',
+        'sync_incomplete': '게임 데이터를 모두 가져오지 못해 이전 데이터를 유지했습니다. 잠시 후 다시 시도하세요.',
         'friend_rcd_text': '{name}님의 기록',
         'info_error_text': '플레이어 정보가 없습니다. 먼저 기록을 동기화해 주세요.',
         'input_error_text': '명령어를 인식할 수 없습니다. help를 보내 사용법과 예시를 확인해 주세요.',

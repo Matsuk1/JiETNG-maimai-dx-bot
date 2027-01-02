@@ -212,10 +212,11 @@ def select_records(song_record, type="best50", command="", ver="jp"):
         down_songs = selected_songs["down"]
 
     elif type == "unknown":
-        up_songs = list(filter(lambda x: x['version'] == "UNKNOWN", song_record))
+        unmatched = [x for x in song_record if x['version'] == "UNKNOWN"]
+        up_songs = unmatched[(page - 1) * num_50 : page * num_50]
 
     elif type == "rct50":
-        up_songs = song_record
+        up_songs = song_record[(page - 1) * 50 : page * 50]
 
     elif type == "sun50":
         sun_targets = (

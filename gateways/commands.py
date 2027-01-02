@@ -3,10 +3,51 @@
 import json
 import os
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import requests
 
-from shared.channel_protocol import CHAT_COMMANDS, RANK_COMMANDS, SONG_ID_PATTERN, chat_command
+from shared.channel_protocol import (
+    CHAT_COMMANDS,
+    COMMAND_START_WINDOW,
+    EVENT_TIME_HEADER,
+    RANK_COMMANDS,
+    SONG_ID_PATTERN,
+    chat_command,
+)
+
+_event_time = ContextVar("event_time", default=None)
+
+
+@contextmanager
+def event_context(timestamp):
+    token = _event_time.set(timestamp)
+    try:
+        yield
+    finally:
+        _event_time.reset(token)
+
+
+def event_headers():
+    stamp = _event_time.get()
+    return {EVENT_TIME_HEADER: str(stamp if stamp is not None else time.time())}
+
+
+def queued_handler(handler, slots, sent_at=None):
+    """Preserve ingress time across a serial lane, including while the core restarts."""
+    received = time.time()
+    timestamp = min(received, sent_at) if sent_at is not None else received
+
+    def run(*args):
+        if time.time() - timestamp >= COMMAND_START_WINDOW:
+            slots.release()
+            return
+        with event_context(timestamp):
+            handler(*args)  # Owns the slot once invoked.
+
+    return run
+
 
 HELP_NAMES = {name: key for name, key, *_ in CHAT_COMMANDS}
 HELP_NAMES.update({name: "b_records" for names in RANK_COMMANDS for name in names})
@@ -35,13 +76,14 @@ def execute(call, provider, *, on_accepted=None, **payload):
 
 
 def core(route, *, image=None, **data):
+    headers = {"Authorization": "Bearer " + os.environ["CHANNEL_KEY"], **event_headers()}
     body = {"json": data} if image is None else {
         "files": {"image": ("score", image, "application/octet-stream")},
         "data": {"request": json.dumps(data)},
     }
     return requests.post(
         os.environ["CORE_URL"] + "/internal/v3/" + route,
-        headers={"Authorization": "Bearer " + os.environ["CHANNEL_KEY"]},
+        headers=headers,
         **body,
         timeout=(3, 125),
         allow_redirects=False,

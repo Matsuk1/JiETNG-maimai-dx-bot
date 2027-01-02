@@ -25,8 +25,17 @@ class Reply:
     lock: threading.Lock = field(default_factory=threading.Lock)
     notice_read: tuple | None = None
     chat_event: tuple | None = None
+    start_by: float | None = None
+    discarded: bool = False
+
+    def discard(self):
+        with self.lock:
+            self.discarded = True
+            self.ready.set()
 
     def take(self):
+        if self.discarded:
+            return dict(language=self.language, messages=[], suppressed=True)
         if self.chat_event:
             from modules.platform.control import outgoing
             outgoing(self.provider,*self.chat_event,self.messages)

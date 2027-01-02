@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from hashlib import sha256
 
@@ -19,7 +20,7 @@ from modules.messages.image_errors import image_failure
 from modules.messages.text import system_error
 from modules.platform import chat_images, control
 from modules.platform.actions import issue_action
-from modules.platform.channels import authorized, preferred
+from modules.platform.channels import authorized, command_deadline, preferred
 from modules.runtime.errors import notify_admins_error
 from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT, chat_command
 
@@ -120,6 +121,9 @@ handlers = {"command": handle_text_message, "action": handle_action, "nearby": h
 
 @api.post("/<provider>/commands")
 def invoke(provider):
+    deadline = command_deadline()
+    if deadline <= time.monotonic():
+        return jsonify(suppressed=True, messages=[])
     data = body(provider)
     operation = data.get("operation", "command")
     if not isinstance(operation, str) or operation not in handlers:
@@ -207,7 +211,7 @@ def invoke(provider):
     guest = "guest:" + sha256((provider + ":" + subject).encode()).hexdigest()[:40]
     uid = account.user_id if account else guest
     language = preferred(provider, subject, account)
-    reply = replies.Reply(provider, subject, language, client, scope=audience)
+    reply = replies.Reply(provider, subject, language, client, scope=audience, start_by=deadline)
     if decision:
         reply.chat_event = (data, decision.name)
     interaction = Interaction(uid, audience, reply, chat, text, provider=provider)

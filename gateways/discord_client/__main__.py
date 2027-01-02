@@ -3,12 +3,14 @@
 import logging
 import os
 import re
+import time
 
 import discord
 from discord import app_commands
 
-from shared.channel_protocol import RANK_COMMANDS, chat_command, discord_public
+from shared.channel_protocol import COMMAND_START_WINDOW, RANK_COMMANDS, chat_command, discord_public
 
+from ..commands import event_context
 from ..recent_images import RecentImages, is_ocr
 from .interactions import SCORE_QUERIES, Translator, deliver, envelope, install, private_prompt, sent_time
 from .transport import Channel
@@ -71,6 +73,14 @@ class Gateway(discord.Client):
     async def on_message(self, message):
         if not self.user or message.webhook_id or message.author.bot:
             return
+        now = time.time()
+        stamp = min(now, sent_time(message) or now)
+        if now - stamp >= COMMAND_START_WINDOW:
+            return
+        with event_context(stamp):
+            await self.handle_message(message)
+
+    async def handle_message(self, message):
         text, count = re.subn(rf"<@!?{self.user.id}>", "", message.content)
         if message.guild and not count:
             return

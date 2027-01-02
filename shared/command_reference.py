@@ -139,7 +139,7 @@ PARAMETERS = {
     "name": "名称关键词，可含空格|名稱關鍵字，可含空格|名前の一部、空白可|이름 키워드, 공백 허용|Name keyword, spaces allowed",
     "title": "曲名，可含空格|曲名，可含空格|空白を含む曲名も可|곡명, 공백 허용|Song title, spaces allowed",
     "friend": "游戏好友码，点击 friends 列表中的好友即可填入|遊戲好友碼，點選 friends 清單中的好友即可填入|フレンドコード。friends で選択すると入力されます|친구 코드. friends 목록에서 선택하면 입력됩니다|Game friend code. Select a player in friends to fill it in.",
-    "kind": "成绩图命令，默认 b50。要加筛选时须填写|成績圖指令，預設 b50。有篩選時必填|既定値 b50。絞り込み時は指定必須|기본 b50. 필터 사용 시 필수|Score image command, default b50. Required before filters",
+    "kind": "成绩图命令，默认 b50。好友不支持 r50。使用筛选时必填|成績圖指令，預設 b50。好友不支援 r50。使用篩選時必填|既定値 b50。フレンドは r50 非対応。絞り込み時は指定必須|기본 b50. 친구 기록은 r50 미지원. 필터 사용 시 필수|Score image command, default b50. Friends do not support r50. Required before filters",
     "version": "版本名，PLUS 写作 +|版本名，PLUS 寫作 +|バージョン名。PLUS は +|버전명, PLUS는 +|Release name. Use + for PLUS",
     "min": "BPM 单值或区间下限|BPM 單值或區間下限|指定 BPM または下限|BPM 단일 값 또는 하한|Exact BPM or lower bound",
     "max": "BPM 上限，使用连字符连接|BPM 上限，使用連字號連接|BPM 上限。ハイフンで連結|BPM 상한, 하이픈으로 연결|Upper BPM bound, separated by a hyphen",

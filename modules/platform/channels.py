@@ -4,6 +4,7 @@ import json
 import os
 import re
 import secrets
+import time
 
 from flask import Blueprint, jsonify, request
 from pymysql.err import IntegrityError
@@ -15,13 +16,26 @@ from modules.i18n import language_catalog, normalize_language
 from modules.platform import control, locale, service, store
 from modules.platform.store import Invalid
 from modules.user_db import get_user_field, update_user_field
-from shared.channel_protocol import ACCOUNT_ALIASES
+from shared.channel_protocol import ACCOUNT_ALIASES, COMMAND_START_WINDOW, EVENT_TIME_HEADER
 from shared.channel_protocol import PLAYER_COMMANDS as COMMANDS
 from shared.chat_guide import command_link
 
 channels = Blueprint("channels", __name__)
 PROVIDERS = {"line": "LINE", "wechat": "WeChat", "discord": "Discord", "qq": "QQ"}
 IDENTITY_NAMES = {**PROVIDERS, "qq": "QQ Bot"}
+_STARTED_AT = time.time()
+
+
+def command_deadline():
+    """Drop pre-restart work even if a surviving gateway only waited a few seconds."""
+    now = time.time()
+    try:
+        stamp = float(request.headers.get(EVENT_TIME_HEADER, now))
+    except ValueError:
+        return 0
+    if not _STARTED_AT <= stamp <= now:
+        return 0
+    return time.monotonic() + COMMAND_START_WINDOW - (now - stamp)
 
 
 def login_ticket(provider, subject, account):
@@ -319,6 +333,8 @@ def authorized(provider):
 def message(provider):
     if not authorized(provider):
         return jsonify(error="unauthorized"), 401
+    if command_deadline() <= time.monotonic():
+        return jsonify(suppressed=True, messages=[])
     body = request.get_json(silent=True)
     if (
         not isinstance(body, dict)

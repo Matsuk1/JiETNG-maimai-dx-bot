@@ -524,6 +524,8 @@ MESSAGE_TEXTS = {
     'friend_rcd_error_text': 'The selected user is not in your friend list.',
     'friend_rcd_group_warning_text': 'Friend record commands are only available in private chat. '
     'Message the bot directly.',
+    'friend_recent_unavailable': 'Recent plays are unavailable for game friends. Use fr <friend code> b50 to view their best scores.',
+    'sync_incomplete': 'Some game data was unavailable. Your previous data is unchanged. Please try again later.',
     'friend_rcd_text': "{name}'s record",
     'info_error_text': 'Player details are unavailable. Sync your scores first.',
     'input_error_text': 'Unknown command. Send help for usage and examples.',

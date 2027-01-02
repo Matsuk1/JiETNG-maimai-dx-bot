@@ -13,11 +13,13 @@ import os
 import threading
 import time
 from concurrent.futures import Future
+from contextlib import contextmanager, suppress
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from queue import Empty, Queue
+from queue import Empty, Full, Queue
 
+import psutil
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 
@@ -32,10 +34,13 @@ _ENV = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
-_queue = Queue()
+MAX_PENDING = 8
+RENDER_TIMEOUT = 30
+REQUEST_TIMEOUT = 45
+_queue = Queue(maxsize=MAX_PENDING)
 _worker_thread = None
 _worker_lock = threading.Lock()
-_slots = threading.BoundedSemaphore(8)
+_slots = threading.BoundedSemaphore(MAX_PENDING)
 _playwright = None
 _browser = None
 _page = None
@@ -90,6 +95,42 @@ def template(name, skin=None, **data):
     return _ENV.get_template(resolve_template(name, skin)).render(**data)
 
 
+@contextmanager
+def _browser_deadline():
+    """Playwright's default timeout does not cover evaluate() or a crashed page.
+
+    Interrupt only this worker's browser. Let its owning thread handle the
+    disconnect and launch a clean browser on the next request. Never replay.
+    """
+    stopped = threading.Event()
+
+    def interrupt():
+        logging.getLogger(__name__).error("[Renderer] Browser deadline exceeded; recycling Chromium")
+        # The pinned sync Playwright transport owns a dedicated Node driver.
+        # Never select processes by name or touch another worker's browser.
+        try:
+            driver = psutil.Process(_playwright._impl_obj._connection._transport._proc.pid)
+            if driver.ppid() != os.getpid():
+                return
+            for child in driver.children():
+                with suppress(psutil.NoSuchProcess):
+                    child.kill()
+            if not stopped.wait(3):
+                driver.kill()
+        except (AttributeError, psutil.Error):
+            logging.getLogger(__name__).warning("[Renderer] Driver unavailable during recovery")
+
+    timer = threading.Timer(RENDER_TIMEOUT, interrupt)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        timer.cancel()
+        timer.join()
+
+
 def _close_browser():
     global _browser, _playwright, _page
     try:
@@ -140,9 +181,9 @@ def _check_dimensions(width, height):
 def _screenshot(body, width, height):
     global _page
     started = time.perf_counter()
-    _ensure_page(width, height)
-    ready = time.perf_counter()
     try:
+        _ensure_page(width, height)
+        ready = time.perf_counter()
         _page.set_viewport_size({'width': width, 'height': min(height or 800, 2000)})
         _page.evaluate(
             """({body,width,height}) => {
@@ -196,34 +237,43 @@ def _screenshot(body, width, height):
             time.perf_counter() - laid_out,
             len(png) / 1024,
         )
+        _page.evaluate("document.getElementById('image-root').replaceChildren()")
         return png
     except Exception:
-        _page.close()
-        _page = None
+        try:
+            _close_browser()
+        except Exception:
+            logging.getLogger(__name__).warning("[Renderer] Disconnected during reset")
         raise
-    finally:
-        if _page is not None and not _page.is_closed():
-            _page.evaluate("document.getElementById('image-root').replaceChildren()")
 
 
 def render_html(body, width, height=None, *, reuse_layer=None):
     width = int(width)
     height = int(height) if height is not None else None
     _check_dimensions(width, height if height is not None else 1)
-    if not _slots.acquire(timeout=60):
+    deadline = time.monotonic() + REQUEST_TIMEOUT
+    if not _slots.acquire(timeout=REQUEST_TIMEOUT):
         raise TimeoutError('Image renderer is busy; retry later')
     try:
         global _worker_thread
         with _worker_lock:
-            if _worker_thread is None:
+            if _worker_thread is None or not _worker_thread.is_alive():
                 _worker_thread = threading.Thread(target=_work, name='image-renderer', daemon=True)
                 _worker_thread.start()
             # Submit under the shutdown lock so the sentinel cannot overtake this job.
             future = Future()
             future.render_enqueued_at = time.perf_counter()
+            future.deadline = deadline
             future.reuse_layer = reuse_layer
-            _queue.put((future, body, width, height))
-        png = future.result()
+            try:
+                _queue.put_nowait((future, body, width, height))
+            except Full:
+                raise TimeoutError("Image renderer queue is full") from None
+        try:
+            png = future.result(timeout=max(0, deadline - time.monotonic()))
+        except TimeoutError:
+            future.cancel()
+            raise TimeoutError("Image render deadline exceeded") from None
         with BytesIO(png) as buffer, Image.open(buffer) as image:
             return image.convert('RGBA')
     finally:
@@ -274,10 +324,11 @@ def _work():
                 # from the application's periodic cleanup thread.
                 try:
                     if _browser is not None or _playwright is not None:
-                        _close_browser()
-                        _file_uri.cache_clear()
-                        gc.collect()
-                        _ensure_page(800, 800)
+                        with _browser_deadline():
+                            _close_browser()
+                            _file_uri.cache_clear()
+                            gc.collect()
+                            _ensure_page(800, 800)
                         logging.getLogger(__name__).info('[Renderer] Rebuilt idle browser')
                 except Exception:
                     logging.getLogger(__name__).exception(
@@ -294,13 +345,22 @@ def _work():
                 _queue.task_done()
                 return
             future, body, width, height = item
+            if not future.set_running_or_notify_cancel():
+                del item, future, body
+                _queue.task_done()
+                continue
             queued_at = getattr(future, 'render_enqueued_at', None)
             if queued_at is not None:
                 logging.getLogger(__name__).info(
                     '[Renderer] queue_wait=%.3fs', time.perf_counter() - queued_at
                 )
             try:
-                future.set_result(_render_layer(recent, getattr(future, "reuse_layer", None), body, width, height))
+                if time.monotonic() >= getattr(future, "deadline", float("inf")):
+                    raise TimeoutError("Render expired in queue")
+                with _browser_deadline():
+                    png = _render_layer(recent, getattr(future, "reuse_layer", None), body, width, height)
+                future.set_result(png)
+                del png
             except Exception as exc:
                 future.set_exception(exc)
             finally:
@@ -316,8 +376,13 @@ def shutdown_renderer():
     global _worker_thread
     with _worker_lock:
         if _worker_thread is not None:
-            _queue.put(None)
-            _worker_thread.join()
+            try:
+                _queue.put(None, timeout=1)
+            except Full:
+                return
+            _worker_thread.join(timeout=5)
+            if _worker_thread.is_alive():
+                return
             _worker_thread = None
 
 
@@ -327,10 +392,10 @@ atexit.register(shutdown_renderer)
 def _after_fork():
     # A prefork server must never reuse its parent's thread or Playwright pipes.
     global _queue, _worker_thread, _worker_lock, _slots, _playwright, _browser, _page
-    _queue = Queue()
+    _queue = Queue(maxsize=MAX_PENDING)
     _worker_thread = None
     _worker_lock = threading.Lock()
-    _slots = threading.BoundedSemaphore(8)
+    _slots = threading.BoundedSemaphore(MAX_PENDING)
     _playwright = _browser = _page = None
 
 

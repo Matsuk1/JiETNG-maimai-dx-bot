@@ -222,7 +222,7 @@ def test_saved_binding_syncs_once_with_verified_card(monkeypatch, case):
     monkeypatch.setattr(sync, "save_user", Mock())
     monkeypatch.setattr(sync, "write_record", Mock())
     monkeypatch.setattr(store, "remember_rating", Mock())
-    monkeypatch.setattr(sync, "get_maimai_info", AsyncMock(return_value={"rating": 15200}))
+    monkeypatch.setattr(sync, "get_maimai_info", AsyncMock(return_value={"name": "Player", "rating": 15200}))
     monkeypatch.setattr(sync, "get_maimai_records", AsyncMock(return_value=["best"]))
     monkeypatch.setattr(sync, "get_recent_records", AsyncMock(
         return_value=[] if case == "partial" else ["recent"],
@@ -312,3 +312,59 @@ def test_score_pages_keep_icon_order_and_dx_score(monkeypatch, friend):
             sync_icon='fs',
         )
     ]
+
+
+@pytest.mark.parametrize("name,rating", [("", "15600"), ("Player", ""), ("Player", "invalid"), ("Player", "0")])
+def test_profile_parser_rejects_missing_fields_without_making_up_zero(monkeypatch, name, rating):
+    from lxml import etree
+
+    from modules.maimai import records
+
+    monkeypatch.setattr(records, "_create_session", lambda *args, **kwargs: Session(None))
+    page = etree.HTML(f'<div class="name_block">{name}</div><div class="rating_block">{rating}</div>')
+    monkeypatch.setattr(records, "fetch_dom", AsyncMock(return_value=page))
+    profile = asyncio.run(records.get_maimai_info({}))
+    if rating == "0":
+        assert profile["rating"] == "0" and profile["name"] == "Player"
+        assert "trophy_content" not in profile and "icon_url" not in profile
+    else:
+        assert profile == {}
+
+
+@pytest.mark.parametrize("profile,best,recent", [
+    ({"name": "NAME_ERROR", "rating": "0"}, [1], [2]),
+    ({"name": "Player", "rating": "ERROR"}, [1], [2]),
+    ({"rating": "15600"}, [1], [2]),
+    ({"name": "Player", "rating": "15600"}, [], [2]),
+    ({"name": "Player", "rating": "15600"}, [1], []),
+    ({"error": "MAINTENANCE"}, [1], [2]),
+])
+def test_incomplete_manual_sync_does_not_write_anything(monkeypatch, profile, best, recent):
+    from modules import maimai_sync as sync
+
+    monkeypatch.setattr(sync, "get_user", lambda _: {"sega_id": "id", "sega_pwd": "pwd"})
+    monkeypatch.setattr(sync, "login_to_maimai", AsyncMock(return_value={"session": "fixture"}))
+    monkeypatch.setattr(sync, "get_maimai_info", AsyncMock(return_value=profile))
+    monkeypatch.setattr(sync, "get_maimai_records", AsyncMock(return_value=best))
+    monkeypatch.setattr(sync, "get_recent_records", AsyncMock(return_value=recent))
+    monkeypatch.setattr(sync, "database_cursor", Mock(side_effect=AssertionError("unexpected write")))
+    result = asyncio.run(sync.sync_maimai_user_data("player"))
+    assert not result["success"] and result["status_code"] in (502, 503)
+    sync.database_cursor.assert_not_called()
+
+
+def test_incomplete_sync_reports_failure_and_never_generates_a_b50(monkeypatch):
+    from modules.commands import web_tasks
+
+    monkeypatch.setattr(web_tasks, "get_user", lambda _: {})
+    monkeypatch.setattr(web_tasks, "sync_maimai_user_data", AsyncMock(return_value={
+        "success": False, "error": "Data fetch incomplete", "rating": "0",
+        "func_status": {"User Info": True, "Best Records": True, "Recent Records": False},
+    }))
+    monkeypatch.setattr(web_tasks, "track_event", Mock())
+    monkeypatch.setattr(web_tasks, "generate_records", AsyncMock())
+    monkeypatch.setattr(web_tasks, "status", lambda title, body, user, tone: body["zh"])
+    result = asyncio.run(web_tasks.maimai_update("user", trigger="user"))
+    assert "已保留" in result
+    web_tasks.generate_records.assert_not_called()
+    assert web_tasks.track_event.call_args.kwargs["metadata"]["success"] is False

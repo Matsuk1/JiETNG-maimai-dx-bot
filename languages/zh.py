@@ -477,6 +477,8 @@ MESSAGE_TEXTS = {
     'friend_list_alt_text': '游戏好友',
     'friend_rcd_error_text': '指定用户不在你的好友列表中。',
     'friend_rcd_group_warning_text': '好友成绩命令只能在私聊使用。请直接向机器人发送消息。',
+    'friend_recent_unavailable': '游戏好友不提供最近游玩记录。请使用 fr 好友码 b50 查询好友的最佳成绩。',
+    'sync_incomplete': '未能获取完整的游戏数据，已保留上次同步的数据。请稍后重试。',
     'friend_rcd_text': '{name} 的数据',
     'info_error_text': '尚未获取玩家资料。请先同步成绩。',
     'input_error_text': '未识别此命令。发送 help 查看用法和示例。',

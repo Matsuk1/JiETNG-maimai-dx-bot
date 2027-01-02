@@ -17,6 +17,7 @@ from flask import abort, jsonify, request
 
 from shared.channel_protocol import SCREENSHOT_COMMAND, SCREENSHOT_LIMIT
 
+from .commands import queued_handler
 from .recent_images import OCR_WINDOW, RecentImages, is_ocr
 
 log = logging.getLogger(__name__)
@@ -315,7 +316,7 @@ def enqueue(call, event, private, *, sent_at=None):
         elif is_ocr(text):
             _screenshots.wait_for_image(room, subject, mid, text, sent_at=sent_at)
         try:
-            _lanes[hash(chat) % len(_lanes)].submit(process, call, event, private)
+            _lanes[hash(chat) % len(_lanes)].submit(queued_handler(process, _slots, sent_at), call, event, private)
         except RuntimeError:
             _slots.release()
             return False

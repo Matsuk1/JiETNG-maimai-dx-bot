@@ -78,7 +78,7 @@ def _normalize_session_profile(profile: dict, ver: str) -> dict:
         rating_int = 0
 
     return {
-        "name": str(profile.get("name", "NAME_ERROR")).strip()[:64] or "NAME_ERROR",
+        "name": str(profile.get("name") or "").strip()[:64],
         "rating": rating,
         "rating_block_path": get_rating_image_path(rating_int),
         "cource_rank_url": profile.get("cource_rank_url") or profile.get("course_rank_url") or "N/A",

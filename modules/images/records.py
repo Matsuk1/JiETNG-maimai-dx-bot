@@ -44,6 +44,10 @@ def generate_records_picture(
     from modules.images.renderer import file_uri, render_template
 
     up_songs, down_songs = up_songs or [], down_songs or []
+    # B50 at 2.5x rounds its two groups up to 90 + 40 cards. Check before
+    # loading or embedding even the first cover, well before browser layout.
+    if len(up_songs) + len(down_songs) > 130:
+        raise ValueError("Too many records for one image")
     records = up_songs + down_songs
     if not records:
         return None

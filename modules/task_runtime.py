@@ -204,7 +204,21 @@ def execute_task(
             semaphore.release()
             done.set()
 
-    acquired = semaphore.acquire(timeout=max(0, deadline - time.monotonic()))
+    start_by = getattr(context.reply_token, "start_by", None)
+    if not isinstance(start_by, (int, float)):
+        start_by = deadline
+    acquired = semaphore.acquire(timeout=max(0, min(deadline, start_by) - time.monotonic()))
+    if start_by < deadline and time.monotonic() >= start_by:
+        if acquired:
+            semaphore.release()
+        # The gateway may already have stopped polling. Don't run a stale
+        # sync or generate an error reply for a discarded chat command.
+        context.reply_token.discard()
+        outcome = TaskOutcome(status="discarded", duration=time.monotonic() - started)
+        _finish_tracking(task_id, outcome, tracking, tracking_lock, max_completed)
+        if on_complete:
+            on_complete(func, outcome)
+        return outcome
     if acquired:
         thread = threading.Thread(target=target, daemon=True)
         try:

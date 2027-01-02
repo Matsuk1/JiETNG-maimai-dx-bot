@@ -6,7 +6,7 @@ import re
 
 import aiohttp
 
-from gateways.commands import parse_action
+from gateways.commands import event_headers, parse_action
 from gateways.plain import HELP, view
 from shared.channel_protocol import ACCOUNT_ALIASES
 from shared.chat_guide import command_link, label
@@ -28,7 +28,7 @@ class Channel:
             form.add_field("request", json.dumps(payload))
             form.add_field("image", image, filename="score", content_type="application/octet-stream")
             options = {"data": form}
-        async with self.http.post(self.url + path, **options, allow_redirects=False) as response:
+        async with self.http.post(self.url + path, **options, headers=event_headers(), allow_redirects=False) as response:
             if response.status == 204:
                 return {}
             if image and response.status in (413, 415):

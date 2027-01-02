@@ -7,6 +7,8 @@ PLAYER_COMMANDS = frozenset({
 SONG_ID_PATTERN = r"(?:[A-Za-z0-9_-]{6}|[0-9]{6}_[LR])"
 SCREENSHOT_COMMAND = r"ocr(?:\s+-details)?|crop|info"
 SCREENSHOT_LIMIT = 8 * 1024 * 1024
+EVENT_TIME_HEADER = "X-JiETNG-Event-Time"
+COMMAND_START_WINDOW = 45  # Seconds to start a chat command, not a limit on result collection.
 
 RANK_COMMANDS = {
     ("b50", "best50"): "best50",

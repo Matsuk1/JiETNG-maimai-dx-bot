@@ -9,6 +9,30 @@ from modules.images.renderer import render_html, template
 
 @unittest.skipUnless(os.getenv('JIETNG_RENDER_TESTS') == '1', 'requires installed Chromium')
 class HtmlRendererTests(unittest.TestCase):
+    def test_stuck_evaluate_recycles_only_the_renderer_and_next_job_succeeds(self):
+        from unittest.mock import patch
+
+        from playwright.sync_api import Error
+
+        from modules.images import renderer
+
+        renderer.warm_renderer()
+        previous = renderer._browser
+
+        def hang(*args):
+            renderer._page.evaluate("() => new Promise(() => {})")
+
+        with (
+            patch.object(renderer, "_screenshot", side_effect=hang),
+            patch.object(renderer, "RENDER_TIMEOUT", 0.25),
+            patch.object(renderer, "REQUEST_TIMEOUT", 5),
+            self.assertRaises(Error),
+        ):
+            render_html("", 10, 10)
+        with render_html("<div>Next</div>", 100, 40) as image:
+            self.assertEqual(image.size, (100, 40))
+        self.assertIsNot(previous, renderer._browser)
+
     def test_idle_browser_is_closed_and_recreated(self):
         import threading
         from unittest.mock import patch
