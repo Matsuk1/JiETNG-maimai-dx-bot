@@ -28,6 +28,7 @@ from modules.images.records import generate_records_picture
 from modules.images.skins import user_image
 from modules.images.songs import generate_version_list, song_info_generate
 from modules.images.upload import upload_generated_image
+from modules.maimai import jp_access
 from modules.maimai.friends import get_friend_info, get_friend_records
 from modules.maimai.records import get_single_record
 from modules.maimai_manager import login_to_maimai
@@ -36,6 +37,7 @@ from modules.messages.results import image_message, search_results, song_image, 
 from modules.messages.text import (
     friend_rcd_error,
     info_error,
+    jp_restricted_message,
     level_not_supported,
     level_record_not_found,
     level_record_page_hint,
@@ -272,6 +274,8 @@ async def get_song_record_by_id(user_id, id_use, song_id, ver="jp"):
                         if detail:
                             record.update({field: detail[field] for field in fields})
                     get_detailed_info(played_data, ver)
+    except jp_access.JPAccessRestricted:
+        return jp_restricted_message(user_id)
     except Exception:
         logger.exception("[Song Record] Failed to get details for %s", matching_song.get('title', 'unknown'))
 
@@ -456,7 +460,10 @@ async def generate_friend_record(user_id, friend_code, type="best50", cmd="", ve
         friend_info, friend_records = await asyncio.gather(*tasks)
         return None, friend_info, friend_records
 
-    error, friend_info, friend_records = await fetch_friend_data()
+    try:
+        error, friend_info, friend_records = await fetch_friend_data()
+    except jp_access.JPAccessRestricted:
+        return jp_restricted_message(user_id)
 
     if error == "RATE_LIMITED":
         return login_rate_limit_message(user_id)

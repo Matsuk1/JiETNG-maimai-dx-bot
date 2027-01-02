@@ -4,6 +4,7 @@ import asyncio
 import re
 
 from modules.catalog import noteshub
+from modules.maimai import jp_access
 from modules.platform import service, store
 from modules.record_manager import achievement_value
 from shared.score_rules import score_rank
@@ -221,12 +222,17 @@ def save_song(p, user, title, kind, updates):
 def sync_song(p, title, kind):
     from modules.user_db import get_user
 
+    if jp_access.paused(p.region):
+        raise store.TooMany(jp_access.MESSAGE)
     store.limit("sync:" + p.id, 2, 60)
     user = get_user(p.uid) or {}
     if not user.get("sega_id") or not user.get("sega_pwd"):
         raise store.Invalid("请先绑定 SEGA 账号")
     try:
         details = asyncio.run(asyncio.wait_for(fetch_song(user, title, kind, p.region), timeout=45))
+        jp_access.require_open(p.region)
+    except jp_access.JPAccessRestricted as exc:
+        raise store.TooMany(jp_access.MESSAGE) from exc
     except store.Invalid:
         raise
     except Exception as exc:

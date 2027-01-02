@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from modules.maimai import friends
+from modules.maimai import friends, jp_access
 from modules.maimai_utils import get_rating_image_path
 from modules.platform import store
 from modules.record_manager import get_detailed_info
@@ -103,6 +103,8 @@ class GameFriends:
         # Reloading a freshly fetched roster should not open another game session.
         if not member and self.roster is not None and 0 <= time.time() - self.roster_time < 10:
             return
+        if jp_access.paused(self.player.region):
+            raise store.TooMany(jp_access.MESSAGE)
         if row:
             store.limit("game-scores:" + self.player.id, 8, 60)
         else:
@@ -113,6 +115,9 @@ class GameFriends:
 
         try:
             result = asyncio.run(bounded())
+            jp_access.require_open(self.player.region)
+        except jp_access.JPAccessRestricted as exc:
+            raise store.TooMany(jp_access.MESSAGE) from exc
         except store.Invalid:
             raise
         except Exception as exc:

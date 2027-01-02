@@ -9,6 +9,7 @@ from functools import wraps
 
 from lxml import etree
 
+from modules.maimai import jp_access
 from modules.maimai.records import get_maimai_info
 from modules.maimai.transport import (
     MaimaiServiceTimeout,
@@ -117,6 +118,7 @@ async def _jp_login_session(headers):
     last_status = None
     last_page = "unknown"
     for attempt in range(3):
+        lease = jp_access.begin_login()
         async with _create_session() as session:
             token = None
             try:
@@ -125,6 +127,8 @@ async def _jp_login_session(headers):
                     headers=headers,
                 ) as response:
                     last_status = response.status
+                    html = await response.text()
+                    jp_access.check_page(html)
                     if _response_indicates_maintenance(response):
                         token = "MAINTENANCE"
                         logger.warning(
@@ -133,7 +137,6 @@ async def _jp_login_session(headers):
                         )
                     else:
                         response.raise_for_status()
-                        html = await response.text()
                         if _response_indicates_maintenance(response, html):
                             token = "MAINTENANCE"
                             last_page = "maintenance"
@@ -145,6 +148,10 @@ async def _jp_login_session(headers):
                             dom = await asyncio.to_thread(etree.HTML, html)
                             token, source = _extract_jp_login_token(session, html, dom)
                             last_page = _describe_jp_login_page(html)
+                            if lease and (
+                                not token or (source == "cookie" and last_page != "login_form_without_token")
+                            ):
+                                raise jp_access.JPAccessRestricted()
                             if token and attempt:
                                 logger.info(
                                     "[Maimai] ✓ JP login token recovered: attempt=%s, source=%s",
@@ -161,7 +168,11 @@ async def _jp_login_session(headers):
                                     len(html or ""),
                                     last_page,
                                 )
+            except jp_access.JPAccessRestricted:
+                raise
             except Exception as exc:
+                if lease:
+                    raise jp_access.JPAccessRestricted() from exc
                 last_page = type(exc).__name__
                 if _connection_indicates_maintenance(exc):
                     token = "MAINTENANCE"
@@ -180,7 +191,7 @@ async def _jp_login_session(headers):
             # Do not catch exceptions from the caller's POST/Aime requests:
             # they must not restart authentication or yield a second time.
             if token:
-                yield session, token
+                yield session, token, lease
                 return
 
         # The old cookies and connector are closed before another attempt.
@@ -193,7 +204,8 @@ async def _jp_login_session(headers):
     )
 
 
-def _submit_jp_login(session, headers, sega_id, password, token):
+def _submit_jp_login(session, headers, sega_id, password, token, lease):
+    jp_access.require_open(lease=lease)
     return session.post(
         "https://maimaidx.jp/maimai-mobile/submit/",
         data={"segaId": sega_id, "password": password, "save_cookie": "on", "token": token},
@@ -290,29 +302,31 @@ async def login_to_maimai(sega_id: str, password: str, ver="jp", aime=0):
 
     else:  # jp
         headers = _jp_login_headers(user_agent)
-        async with _jp_login_session(headers) as (session, token):
+        async with _jp_login_session(headers) as (session, token, lease):
             if token in ("MAINTENANCE", "RATE_LIMITED"):
                 return token
 
             # POST 登录
-            async with _submit_jp_login(session, headers, sega_id, password, token) as login_response:
-                if _response_indicates_maintenance(login_response):
-                    return "MAINTENANCE"
+            async with _submit_jp_login(session, headers, sega_id, password, token, lease) as login_response:
                 login_html = await login_response.text()
+                jp_access.check_page(login_html)
                 if _response_indicates_maintenance(login_response, login_html):
                     return "MAINTENANCE"
 
             # 选择 AIME 卡
+            jp_access.require_open(lease=lease)
             async with session.get(
                 f"https://maimaidx.jp/maimai-mobile/aimeList/submit/?idx={aime}",
                 headers=headers,
             ) as aime_response:
-                if _response_indicates_maintenance(aime_response):
-                    return "MAINTENANCE"
                 aime_html = await aime_response.text()
+                jp_access.check_page(aime_html)
                 if _response_indicates_maintenance(aime_response, aime_html):
                     return "MAINTENANCE"
+                if lease:
+                    aime_response.raise_for_status()
 
+            jp_access.confirm_login(lease)
             return session.cookie_jar.filter_cookies("https://maimaidx.jp")
 
 
@@ -442,23 +456,25 @@ async def get_aime_candidates(sega_id: str, password: str, ver="jp"):
 
     user_agent = _get_random_user_agent()
     headers = _jp_login_headers(user_agent)
-    async with _jp_login_session(headers) as (session, token):
+    async with _jp_login_session(headers) as (session, token, lease):
         if token in ("MAINTENANCE", "RATE_LIMITED"):
             return token
 
-        async with _submit_jp_login(session, headers, sega_id, password, token) as login_response:
-            if login_response.status == 503:
-                logger.warning("[Maimai] ⚠ Server maintenance (503): server=JP")
+        async with _submit_jp_login(session, headers, sega_id, password, token, lease) as login_response:
+            login_html = await login_response.text()
+            jp_access.check_page(login_html)
+            if _response_indicates_maintenance(login_response, login_html):
                 return "MAINTENANCE"
-            await login_response.text()
 
+        jp_access.require_open(lease=lease)
         async with session.get("https://maimaidx.jp/maimai-mobile/aimeList/", headers=headers) as response:
-            if response.status == 503:
-                logger.warning("[Maimai] ⚠ Server maintenance (503): server=JP")
+            html = await response.text()
+            jp_access.check_page(html)
+            if _response_indicates_maintenance(response, html):
                 return "MAINTENANCE"
             response.raise_for_status()
-            html = await response.text()
 
+        jp_access.confirm_login(lease)
         if "再度ログインしてください" in html:
             return None
 

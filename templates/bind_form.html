@@ -249,6 +249,7 @@
         <h3 id="aime-modal-title">Aime を選択</h3>
         <button type="button" class="aime-modal-close" id="aime-modal-close" aria-label="Close">&times;</button>
       </div>
+      <p id="aime-notice" role="status" hidden></p>
       <div class="aime-choice-list" id="aime-choice-list"></div>
       <button type="button" id="aime-confirm-btn">確定</button>
     </div>
@@ -492,7 +493,10 @@
       updateSelectedAimeChoice();
     }
 
-    function openAimeModal({ candidates }) {
+    function openAimeModal({ candidates, notice }) {
+      const message = document.getElementById('aime-notice');
+      message.textContent = notice || '';
+      message.hidden = !notice;
       renderAimeChoices(candidates);
       const overlay = document.getElementById('aime-modal-overlay');
       overlay.classList.add('active');
@@ -599,7 +603,7 @@
         throw new Error(data.message || data.error || (response.status === 400 || response.status === 410
           ? {{t('链接已使用或已过期，请重新获取')|tojson}} : getCurrentTranslations().accountListError));
       }
-      return data.candidates || [];
+      return data;
     }
 
     document.querySelector('form').addEventListener('submit', async function(event) {
@@ -617,18 +621,18 @@
       setBindBusy(true);
       this.inert = true;
       try {
-        const candidates = await fetchAimeCandidates(this);
+        const { candidates = [], notice } = await fetchAimeCandidates(this);
         if (requestId !== aimeRequestId) return;
         this.inert = false;
         setBindBusy(false);
         const only = candidates.length === 1 ? candidates[0] : null;
-        if (mode === 'bind' && only && only.ver === document.getElementById('ver').value &&
+        if (!notice && mode === 'bind' && only && only.ver === document.getElementById('ver').value &&
             only.name && only.name !== 'NAME_ERROR' && only.idx != null) {
           document.getElementById('aime').value = String(only.idx);
           await submitFinalForm(this);
           return;
         }
-        openAimeModal({ candidates });
+        openAimeModal({ candidates, notice });
       } catch (e) {
         if (requestId !== aimeRequestId) return;
         this.inert = false;

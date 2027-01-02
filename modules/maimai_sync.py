@@ -11,6 +11,7 @@ import aiohttp
 
 from modules.dbpool_manager import database_cursor
 from modules.i18n import DEFAULT_WEB_LANGUAGE
+from modules.maimai import jp_access
 from modules.maimai.records import get_maimai_info, get_maimai_records, get_recent_records
 from modules.maimai.transport import fetch_dom
 from modules.maimai_manager import get_aime_candidates, limit_maimai_operation_duration, login_to_maimai
@@ -34,6 +35,8 @@ async def fetch_all_aime_candidates(user_id, segaid, password):
 
     merged = []
     for (version, label), result in zip(regions, results, strict=True):
+        if isinstance(result, jp_access.JPAccessRestricted):
+            continue
         if isinstance(result, Exception):
             logger.warning(
                 "[Auth] Failed to fetch Aime candidates for %s: %s",
@@ -43,6 +46,8 @@ async def fetch_all_aime_candidates(user_id, segaid, password):
         elif result and result != "MAINTENANCE":
             for candidate in result:
                 merged.append(dict(candidate, ver=version, version_label=label))
+    if not merged and isinstance(results[0], jp_access.JPAccessRestricted):
+        raise results[0]
     if not merged and any(isinstance(result, Exception) for result in results):
         raise RuntimeError("Aime service unavailable")
     return merged or None
@@ -79,6 +84,7 @@ async def process_sega_credentials(
         if dom is None:
             return False
 
+    jp_access.require_open(ver)
     binding = dict(
         sega_id=segaid, sega_pwd=password, version=ver, aime=aime,
         language=language, timezone=timezone, game_revision=str(uuid4()),
@@ -89,6 +95,8 @@ async def process_sega_credentials(
     # Both first bind and rebind already have a verified session for this card.
     try:
         result = await sync_maimai_user_data(user_id, ver, verified_session=(binding, cookies))
+        if result.get("error") == jp_access.ERROR:
+            return "SYNC_RESTRICTED"
         return True if result["success"] else "SYNC_INCOMPLETE"
     except Exception as exc:
         logger.warning("[Sync] Post-bind sync failed (%s)", type(exc).__name__)
@@ -116,15 +124,23 @@ async def sync_maimai_user_data(user_id, ver="jp", *, verified_session=None):
             "elapsed_time": time.time() - start_time,
         }
 
+    def restricted():
+        return failure(jp_access.ERROR, jp_access.MESSAGE, 429)
+
+    if jp_access.paused(ver):
+        return restricted()
     if verified_session is not None:
         binding, cookies = verified_session
     else:
         binding = get_user(user_id)
         if not binding or 'sega_id' not in binding or 'sega_pwd' not in binding:
             return failure("Account not bound", f"User {user_id} has not bound a SEGA account", 400)
-        cookies = await login_to_maimai(
-            binding['sega_id'], binding['sega_pwd'], ver=ver, aime=binding.get('aime', 0)
-        )
+        try:
+            cookies = await login_to_maimai(
+                binding['sega_id'], binding['sega_pwd'], ver=ver, aime=binding.get('aime', 0)
+            )
+        except jp_access.JPAccessRestricted:
+            return restricted()
     if cookies is None:
         logger.warning(f"[User] ⚠ Login failed: user_id={user_id}")
         return failure("Authentication failed", "Invalid SEGA ID or password.", 401)
@@ -135,11 +151,16 @@ async def sync_maimai_user_data(user_id, ver="jp", *, verified_session=None):
             "Maintenance", "The official website is under maintenance. Please try again later.", 503
         )
 
-    user_info, maimai_records, recent_records = await asyncio.gather(
-        get_maimai_info(cookies, ver),
-        get_maimai_records(cookies, ver),
-        get_recent_records(cookies, ver),
-    )
+    try:
+        jp_access.require_open(ver)
+        user_info, maimai_records, recent_records = await asyncio.gather(
+            get_maimai_info(cookies, ver),
+            get_maimai_records(cookies, ver),
+            get_recent_records(cookies, ver),
+        )
+        jp_access.require_open(ver)
+    except jp_access.JPAccessRestricted:
+        return restricted()
 
     if "MAINTENANCE" in (user_info, maimai_records, recent_records) or (
         isinstance(user_info, dict) and user_info.get("error") == "MAINTENANCE"

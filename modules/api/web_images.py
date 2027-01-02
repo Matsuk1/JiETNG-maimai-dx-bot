@@ -14,6 +14,7 @@ from modules.images.composition import compose_images
 from modules.images.profile import generate_profile
 from modules.images.records import generate_records_picture
 from modules.images.upload import _encode_jpeg
+from modules.maimai import jp_access
 from modules.maimai.records import get_maimai_info, get_maimai_records
 from modules.maimai_manager import login_to_maimai
 from modules.maimai_utils import get_rating_image_path
@@ -259,6 +260,8 @@ def demo_page():
         with closing(result):
             buf = BytesIO(_encode_jpeg(result))
         return _demo_cors(send_file(buf, mimetype="image/jpeg"))
+    except jp_access.JPAccessRestricted:
+        return _demo_cors(jsonify(error="JP access is restricted. Updates are paused. Please try again later.")), 429
     except ValueError as e:
         return _demo_cors(jsonify({"error": str(e)})), 400
     except Exception as e:

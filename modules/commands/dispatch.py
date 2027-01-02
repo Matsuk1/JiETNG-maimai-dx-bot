@@ -13,11 +13,13 @@ from modules.commands.command_router import QUEUE_IMAGE, QUEUE_SYNC, QUEUE_WEB, 
 from modules.commands.registry import get_commands
 from modules.commands.tasks import enqueue_command_task
 from modules.event_tracker import track_event
+from modules.maimai import jp_access
 from modules.messages.replies import smart_reply
 from modules.messages.text import (
     access_error,
     cannot_do_for_others,
     input_error,
+    jp_restricted_message,
     mention_error,
     mention_not_allowed,
     rate_limit_msg,
@@ -150,6 +152,14 @@ def _dispatch_match(cmd: Command, ctx: CommandContext) -> None:
             ctx.reply_token,
             error_message(ctx.user_id),
             source_type=ctx.source_type,
+        )
+        return
+
+    if cmd.name == "maimai_update" and jp_access.paused(ctx.mai_ver):
+        count_sync_reply()
+        smart_reply(
+            ctx.user_id, ctx.reply_token, jp_restricted_message(ctx.user_id),
+            addition=False, source_type=ctx.source_type,
         )
         return
 

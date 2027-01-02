@@ -184,6 +184,21 @@ def test_full_queue_rolls_back_only_rejected_task(app, monkeypatch):
     assert tasks.smart_reply.call_args.args[:3] == ("Ufixture", ANY, "busy")
 
 
+def test_admin_does_not_queue_restricted_jp_updates(app, monkeypatch, tmp_path):
+    from modules.maimai import jp_access
+
+    monkeypatch.setattr(jp_access, "STATE", tmp_path / "jp-access-until")
+    jp_access.pause()
+    monkeypatch.setattr(user_db, "get_user_field", lambda uid, field: uid)
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["admin_authenticated"] = True
+    response = client.post("/admin/trigger_update", json={"user_id": "jp"})
+    assert response.status_code == 429 and response.json["message"] == jp_access.MESSAGE
+    assert not workers.task_tracking["queued"]
+    assert client.post("/admin/trigger_update", json={"user_id": "intl"}).status_code == 200
+
+
 def test_admin_and_line_share_queue_and_completion_tracking(app, monkeypatch):
     monkeypatch.setattr(web_tasks, "maimai_update", AsyncMock(return_value="synced"))
     monkeypatch.setattr(web_tasks, "track_event", Mock())

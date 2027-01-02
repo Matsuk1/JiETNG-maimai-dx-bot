@@ -7,6 +7,8 @@ import random
 import aiohttp
 from lxml import etree
 
+from modules.maimai import jp_access
+
 logger = logging.getLogger(__name__)
 
 MAIMAI_MAINTENANCE_HTTP_STATUSES = frozenset({502, 503, 504})
@@ -87,13 +89,21 @@ async def fetch_dom(session: aiohttp.ClientSession, url: str, ver="jp") -> etree
             "Host": "maimaidx.jp",
         }
 
+    jp = url.startswith("https://maimaidx.jp/")
+    if jp:
+        jp_access.require_open()
     try:
         async with session.get(url, headers=headers, ssl=False) as resp:
+            if jp:
+                html = await resp.text()
+                jp_access.check_page(html)
+                jp_access.require_open()
             if _response_indicates_maintenance(resp):
                 logger.warning(f"[Maimai] ⚠ Server maintenance: url={url}, status={resp.status}")
                 return "MAINTENANCE"
             resp.raise_for_status()
-            html = await resp.text()
+            if not jp:
+                html = await resp.text()
 
             if _response_indicates_maintenance(resp, html):
                 logger.warning(f"[Maimai] ⚠ Server maintenance page: url={url}")
@@ -113,6 +123,8 @@ async def fetch_dom(session: aiohttp.ClientSession, url: str, ver="jp") -> etree
                 return None
 
             return await asyncio.to_thread(etree.HTML, html)
+    except jp_access.JPAccessRestricted:
+        raise
     except Exception as e:
         if _connection_indicates_maintenance(e):
             logger.warning(

@@ -19,6 +19,7 @@ from modules.i18n import (
 )
 from modules.i18n import error_page as _error_page
 from modules.import_token_manager import create_import_token
+from modules.maimai import jp_access
 from modules.maimai_sync import fetch_all_aime_candidates, process_sega_credentials
 from modules.platform import service
 from modules.portal_navigation import editor_context, words
@@ -35,6 +36,8 @@ def _aime_preview(user_id, segaid, password, language):
 
     try:
         candidates = asyncio.run(fetch_all_aime_candidates(user_id, segaid, password))
+    except jp_access.JPAccessRestricted:
+        return jsonify(success=False, message=select_text(words(jp_access.MESSAGE), language=language)), 429
     except Exception:
         logger.warning("[Auth] Aime lookup unavailable")
         return error("main.candidates_failed", 500)
@@ -44,6 +47,9 @@ def _aime_preview(user_id, segaid, password, language):
         return error("main.maintenance", 503)
     if not candidates:
         return error("main.invalid_credentials", 401)
+    if jp_access.paused():
+        notice = select_text(words(jp_access.MESSAGE), language=language)
+        return jsonify(success=True, candidates=candidates, notice=notice)
     return jsonify(success=True, candidates=candidates)
 
 
@@ -142,18 +148,21 @@ def website_segaid_bind():
         timezone_int = parse_int(user_timezone, 9)
         aime_int = parse_int(aime, 0)
 
-        result = asyncio.run(
-            process_sega_credentials(
-                user_id,
-                segaid,
-                password,
-                user_version,
-                user_language,
-                timezone_int,
-                aime_int,
-                revision=user_data.get("game_revision", "legacy"),
+        try:
+            result = asyncio.run(
+                process_sega_credentials(
+                    user_id,
+                    segaid,
+                    password,
+                    user_version,
+                    user_language,
+                    timezone_int,
+                    aime_int,
+                    revision=user_data.get("game_revision", "legacy"),
+                )
             )
-        )
+        except jp_access.JPAccessRestricted:
+            return _error_page(words(jp_access.MESSAGE), user_language, 429)
         if result == "SAVE_FAILED":
             return _error_page(words("绑定保存失败，请重试。"), user_language, 503)
         if result == "RATE_LIMITED":
@@ -163,6 +172,8 @@ def website_segaid_bind():
             return _error_page(maintenance_messages, user_language, 503)
         elif result:
             notice = "绑定成功，成绩同步未完成，请稍后在首页重试。" if result == "SYNC_INCOMPLETE" else None
+            if result == "SYNC_RESTRICTED":
+                notice = jp_access.MESSAGE
             saved = get_user(user_id) or {}
             track_event(
                 "user_rebind" if mode == "rebind" else "user_bind",

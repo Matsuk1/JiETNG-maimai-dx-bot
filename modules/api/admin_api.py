@@ -27,6 +27,7 @@ from modules.config_loader import (
 )
 from modules.event_tracker import get_hourly_stats
 from modules.logging_config import read_log_tail
+from modules.maimai import jp_access
 from modules.monitoring.codex_agent import (
     release_codex_session,
     verify_service_bridge_token,
@@ -266,12 +267,16 @@ def admin_api_users():
 @admin_api.route("/admin/trigger_update", methods=["POST"])
 @require_admin
 def admin_trigger_update():
+    from modules.user_db import get_user_field
 
     data = json_body()
     user_id = data.get('user_id')
 
     if not user_id:
         return jsonify({'error': 'User ID required'}), 400
+
+    if jp_access.paused() and (get_user_field(user_id, "version") or "jp") == "jp":
+        return jsonify(success=False, message=jp_access.MESSAGE, error=jp_access.MESSAGE), 429
 
     try:
         enqueue_tracked(

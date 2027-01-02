@@ -5,6 +5,7 @@ import os
 
 from modules.catalog import noteshub
 from modules.config_loader import DOMAIN, read_dxdata
+from modules.maimai import jp_access
 from modules.maimai_sync import sync_maimai_user_data
 from modules.platform import store
 from modules.platform.store import Invalid
@@ -89,8 +90,12 @@ def disconnect_game(uid, revision):
 
 
 def sync(p):
+    if jp_access.paused(p.region):
+        raise store.TooMany(jp_access.MESSAGE)
     store.limit("sync:" + p.id, 2, 60)
     result = asyncio.run(sync_maimai_user_data(p.uid, p.region))
+    if result.get("error") == jp_access.ERROR:
+        raise store.TooMany(jp_access.MESSAGE)
     if not result["success"]:
         raise Invalid(
             {

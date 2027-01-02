@@ -14,6 +14,7 @@ from modules.image_orchestrator import (
     get_song_record,
     login_rate_limit_message,
 )
+from modules.maimai import jp_access
 from modules.maimai.friends import get_friends_list
 from modules.maimai_manager import login_to_maimai
 from modules.maimai_sync import sync_maimai_user_data
@@ -22,6 +23,7 @@ from modules.messages.results import friends, status, sync_result
 from modules.messages.text import (
     friend_error,
     get_friend_list_alt_text,
+    jp_restricted_message,
     maintenance_error,
     sega_auth_error,
     segaid_error,
@@ -51,6 +53,8 @@ async def maimai_update(user_id, ver="jp", *, include_image=True, trigger=None):
         return sega_auth_error(user_id)
     if result.get("error") == "Account not bound":
         return segaid_error(user_id)
+    if result.get("error") == jp_access.ERROR:
+        return jp_restricted_message(user_id)
     if result.get("error") == "Rate limited":
         return login_rate_limit_message(user_id)
     if result.get("error") == "Maintenance":
@@ -170,6 +174,8 @@ def async_get_friend_list_task(ctx):
         reply_msg = roster_page(friend_list)
         smart_reply(user_id, reply_token, reply_msg, source_type=source_type)
 
+    except jp_access.JPAccessRestricted:
+        smart_reply(user_id, reply_token, jp_restricted_message(user_id), source_type=source_type)
     except Exception as e:
         logger.exception(f"[FriendList] ✗ Failed to get friend list: user_id={user_id}, error={e}")
         smart_reply(user_id, reply_token, friend_error(user_id), source_type=source_type)

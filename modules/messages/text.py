@@ -1,7 +1,9 @@
 """Shared localized command text and short error messages."""
 
 from modules.i18n import localized_catalog, select_text
+from modules.maimai import jp_access
 from modules.messages.results import text_message
+from modules.portal_navigation import words
 
 MESSAGE_TEXTS = localized_catalog("messages")
 system_error_text = MESSAGE_TEXTS["system_error_text"]
@@ -45,6 +47,7 @@ plate_error = _message_factory(MESSAGE_TEXTS["plate_error_text"])
 version_error = _message_factory(MESSAGE_TEXTS["version_error_text"])
 store_error = _message_factory(MESSAGE_TEXTS["store_error_text"])
 rate_limit_msg = _message_factory(MESSAGE_TEXTS["rate_limit_msg_text"])
+jp_restricted_message = _message_factory(words(jp_access.MESSAGE))
 maintenance_error = _message_factory(MESSAGE_TEXTS["maintenance_error_text"])
 friend_error = _message_factory(MESSAGE_TEXTS["friend_error_text"])
 friend_rcd_error = _message_factory(MESSAGE_TEXTS["friend_rcd_error_text"])

@@ -888,6 +888,12 @@ STRINGS = {
         '게임 서버 점검 중입니다',
         'Game server under maintenance',
     ),
+    '日服访问受限，已暂停更新。请稍后再试。': (
+        '日服存取受限，已暫停更新。請稍後再試。',
+        '日本版へのアクセスが制限されているため、更新を一時停止しています。しばらくしてからもう一度お試しください。',
+        '일본판 접속이 제한되어 업데이트를 일시 중지했습니다. 잠시 후 다시 시도해 주세요.',
+        'Access to the Japanese server is restricted. Updates are paused. Please try again later.',
+    ),
     '请稍后再同步': (
         '請稍後再同步',
         'しばらくしてから同期してください',

@@ -1116,6 +1116,27 @@ def test_disconnect_game_deletes_only_confirmed_scores(app, monkeypatch, via_cha
     assert counts(uid)[0] == 1
 
 
+def test_player_jp_pause_displays_localized_error_without_login(app, monkeypatch, tmp_path):
+    from unittest.mock import AsyncMock
+
+    from modules import maimai_sync
+    from modules.maimai import jp_access
+    from modules.user_db import update_user_field
+
+    c = app.test_client()
+    aid, _, _ = register(c)
+    p = store.profile(aid)
+    for key, value in {"sega_id": "sample", "sega_pwd": "sample", "version": "jp", "language": "zh"}.items():
+        update_user_field(p.uid, key, value)
+    monkeypatch.setattr(jp_access, "STATE", tmp_path / "jp-access-until")
+    monkeypatch.setattr(maimai_sync, "login_to_maimai", AsyncMock())
+    jp_access.pause()
+    data = dict(csrf_token=csrf(c.get("/")), profile_id=p.id, page="overview", op="sync")
+    result = c.post("/player/action", data=data, headers={"X-JiETNG-Fragment": "page"})
+    assert result.status_code == 429 and result.json["error"] == jp_access.MESSAGE
+    maimai_sync.login_to_maimai.assert_not_awaited()
+
+
 def test_player_in_place_sync_and_session(app, monkeypatch):
     from modules.platform import service
     from modules.user_db import update_user_field
@@ -1807,7 +1828,7 @@ def test_developer_is_a_separate_sidebar_destination(app, monkeypatch):
     def sidebar(path, selected, parent):
         doc = etree.HTML(c.get(path).text)
         menu = doc.xpath('//*[@id="desk-menu"]')[0]
-        assert menu.xpath('.//nav[@class="desk-extra"]/a/@data-section') == ["commands", "developer", "api"]
+        assert menu.xpath('.//nav[@class="desk-extra"]/a/@data-section') == ["ocr", "commands", "developer", "api"]
         assert "/player/apps" not in menu.xpath('.//a/@href')
         assert menu.xpath('.//a[@aria-current="page"]/@href') == [selected]
         assert doc.xpath('//a[@class="go-back" and not(@hidden)]/@href') == parent
